@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SiegeForge 16 — Isometric Pixel Action-RPG Arena</title>
+  <link rel="stylesheet" href="./styles/arena.css" />
+</head>
+<body>
+  <div class="arena-shell">
+    <!-- Top HUD Bar -->
+    <header class="hud-topbar">
+      <div class="hud-brand">
+        <span class="brand-gem" aria-hidden="true"></span>
+        <span class="brand-name">SIEGEFORGE<span class="brand-num">16</span></span>
+        <span class="hud-pill" id="hud-wave">SANCTUARY</span>
+        <span class="hud-pill pill-gold" id="hud-level">LVL 1</span>
+        <span class="hud-pill pill-gold" id="hud-gold" title="Gold">250 G</span>
+        <span class="hud-pill pill-map" id="hud-map-tier" title="Current Ring &amp; Power Tier">RING 1/7 · 1.0x</span>
+      </div>
+
+      <div class="hud-bars">
+        <div class="meter-group">
+          <div class="meter-label">
+            <span>HP</span>
+            <span id="hud-hp-text">120 / 120</span>
+          </div>
+          <div class="meter-track">
+            <div class="meter-fill fill-hp" id="hud-hp-fill" style="width: 100%"></div>
+          </div>
+        </div>
+        <div class="meter-group" id="hud-res-group" data-resource="rage">
+          <div class="meter-label">
+            <span id="hud-res-label">RAGE</span>
+            <span id="hud-res-text">25 / 100</span>
+          </div>
+          <div class="momentum-pips hidden" id="hud-momentum-pips" aria-label="Momentum Pips">
+            <span class="momentum-pip"></span>
+            <span class="momentum-pip"></span>
+            <span class="momentum-pip"></span>
+            <span class="momentum-pip"></span>
+            <span class="momentum-pip"></span>
+          </div>
+          <div class="meter-track">
+            <div class="meter-fill" id="hud-res-fill" style="width: 25%; background: #ef4444;"></div>
+          </div>
+        </div>
+        <div class="meter-group">
+          <div class="meter-label">
+            <span>XP</span>
+            <span id="hud-xp-text">0 / 60</span>
+          </div>
+          <div class="meter-track">
+            <div class="meter-fill fill-xp" id="hud-xp-fill" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <select id="class-select" class="input-select select-compact" aria-label="Playable Class">
+          <option value="warrior">Class: Warrior</option>
+          <option value="ranger">Class: Ranger</option>
+          <option value="witch">Class: Witch</option>
+          <option value="cleric">Class: Cleric</option>
+          <option value="assassin">Class: Assassin</option>
+          <option value="necromancer">Class: Necromancer</option>
+          <option value="paladin">Class: Paladin</option>
+        </select>
+        <button type="button" id="btn-control-mode" class="btn btn-secondary btn-sm" title="Switch between WASD Movement and Click-Move / Point-Attack (M)">
+          Controls: WASD [M]
+        </button>
+        <button type="button" id="btn-open-gear" class="btn btn-secondary btn-sm" title="Open 7-Slot Character Equipment & Bag (I or C)">
+          Gear / Bag [I]
+        </button>
+        <button type="button" id="btn-spawn-custom" class="btn btn-accent btn-sm" title="Spawn your latest custom/scanned entity immediately into the arena">
+          + Spawn Scanned Entity
+        </button>
+        <button type="button" id="btn-open-drawer" class="btn btn-secondary btn-sm">
+          Create / Edit Entity
+        </button>
+        <button type="button" id="btn-pause" class="btn btn-ghost btn-sm">Pause</button>
+        <a href="../index.html" class="btn btn-ghost btn-sm" title="Open SpriteForge 16 Photo-to-Sprite Scanner">
+          Sprite Scanner ↗
+        </a>
+      </div>
+    </header>
+
+    <!-- Main Arena + Right Tactical HUD -->
+    <div class="arena-main">
+      <!-- Isometric Canvas Stage -->
+      <div class="canvas-stage" id="canvas-stage">
+        <canvas id="arena-canvas"></canvas>
+
+        <!-- Quest / Wave Banner -->
+        <div class="banner-toast hidden" id="banner-toast"></div>
+
+        <!-- Bottom Action Bar (Primary, Dash + 4 Active Class Skills) -->
+        <div class="skillbar">
+          <div class="skill-slot" id="slot-attack" title="Primary Attack (J / Z / Left-Click)">
+            <span class="skill-key">LMB/J</span>
+            <span class="skill-name" id="name-attack">Iron Cleave</span>
+            <span class="skill-cost" id="cost-attack"></span>
+            <span class="skill-cd-text hidden" id="cd-text-attack"></span>
+            <div class="skill-cd" id="cd-attack"></div>
+          </div>
+          <div class="skill-slot" id="slot-basic" title="Basic Attack (RMB)">
+            <span class="skill-key">RMB</span>
+            <span class="skill-name" id="name-basic">Basic Attack</span>
+            <span class="skill-cost" id="cost-basic">FREE</span>
+            <span class="skill-cd-text hidden" id="cd-text-basic"></span>
+            <div class="skill-cd" id="cd-basic"></div>
+          </div>
+          <div class="skill-slot" id="slot-dash" title="Dash (Space)">
+            <span class="skill-key">SPACE</span>
+            <span class="skill-name" id="name-dash">Bull Rush</span>
+            <span class="skill-cost" id="cost-dash"></span>
+            <span class="skill-cd-text hidden" id="cd-text-dash"></span>
+            <div class="skill-cd" id="cd-dash"></div>
+          </div>
+          <div class="skill-divider"></div>
+          <div class="skill-slot skill-slot-wide" id="slot-skill0" title="Active Skill 1 (1 / Q)">
+            <span class="skill-key">1 / Q</span>
+            <span class="skill-name" id="name-skill0">Hatchet Toss</span>
+            <span class="skill-cost" id="cost-skill0">+12 RAGE</span>
+            <span class="skill-lock hidden" id="lock-skill0">LVL 1</span>
+            <span class="skill-cd-text hidden" id="cd-text-skill0"></span>
+            <div class="skill-cd" id="cd-skill0"></div>
+          </div>
+          <div class="skill-slot skill-slot-wide" id="slot-skill1" title="Active Skill 2 (2 / E)">
+            <span class="skill-key">2 / E</span>
+            <span class="skill-name" id="name-skill1">Twisted Strike</span>
+            <span class="skill-cost" id="cost-skill1">+8 RAGE</span>
+            <span class="skill-lock hidden" id="lock-skill1">LVL 2</span>
+            <span class="skill-cd-text hidden" id="cd-text-skill1"></span>
+            <div class="skill-cd" id="cd-skill1"></div>
+          </div>
+          <div class="skill-slot skill-slot-wide" id="slot-skill2" title="Active Skill 3 (3 / R)">
+            <span class="skill-key">3 / R</span>
+            <span class="skill-name" id="name-skill2">Rallying Roar</span>
+            <span class="skill-cost" id="cost-skill2">20 RAGE</span>
+            <span class="skill-lock hidden" id="lock-skill2">LVL 4</span>
+            <span class="skill-cd-text hidden" id="cd-text-skill2"></span>
+            <div class="skill-cd" id="cd-skill2"></div>
+          </div>
+          <div class="skill-slot skill-slot-wide" id="slot-skill3" title="Active Skill 4 (4 / F)">
+            <span class="skill-key">4 / F</span>
+            <span class="skill-name" id="name-skill3">Earthshatter</span>
+            <span class="skill-cost" id="cost-skill3">30 RAGE</span>
+            <span class="skill-lock hidden" id="lock-skill3">LVL 6</span>
+            <span class="skill-cd-text hidden" id="cd-text-skill3"></span>
+            <div class="skill-cd" id="cd-skill3"></div>
+          </div>
+        </div>
+
+        <!-- Skill Hover Tooltip -->
+        <div id="skill-tooltip" class="skill-tooltip hidden"></div>
+
+        <!-- Controls Legend -->
+        <div class="controls-legend" id="controls-legend" data-mode="wasd">
+          <span class="legend-mode-badge">WASD</span>
+          <span><kbd>WASD</kbd> Move</span>
+          <span><kbd>Space</kbd> Dash</span>
+          <span><kbd>LMB</kbd>/<kbd>J</kbd> Primary</span>
+          <span><kbd>RMB</kbd> Basic Attack</span>
+          <span><kbd>1-4</kbd>/<kbd>QERF</kbd> Skills</span>
+          <span><kbd>Tab</kbd> Target</span>
+          <span><kbd>Esc</kbd> Clear</span>
+          <span>Hold <kbd>Alt</kbd>/<kbd>Ctrl</kbd> Inspect</span>
+          <span><kbd>I</kbd>/<kbd>C</kbd> Gear</span>
+          <span><kbd>M</kbd> Mode</span>
+        </div>
+
+        <!-- PoE-Style Floating Loot & Stat Comparison Tooltip -->
+        <div id="loot-tooltip" class="loot-tooltip hidden"></div>
+
+        <!-- Game Over Overlay -->
+        <div class="gameover-overlay hidden" id="gameover-overlay">
+          <div class="gameover-card">
+            <h2>FALLEN IN THE ARENA</h2>
+            <p id="gameover-summary">Reached Wave 1 · Level 1</p>
+            <button type="button" id="btn-restart" class="btn btn-accent">Respawn &amp; Restart</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Tactical Sidebar: Partner, Loadout, Roster -->
+      <aside class="sidebar">
+        <!-- Player Stats -->
+        <section class="side-card">
+          <div class="side-header">
+            <h3>HERO STATS</h3>
+            <span class="mono-dim" id="hud-kills">0 KILLS</span>
+          </div>
+          <div class="stat-pills" id="hero-stats-grid"></div>
+        </section>
+
+        <!-- Class 6-Skill Loadout Selector (Warrior & Ranger) -->
+        <section class="side-card" id="class-loadout-card">
+          <div class="side-header">
+            <h3 id="class-loadout-title">WARRIOR BUILD</h3>
+            <span class="mono-dim" id="class-loadout-badge">4 / 6 SLOTTED</span>
+          </div>
+          <div class="loadout-preset-row" id="class-preset-row"></div>
+          <div class="loadout-pet-row hidden" id="loadout-pet-row"></div>
+          <div class="loadout-pool-grid" id="class-skill-pool"></div>
+        </section>
+
+        <!-- Sandbox & Debug Controls -->
+        <section class="side-card">
+          <div class="side-header">
+            <h3>SANDBOX DEBUG</h3>
+            <span class="mono-dim" id="corpse-count-label">0 CORPSES · 0 SKELS</span>
+          </div>
+          <div class="sandbox-row">
+            <label class="mini-toggle" title="Toggle between Sandbox (all 4 skills unlocked) and Progression (unlock at Lvl 1/2/4/6)">
+              <input type="checkbox" id="toggle-progression-mode" />
+              <span>Progression (Lvl 1/2/4/6)</span>
+            </label>
+            <div style="display:flex;gap:4px;">
+              <button type="button" id="btn-spawn-corpses" class="btn btn-secondary btn-xs" title="Drop 4 test corpses around the hero for Necromancer skills">
+                Spawn Corpses
+              </button>
+              <button type="button" id="btn-drop-loot" class="btn btn-secondary btn-xs" title="Drop 4 PoE-style floor items (Common/Magic/Rare/Scanned) around the hero">
+                Drop Test Loot
+              </button>
+            </div>
+          </div>
+          <div class="sandbox-row" style="margin-top:4px;">
+            <span class="mono-dim">Inspect Key</span>
+            <select id="inspect-key-select" class="input-select select-compact" aria-label="Configurable Loot Inspect Modifier Key">
+              <option value="alt_or_ctrl" selected>Alt or Ctrl</option>
+              <option value="alt">Alt Only</option>
+              <option value="ctrl">Ctrl Only</option>
+              <option value="shift">Shift Only</option>
+            </select>
+          </div>
+          <div class="sandbox-companion-box" id="sandbox-companion-box"></div>
+        </section>
+
+        <!-- Map & Zone Inspector (7-Map Arc & Generative Sandbox) -->
+        <section class="side-card" id="map-inspector-card">
+          <div class="side-header">
+            <h3>MAP &amp; ZONE INSPECTOR</h3>
+            <span class="mono-dim" id="zone-tier-badge">RING 1/7 · 1.0x</span>
+          </div>
+
+          <div class="inspector-row">
+            <select id="zone-select" class="input-select select-compact inspector-select" aria-label="Select Ring Zone">
+              <option value="prontera_hub">1: Prontera Hub (Ring 1)</option>
+              <option value="sunlit_meadows">2: Sunlit Meadows (Ring 2)</option>
+              <option value="whispering_wilds">3: Whispering Wilds (Ring 3)</option>
+              <option value="sunken_ruins">4: Sunken Ruins (Ring 4)</option>
+              <option value="hollow_caverns">5: Hollow Caverns (Ring 5)</option>
+              <option value="festering_mire">6: Festering Mire (Ring 6)</option>
+              <option value="hellforge_depths">7: Hellforge Depths (Ring 7)</option>
+              <option value="endless_8" data-is-endless="true">8+: Outer Ring (Ring 8+)</option>
+            </select>
+          </div>
+
+          <div class="inspector-endless-row">
+            <span class="mono-dim" id="endless-depth-badge">OUTER RING 8</span>
+            <button type="button" id="btn-endless-next-depth" class="btn btn-secondary btn-xs" title="Enter or advance to the next Outer Ring depth (Ring 8, 9, 10...)">
+              Next Depth (+1)
+            </button>
+          </div>
+
+          <div class="forward-camp-box">
+            <div class="forward-camp-header">
+              <span class="mono-dim">UNLOCKED FORWARD CAMPS</span>
+            </div>
+            <div class="forward-camp-pills" id="forward-camp-pills"></div>
+          </div>
+
+          <div class="inspector-seed-row">
+            <div class="seed-display">
+              <span class="mono-dim">SEED</span>
+              <code id="zone-seed-label" class="seed-code">—</code>
+            </div>
+            <button type="button" id="btn-reseed-map" class="btn btn-secondary btn-xs" title="Generate a fresh deterministic layout seed for the current map">
+              Re-seed Map
+            </button>
+          </div>
+
+          <div class="inspector-btn-row">
+            <button type="button" id="btn-jump-boss" class="btn btn-accent btn-xs" title="Teleport party to the active Boss Altar">
+              Jump to Boss
+            </button>
+            <button type="button" id="btn-jump-den" class="btn btn-secondary btn-xs" title="Teleport party to a randomized Monster Den">
+              Jump to Den
+            </button>
+          </div>
+
+          <div class="inspector-toggles">
+            <label class="mini-toggle" title="Show entity and obstacle collision hitboxes">
+              <input type="checkbox" id="insp-hitboxes" />
+              <span>Hitboxes</span>
+            </label>
+            <label class="mini-toggle" title="Show spawner radii and pack counts">
+              <input type="checkbox" id="insp-spawns" />
+              <span>Spawns</span>
+            </label>
+            <label class="mini-toggle" title="Show destructible prop HP bars and bounds">
+              <input type="checkbox" id="insp-destructibles" />
+              <span>Destructibles</span>
+            </label>
+            <label class="mini-toggle" title="Show secret trigger zones and linked props">
+              <input type="checkbox" id="insp-secrets" />
+              <span>Secrets</span>
+            </label>
+            <label class="mini-toggle" title="Show candidate boss spots and active boss anchor">
+              <input type="checkbox" id="insp-boss-spots" />
+              <span>Boss Spots</span>
+            </label>
+            <label class="mini-toggle" title="Show monster den nests">
+              <input type="checkbox" id="insp-dens" />
+              <span>Dens</span>
+            </label>
+            <label class="mini-toggle" title="Show enemy lineage stage, origin map, and modifier tags on canvas">
+              <input type="checkbox" id="insp-enemy-meta" />
+              <span>Enemy Meta</span>
+            </label>
+          </div>
+
+          <div class="inspector-btn-row inspector-btn-row-3">
+            <button type="button" id="btn-reset-props" class="btn btn-secondary btn-xs" title="Restore all destructible crates, urns, and props in this zone">
+              Reset Props
+            </button>
+            <button type="button" id="btn-respawn-zone" class="btn btn-secondary btn-xs" title="Respawn all zone spawners and boss">
+              Respawn Zone
+            </button>
+            <button type="button" id="btn-reveal-secrets" class="btn btn-secondary btn-xs" title="Reveal all secret zones and grant their rewards">
+              Reveal Secrets
+            </button>
+          </div>
+
+          <div class="inspector-info-box" id="zone-inspection-summary"></div>
+          <div class="inspector-info-box" id="enemy-inspection-box"></div>
+        </section>
+
+        <!-- Class Companion -->
+        <section class="side-card">
+          <div class="side-header">
+            <h3>CLASS COMPANION</h3>
+            <label class="mini-toggle" title="Debug unlock companion immediately">
+              <input type="checkbox" id="toggle-debug-partner" />
+              <span>Debug Unlock</span>
+            </label>
+          </div>
+          <div id="partner-panel" class="partner-panel">
+            <!-- Populated dynamically -->
+          </div>
+        </section>
+
+        <!-- Equippable Relics & Gear -->
+        <section class="side-card">
+          <div class="side-header">
+            <h3>RELICS &amp; GEAR</h3>
+            <span class="mono-dim" id="equipped-count">2 / 3</span>
+          </div>
+          <div class="item-list" id="equipment-list"></div>
+        </section>
+
+        <!-- Active Enemy Roster -->
+        <section class="side-card side-card-grow">
+          <div class="side-header">
+            <h3>SPAWN ROSTER</h3>
+            <span class="mono-dim" id="roster-count">4 ENEMIES</span>
+          </div>
+          <div class="roster-list" id="roster-list"></div>
+        </section>
+      </aside>
+    </div>
+
+    <!-- Slide-Out Create / Edit Entity Drawer -->
+    <div class="drawer-backdrop hidden" id="drawer-backdrop"></div>
+    <aside class="drawer hidden" id="entity-drawer" aria-label="Create or edit scanned entity">
+      <div class="drawer-header">
+        <div>
+          <h2>CREATE / EDIT ENTITY</h2>
+          <p class="drawer-sub">Import SpriteForge PNG + JSON or pick a starter sprite, tint, and tag profile</p>
+        </div>
+        <button type="button" id="btn-close-drawer" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+
+      <div class="drawer-body">
+        <!-- Sprite Preview + Import -->
+        <div class="drawer-row preview-row">
+          <div class="sprite-preview-box checkerboard">
+            <canvas id="drawer-preview-canvas" width="96" height="96"></canvas>
+          </div>
+          <div class="import-controls">
+            <div class="field-label">SPRITE SOURCE</div>
+            <div class="import-btn-row">
+              <label for="import-png-input" class="btn btn-secondary btn-xs" role="button">
+                Import PNG + JSON
+              </label>
+              <input id="import-png-input" type="file" accept=".png,.json,image/png,application/json" multiple hidden />
+              <select id="builtin-sprite-select" class="input-select" aria-label="Built-in test sprite">
+                <option value="goblin">Built-in: Rabid Imp</option>
+                <option value="slime">Built-in: Noxious Ooze</option>
+                <option value="golem">Built-in: Iron Bonker</option>
+                <option value="wraith">Built-in: Frost Wraith</option>
+                <option value="ts_crawler">Dark Tower: Goblin Crawler</option>
+                <option value="ts_wolf">Dark Tower: Shadow Wolf</option>
+                <option value="ts_stalker">Dark Tower: Goblin Stalker</option>
+                <option value="ts_cleric">Dark Tower: Blight Cleric</option>
+                <option value="ts_brute">Dark Tower: Ork Brute</option>
+                <option value="ts_warlord">Dark Tower: Ork Warlord</option>
+                <option value="ts_catapult">Dark Tower: Goblin Catapult</option>
+                <option value="ts_mage">Dark Tower: Dark Tower Mage</option>
+                <option value="wolf">Built-in: Hound Merc</option>
+                <option value="relic_blade">Built-in: Ember Blade</option>
+                <option value="relic_orb">Built-in: Frost Orb</option>
+                <option value="relic_vial">Built-in: Venom Vial</option>
+              </select>
+            </div>
+            <div class="mono-dim" id="import-status">Using built-in 16-bit sprite</div>
+          </div>
+        </div>
+
+        <!-- Name & Role -->
+        <div class="drawer-grid-2">
+          <label class="field">
+            <span class="field-label">ENTITY NAME</span>
+            <input type="text" id="entity-name-input" class="input-text" value="Rabid Biter" maxlength="32" />
+          </label>
+          <label class="field">
+            <span class="field-label">ROLE</span>
+            <select id="entity-role-select" class="input-select">
+              <option value="enemy">Enemy (Arena Foe)</option>
+              <option value="partner">Partner (D2 Mercenary)</option>
+              <option value="equippable">Equippable (7-Slot Gear)</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- 7-Slot Gear Target (visible when Role = Equippable) -->
+        <div class="drawer-grid-2 hidden" id="equippable-slot-row">
+          <label class="field">
+            <span class="field-label">EQUIPMENT SLOT</span>
+            <select id="entity-slot-select" class="input-select">
+              <option value="MainHand">MainHand</option>
+              <option value="OffHand">OffHand</option>
+              <option value="Helmet">Helmet</option>
+              <option value="Chest">Chest</option>
+              <option value="Gloves">Gloves</option>
+              <option value="Boots">Boots</option>
+              <option value="Amulet">Amulet</option>
+            </select>
+          </label>
+          <label class="field">
+            <span class="field-label">ITEM SUBTYPE</span>
+            <select id="entity-subtype-select" class="input-select">
+              <option value="1H Sword">1H Sword</option>
+              <option value="1H Axe">1H Axe</option>
+              <option value="Bow">Bow</option>
+              <option value="Wand">Wand</option>
+              <option value="Staff">Staff</option>
+              <option value="Mace">Mace</option>
+              <option value="Spear">Spear</option>
+              <option value="Scepter">Scepter</option>
+              <option value="Dagger">Dagger</option>
+              <option value="Shield">Shield</option>
+              <option value="Aegis">Aegis</option>
+              <option value="Quiver">Quiver</option>
+              <option value="Focus">Focus</option>
+              <option value="Grimoire">Grimoire</option>
+              <option value="Relic">Relic</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- 16-Bit Variant Tint -->
+        <div class="field">
+          <span class="field-label">16-BIT ELEMENTAL VARIANT TINT</span>
+          <div class="variant-row" id="drawer-variant-row">
+            <button type="button" class="v-btn active" data-variant="base">Base</button>
+            <button type="button" class="v-btn" data-variant="cryo">Cryo Frost</button>
+            <button type="button" class="v-btn" data-variant="pyro">Pyro Ember</button>
+            <button type="button" class="v-btn" data-variant="arcane">Arcane Violet</button>
+          </div>
+        </div>
+
+        <!-- Offline Tag-to-Profile Input -->
+        <div class="field">
+          <div class="field-label-row">
+            <span class="field-label">TAG WORDS / PHRASES (OFFLINE LEXICON)</span>
+            <span class="mono-dim" id="lexicon-scale-label">Scaled to Lvl 1</span>
+          </div>
+          <input
+            type="text"
+            id="entity-tags-input"
+            class="input-text"
+            placeholder='e.g. "fierce rabid bite", "big smelly mean", "heavy iron bonk", "frost shard"'
+            value="fierce rabid bite"
+          />
+          <div class="tag-presets" id="tag-presets">
+            <button type="button" class="preset-chip" data-tags="fierce rabid bite">fierce rabid bite</button>
+            <button type="button" class="preset-chip" data-tags="big smelly mean">big smelly mean</button>
+            <button type="button" class="preset-chip" data-tags="heavy iron bonk">heavy iron bonk</button>
+            <button type="button" class="preset-chip" data-tags="fast glass cannon">fast glass cannon</button>
+            <button type="button" class="preset-chip" data-tags="poison aura frost shard">poison aura + frost shard</button>
+          </div>
+        </div>
+
+        <!-- Live Lexicon Output Chips -->
+        <div class="lexicon-preview-box">
+          <div class="field-label">RESOLVED TRAITS (MAX 3) &amp; COMBAT PROFILE</div>
+          <div class="chip-wrap" id="lexicon-trait-chips"></div>
+          <div class="chip-wrap" id="lexicon-stat-chips"></div>
+          <div class="chip-wrap" id="lexicon-move-chips"></div>
+        </div>
+      </div>
+
+      <div class="drawer-footer">
+        <button type="button" id="btn-save-entity" class="btn btn-secondary">
+          Save to Roster / Loadout
+        </button>
+        <button type="button" id="btn-save-and-spawn" class="btn btn-accent">
+          Save &amp; Spawn Now
+        </button>
+      </div>
+    </aside>
+
+    <!-- Slide-Out 7-Slot Character Equipment & Bag Drawer (I / C) -->
+    <aside class="drawer drawer-left hidden" id="gear-drawer" aria-label="7-Slot Character Equipment and Bag">
+      <div class="drawer-header">
+        <div>
+          <h2>CHARACTER EQUIPMENT &amp; BAG</h2>
+          <p class="drawer-sub" id="gear-class-rule">Warrior: 1H + Shield / 1H</p>
+        </div>
+        <button type="button" id="btn-close-gear" class="btn btn-ghost btn-sm">✕</button>
+      </div>
+      <div class="drawer-body">
+        <div class="gear-economy-bar">
+          <span class="hud-pill pill-gold" id="gear-gold-label">250 G</span>
+          <div class="gear-materials-bar" id="gear-materials-bar"></div>
+        </div>
+        <div>
+          <div class="field-label" style="margin-bottom:6px;">7 EQUIPPED SLOTS (CLICK TO UNEQUIP)</div>
+          <div class="gear-slots-grid" id="gear-slots-grid"></div>
+        </div>
+        <div>
+          <div class="field-label-row" style="margin-bottom:6px;">
+            <span class="field-label">INVENTORY BAG</span>
+            <span class="mono-dim" id="bag-count-label">0 ITEMS</span>
+          </div>
+          <div class="gear-bag-list" id="gear-bag-list"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Service NPC Stub Panel / Drawer (G / Click NPC) -->
+    <aside class="drawer drawer-left hidden" id="service-drawer" aria-label="NPC Service Panel">
+      <div class="drawer-header">
+        <div>
+          <h2 id="service-npc-name">SERVICE NPC</h2>
+          <p class="drawer-sub" id="service-npc-title">Role &amp; Biome Flavor</p>
+        </div>
+        <div class="service-header-right">
+          <span class="hud-pill pill-gold" id="service-gold-label">250 G</span>
+          <button type="button" id="btn-close-service" class="btn btn-ghost btn-sm">✕</button>
+        </div>
+      </div>
+      <div class="drawer-body">
+        <div id="service-tabs" class="service-tabs"></div>
+        <div id="service-actions-list" class="service-actions-list"></div>
+        <div id="service-status-note" class="service-status-note"></div>
+      </div>
+    </aside>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "./src/data/economy.js": "./src/data/economy.js?v=dur2",
+        "./src/core/economy.js": "./src/core/economy.js?v=dur2",
+        "./src/render/hero.js": "./src/render/hero.js?v=war6gear1",
+        "./src/data/worldArc.js": "./src/data/worldArc.js?v=den2",
+        "./src/core/scaling.js": "./src/core/scaling.js?v=den2",
+        "./src/core/enemyGen.js": "./src/core/enemyGen.js?v=den2",
+        "./src/core/mapGen.js": "./src/core/mapGen.js?v=den2",
+        "./src/engine.js": "./src/engine.js?v=den2"
+      }
+    }
+  </script>
+  <script type="module" src="./src/main.js?v=den2"></script>
+</body>
+</html>

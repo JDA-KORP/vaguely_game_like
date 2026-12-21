@@ -1,0 +1,2146 @@
+/**
+ * SiegeForge 16 — Arena HUD, Entity Creator Drawer, PNG+JSON Importer & Controller
+ */
+
+import { ArenaEngine } from './engine.js';
+import { canEnterZone } from './core/progression.js';
+import { createStarterEnemies, createStarterPartner, createStarterItems } from './entities.js';
+import { RANGER_PET_KEYS, RANGER_PETS } from './data/companions.js';
+import { getBasicAttackForClass } from './data/basicAttacks.js';
+import { getSkillResourceRule } from './data/resources.js';
+import { canAffordSkill } from './core/resources.js';
+import {
+  dispatchIntent,
+  createControlModeIntent,
+  createEquipItemIntent,
+  createSalvageItemIntent,
+  createUpgradeItemIntent,
+  createRepairItemIntent,
+  createBuyItemIntent,
+  createSellItemIntent,
+} from './core/intents.js';
+import { createServiceSession } from './core/services.js';
+import {
+  UPGRADE_CURVE,
+  SALVAGE_TRACKS,
+  SALVAGE_YIELD_BY_RARITY,
+  resolveItemTrack,
+} from './data/economy.js';
+import {
+  getDurabilityState,
+  getEffectiveItemStats,
+  getItemRepairCost,
+  getItemSellValue,
+} from './core/economy.js';
+import { resolveTagProfile } from './lexicon.js';
+import {
+  CLASS_DEFS,
+  WARRIOR_SKILL_POOL,
+  WARRIOR_LOADOUT_PRESETS,
+  RANGER_SKILL_POOL,
+  RANGER_BUILD_PRESETS,
+} from './skills.js';
+import { registerCustomSprite, drawSpriteThumb } from './sprites.js';
+import { drawItemIcon } from './render/items.js';
+import {
+  EQUIP_SLOTS,
+  RARITIES,
+  CLASS_HAND_RULES,
+  isItemCompatibleWithClass,
+  buildGearItem,
+  computeStatDeltas,
+} from './gear.js';
+
+const MAX_EQUIPPED = 3;
+
+const enemyDefs = createStarterEnemies();
+let partnerDef = createStarterPartner();
+const itemDefs = createStarterItems();
+
+// Tracks latest custom/scanned entity for the quick "+ Spawn Scanned Entity" button
+let lastScannedEnemy = enemyDefs[0];
+
+// Drawer draft state
+const draft = {
+  spriteKey: 'goblin',
+  variant: 'base',
+  role: 'enemy',
+  name: 'Rabid Biter',
+  tags: 'fierce rabid bite',
+  customCounter: 1,
+};
+
+// DOM references
+const els = {
+  stage: document.getElementById('canvas-stage'),
+  canvas: document.getElementById('arena-canvas'),
+  bannerToast: document.getElementById('banner-toast'),
+  gameoverOverlay: document.getElementById('gameover-overlay'),
+  gameoverSummary: document.getElementById('gameover-summary'),
+  btnRestart: document.getElementById('btn-restart'),
+
+  hudWave: document.getElementById('hud-wave'),
+  hudLevel: document.getElementById('hud-level'),
+  hudGold: document.getElementById('hud-gold'),
+  hudMapTier: document.getElementById('hud-map-tier'),
+  hudHpText: document.getElementById('hud-hp-text'),
+  hudHpFill: document.getElementById('hud-hp-fill'),
+  hudResGroup: document.getElementById('hud-res-group'),
+  hudResLabel: document.getElementById('hud-res-label'),
+  hudResText: document.getElementById('hud-res-text'),
+  hudMomentumPips: document.getElementById('hud-momentum-pips'),
+  momentumPipEls: Array.from(document.querySelectorAll('#hud-momentum-pips .momentum-pip')),
+  hudResFill: document.getElementById('hud-res-fill'),
+  hudXpText: document.getElementById('hud-xp-text'),
+  hudXpFill: document.getElementById('hud-xp-fill'),
+  hudKills: document.getElementById('hud-kills'),
+  heroStatsGrid: document.getElementById('hero-stats-grid'),
+  classLoadoutCard: document.getElementById('class-loadout-card'),
+  classLoadoutTitle: document.getElementById('class-loadout-title'),
+  classLoadoutBadge: document.getElementById('class-loadout-badge'),
+  classPresetRow: document.getElementById('class-preset-row'),
+  loadoutPetRow: document.getElementById('loadout-pet-row'),
+  classSkillPool: document.getElementById('class-skill-pool'),
+
+  classSelect: document.getElementById('class-select'),
+  btnControlMode: document.getElementById('btn-control-mode'),
+  controlsLegend: document.getElementById('controls-legend'),
+  btnOpenGear: document.getElementById('btn-open-gear'),
+  btnSpawnCustom: document.getElementById('btn-spawn-custom'),
+  btnOpenDrawer: document.getElementById('btn-open-drawer'),
+  btnPause: document.getElementById('btn-pause'),
+
+  toggleProgression: document.getElementById('toggle-progression-mode'),
+  btnSpawnCorpses: document.getElementById('btn-spawn-corpses'),
+  btnDropLoot: document.getElementById('btn-drop-loot'),
+  inspectKeySelect: document.getElementById('inspect-key-select'),
+  corpseCountLabel: document.getElementById('corpse-count-label'),
+  sandboxCompanionBox: document.getElementById('sandbox-companion-box'),
+
+  // Map & Zone Inspector
+  zoneTierBadge: document.getElementById('zone-tier-badge'),
+  zoneSelect: document.getElementById('zone-select'),
+  endlessDepthBadge: document.getElementById('endless-depth-badge'),
+  btnEndlessNextDepth: document.getElementById('btn-endless-next-depth'),
+  forwardCampPills: document.getElementById('forward-camp-pills'),
+  zoneSeedLabel: document.getElementById('zone-seed-label'),
+  btnReseedMap: document.getElementById('btn-reseed-map'),
+  btnJumpBoss: document.getElementById('btn-jump-boss'),
+  btnJumpDen: document.getElementById('btn-jump-den'),
+  inspHitboxes: document.getElementById('insp-hitboxes'),
+  inspSpawns: document.getElementById('insp-spawns'),
+  inspDestructibles: document.getElementById('insp-destructibles'),
+  inspSecrets: document.getElementById('insp-secrets'),
+  inspBossSpots: document.getElementById('insp-boss-spots'),
+  inspDens: document.getElementById('insp-dens'),
+  inspEnemyMeta: document.getElementById('insp-enemy-meta'),
+  btnResetProps: document.getElementById('btn-reset-props'),
+  btnRespawnZone: document.getElementById('btn-respawn-zone'),
+  btnRevealSecrets: document.getElementById('btn-reveal-secrets'),
+  zoneInspectionSummary: document.getElementById('zone-inspection-summary'),
+  enemyInspectionBox: document.getElementById('enemy-inspection-box'),
+
+  lootTooltip: document.getElementById('loot-tooltip'),
+  skillTooltip: document.getElementById('skill-tooltip'),
+
+  gearDrawer: document.getElementById('gear-drawer'),
+  btnCloseGear: document.getElementById('btn-close-gear'),
+  gearGoldLabel: document.getElementById('gear-gold-label'),
+  gearMaterialsBar: document.getElementById('gear-materials-bar'),
+  gearClassRule: document.getElementById('gear-class-rule'),
+  gearSlotsGrid: document.getElementById('gear-slots-grid'),
+  gearBagList: document.getElementById('gear-bag-list'),
+  bagCountLabel: document.getElementById('bag-count-label'),
+
+  serviceDrawer: document.getElementById('service-drawer'),
+  btnCloseService: document.getElementById('btn-close-service'),
+  serviceNpcName: document.getElementById('service-npc-name'),
+  serviceNpcTitle: document.getElementById('service-npc-title'),
+  serviceGoldLabel: document.getElementById('service-gold-label'),
+  serviceTabs: document.getElementById('service-tabs'),
+  serviceActionsList: document.getElementById('service-actions-list'),
+  serviceStatusNote: document.getElementById('service-status-note'),
+
+  cdAttack: document.getElementById('cd-attack'),
+  cdBasic: document.getElementById('cd-basic'),
+  cdDash: document.getElementById('cd-dash'),
+  cdTextAttack: document.getElementById('cd-text-attack'),
+  cdTextBasic: document.getElementById('cd-text-basic'),
+  cdTextDash: document.getElementById('cd-text-dash'),
+  nameAttack: document.getElementById('name-attack'),
+  nameBasic: document.getElementById('name-basic'),
+  nameDash: document.getElementById('name-dash'),
+  costAttack: document.getElementById('cost-attack'),
+  costBasic: document.getElementById('cost-basic'),
+  costDash: document.getElementById('cost-dash'),
+  slotAttack: document.getElementById('slot-attack'),
+  slotBasic: document.getElementById('slot-basic'),
+  slotDash: document.getElementById('slot-dash'),
+
+  skillSlots: [0, 1, 2, 3].map((i) => ({
+    slot: document.getElementById(`slot-skill${i}`),
+    name: document.getElementById(`name-skill${i}`),
+    cost: document.getElementById(`cost-skill${i}`),
+    lock: document.getElementById(`lock-skill${i}`),
+    cdText: document.getElementById(`cd-text-skill${i}`),
+    cd: document.getElementById(`cd-skill${i}`),
+  })),
+
+  toggleDebugPartner: document.getElementById('toggle-debug-partner'),
+  partnerPanel: document.getElementById('partner-panel'),
+  equippedCount: document.getElementById('equipped-count'),
+  equipmentList: document.getElementById('equipment-list'),
+  rosterCount: document.getElementById('roster-count'),
+  rosterList: document.getElementById('roster-list'),
+
+  // Drawer
+  drawerBackdrop: document.getElementById('drawer-backdrop'),
+  drawer: document.getElementById('entity-drawer'),
+  btnCloseDrawer: document.getElementById('btn-close-drawer'),
+  drawerPreview: document.getElementById('drawer-preview-canvas'),
+  importInput: document.getElementById('import-png-input'),
+  importStatus: document.getElementById('import-status'),
+  builtinSelect: document.getElementById('builtin-sprite-select'),
+  nameInput: document.getElementById('entity-name-input'),
+  roleSelect: document.getElementById('entity-role-select'),
+  equippableSlotRow: document.getElementById('equippable-slot-row'),
+  entitySlotSelect: document.getElementById('entity-slot-select'),
+  entitySubtypeSelect: document.getElementById('entity-subtype-select'),
+  variantRow: document.getElementById('drawer-variant-row'),
+  tagsInput: document.getElementById('entity-tags-input'),
+  tagPresets: document.getElementById('tag-presets'),
+  lexiconScaleLabel: document.getElementById('lexicon-scale-label'),
+  traitChips: document.getElementById('lexicon-trait-chips'),
+  statChips: document.getElementById('lexicon-stat-chips'),
+  moveChips: document.getElementById('lexicon-move-chips'),
+  btnSaveEntity: document.getElementById('btn-save-entity'),
+  btnSaveAndSpawn: document.getElementById('btn-save-and-spawn'),
+};
+
+let bannerTimer = null;
+let lastZoneSummarySig = '';
+let lastEnemyInspSig = '';
+let lastHeroStatsSig = '';
+let lastCompanionStatsSig = '';
+
+const LOADOUT_CLASS_CONFIG = {
+  warrior: {
+    title: 'WARRIOR BUILD',
+    pool: WARRIOR_SKILL_POOL,
+    presets: WARRIOR_LOADOUT_PRESETS,
+    presetButtons: [
+      { id: 'tank', label: 'Rage Tank' },
+      { id: 'berserker', label: 'Berserker' },
+      { id: 'hybrid', label: 'Hybrid' },
+    ],
+    getLoadout: () => engine.getWarriorLoadout(),
+    setLoadout: (next) => engine.setWarriorLoadout(next),
+    applyPreset: (id) => engine.applyWarriorPreset(id),
+    getBadge: (sk) =>
+      sk.archetype === 'tank'
+        ? { cls: 'is-tank', label: 'TANK' }
+        : { cls: 'is-berserker', label: 'BERSERKER' },
+    hasPetSelector: false,
+  },
+  ranger: {
+    title: 'RANGER BUILD',
+    pool: RANGER_SKILL_POOL,
+    presets: RANGER_BUILD_PRESETS,
+    presetButtons: [
+      { id: 'pet_support', label: 'Pet/Support' },
+      { id: 'damage', label: 'Damage' },
+      { id: 'hybrid', label: 'Hybrid' },
+    ],
+    getLoadout: () => engine.getRangerLoadout(),
+    setLoadout: (next) => engine.setRangerLoadout(next),
+    applyPreset: (id) => engine.applyRangerPreset(id),
+    getBadge: (sk) =>
+      sk.archetype === 'pet_support'
+        ? { cls: 'is-pet-support', label: 'PET/SUP' }
+        : { cls: 'is-damage', label: 'DAMAGE' },
+    hasPetSelector: true,
+  },
+};
+let activeServiceSession = null;
+let activeServiceTab = null;
+
+const slotTooltipData = {
+  attack: null,
+  basic: null,
+  dash: null,
+  skills: [null, null, null, null],
+};
+function showBanner(text) {
+  els.bannerToast.textContent = text;
+  els.bannerToast.classList.remove('hidden');
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => {
+    els.bannerToast.classList.add('hidden');
+  }, 2800);
+}
+
+// Initialize Arena Engine
+const engine = new ArenaEngine(els.canvas, {
+  onHudUpdate: () => renderSidebarAndTopHud(),
+  onHudTick: () => updateLiveBarsAndCooldowns(),
+  onZoneChange: () => {
+    closeServiceDrawer();
+    renderMapInspector(true);
+  },
+  onNpcInteract: (npc, session) => openServiceDrawer(npc, session),
+  onServiceUpdate: (res, session) => {
+    if (session) activeServiceSession = session;
+    if (!els.serviceDrawer.classList.contains('hidden')) {
+      renderServiceDrawer(res);
+    }
+  },
+  onHoverDrop: (drop, clientX, clientY) => renderLootTooltip(drop?.item || null, clientX, clientY, Boolean(drop)),
+  onBanner: (msg) => showBanner(msg),
+  onGameOver: (wave, level, kills) => {
+    const ring = engine.currentZone?.ringIndex || 1;
+    els.gameoverSummary.textContent = `Ring ${ring} · Level ${level} · ${kills} Kills`;
+    els.gameoverOverlay.classList.remove('hidden');
+  },
+});
+
+function resizeCanvas() {
+  const rect = els.stage.getBoundingClientRect();
+  els.canvas.width = Math.max(320, Math.floor(rect.width));
+  els.canvas.height = Math.max(320, Math.floor(rect.height));
+}
+
+new ResizeObserver(resizeCanvas).observe(els.stage);
+resizeCanvas();
+
+engine.init({ enemyDefs, partnerDef, itemDefs });
+engine.start();
+
+// --- Live HUD & Sidebar Renderers ---
+
+function formatCooldownText(el, cd) {
+  if (!el) return;
+  if (cd > 0.05) {
+    el.textContent = `${cd.toFixed(1)}s`;
+    el.classList.remove('hidden');
+  } else {
+    el.textContent = '';
+    el.classList.add('hidden');
+  }
+}
+
+function getActionCostBadge(action) {
+  if (!action) return '';
+  if (action.costLabel) return action.costLabel;
+  if (action.rageGain) return `+${action.rageGain} RAGE`;
+  if (action.momentumGain) return `+${action.momentumGain} MOM`;
+  return '';
+}
+
+function summarizeActionMechanics(action) {
+  if (!action) return '';
+  const parts = [];
+  const prims = action.primitives || [];
+  let maxRadius = 0;
+
+  for (const pr of prims) {
+    if (pr.radius && pr.radius > maxRadius) maxRadius = pr.radius;
+    if (pr.type === 'projectile_volley') {
+      const countLabel = pr.count > 1 ? `${pr.count} projectiles` : 'Projectile';
+      const intText = pr.intScale ? ` (+${Math.round(pr.intScale * 100)}% INT)` : '';
+      if (pr.chainBounce) parts.push(`${countLabel}${intText} (Chain x${pr.chainBounce})`);
+      else parts.push(`${countLabel}${intText}`);
+    } else if (pr.type === 'direct_heal') {
+      const allyText = pr.applyToPartner ? ' (Self + Ally)' : '';
+      const intText = pr.intScale ? ` + ${Math.round(pr.intScale * 100)}% INT` : '';
+      parts.push(`Direct Heal ${pr.baseHeal || 0}${intText}${allyText}`);
+    } else if (pr.type === 'single_target_buff') {
+      const pct = Math.round((pr.allStatsPct || 0.1) * 100);
+      parts.push(`Divine Blessing (+${pct}% All Stats, ${pr.duration || 8}s)`);
+    } else if (pr.type === 'arc_sweep') {
+      parts.push(pr.angleSpan >= Math.PI * 1.9 ? '360° Spin Sweep' : 'Cleave Arc');
+    } else if (pr.type === 'aura_ring') {
+      if (pr.orbitType === 'holy_pillars') {
+        parts.push(`${pr.orbitCount || 4} Orbiting Holy Pillars (${pr.duration}s)`);
+      } else if (pr.orbitType === 'ossuary_ward') {
+        parts.push(`${pr.orbitCount || 4} Orbiting Bone Shields (${pr.duration}s)`);
+      } else if (pr.buffType === 'aegis') {
+        parts.push(`Heal ${Math.round((pr.healPct || 0.24) * 100)}% + Shield (${pr.duration}s)`);
+      } else if (pr.label) {
+        parts.push(`${pr.label} (${pr.duration}s)`);
+      } else {
+        parts.push('Radial Nova');
+      }
+    } else if (pr.type === 'ground_zone') {
+      parts.push(`${pr.label || pr.zoneType || 'Zone'} (${pr.duration}s)`);
+    } else if (pr.type === 'multi_slash') {
+      parts.push(`${pr.hits || 4} Rapid Slashes`);
+    } else if (pr.type === 'summon_or_detonate') {
+      if (pr.mode === 'summon_skeleton') parts.push(`Raise Skeleton (max ${pr.maxMinions || 4})`);
+      else if (pr.mode === 'marrow_detonate') parts.push('Detonate Corpse / Minion');
+      else parts.push('Shockwave Detonation');
+    }
+    if (pr.proc?.label) parts.push(pr.proc.label);
+    if (pr.stun) parts.push(`Stun ${pr.stun}s`);
+    if (pr.rootDuration) parts.push(`Root ${pr.rootDuration}s`);
+    if (pr.stealthDodge) parts.push('Stealth Dodge');
+    if (pr.armorShred) parts.push('Armor Shred');
+    if (pr.weaken) parts.push('Weaken');
+    if (pr.forceCrit) parts.push('Guaranteed Crit');
+  }
+
+  if (action.motion === 'blink_teleport') parts.push(action.blinkBehindTarget ? 'Shadowstep' : 'Blink');
+  if (maxRadius > 0) parts.unshift(`AoE ${maxRadius.toFixed(1)}m`);
+  if (action.consumeMomentum) {
+    const bonusPct = Math.round((action.empowerAtkPerPoint || 0.18) * 100);
+    parts.push(`Consumes Momentum (+${bonusPct}% ATK/pt)`);
+  }
+  return parts.join(' · ') || 'Class Ability';
+}
+
+function buildSkillTooltipData(action, keyHint, unlocked = true) {
+  const costText = getActionCostBadge(action) || 'No Cost';
+  const cdText = `${(action.cooldown || 0).toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1')}s CD`;
+  const desc = summarizeActionMechanics(action);
+  const lockText = !unlocked && action.unlockLevel ? `Locked — Unlocks at Level ${action.unlockLevel}` : '';
+  return {
+    title: action.name,
+    keyHint,
+    costText,
+    cdText,
+    desc,
+    lockText,
+    nativeTitle: `${action.name} (${keyHint}) — ${costText} · ${cdText}\n${desc}${lockText ? `\n${lockText}` : ''}`,
+  };
+}
+
+function showSkillTooltip(data, clientX, clientY) {
+  if (!data || !els.skillTooltip) return;
+  els.skillTooltip.innerHTML = `
+    <div class="stt-head">
+      <span class="stt-title">${data.title}</span>
+      <span class="stt-key">${data.keyHint}</span>
+    </div>
+    <div class="stt-meta">
+      <span>${data.costText}</span>
+      <span>${data.cdText}</span>
+    </div>
+    <div class="stt-desc">${data.desc}</div>
+    ${data.lockText ? `<div class="stt-lock">${data.lockText}</div>` : ''}
+  `;
+  els.skillTooltip.classList.remove('hidden');
+  const tw = 246;
+  const th = els.skillTooltip.offsetHeight || 96;
+  const x = Math.max(12, Math.min(window.innerWidth - tw - 12, clientX - tw / 2));
+  const y = Math.max(12, clientY - th - 14);
+  els.skillTooltip.style.left = `${x}px`;
+  els.skillTooltip.style.top = `${y}px`;
+}
+
+function hideSkillTooltip() {
+  if (els.skillTooltip) els.skillTooltip.classList.add('hidden');
+}
+
+function updateLiveBarsAndCooldowns() {
+  const p = engine.player;
+  const cls = CLASS_DEFS[engine.classId];
+  if (!p || !cls) return;
+
+  els.hudHpText.textContent = `${Math.ceil(p.hp)} / ${p.maxHp}${p.shield > 0 ? ` (+${p.shield})` : ''}`;
+  els.hudHpFill.style.width = `${Math.max(0, Math.min(100, (p.hp / p.maxHp) * 100))}%`;
+
+  const resDef = cls.resource;
+  if (resDef) {
+    els.hudResGroup.dataset.resource = resDef.type;
+    els.hudResLabel.textContent = resDef.label;
+    const currentRes = Math.floor(p.resource);
+    els.hudResText.textContent = `${currentRes} / ${p.maxResource}`;
+    els.hudResFill.style.width = `${Math.max(0, Math.min(100, (p.resource / p.maxResource) * 100))}%`;
+    els.hudResFill.style.background = resDef.color;
+
+    const isMomentum = resDef.type === 'momentum';
+    els.hudMomentumPips.classList.toggle('hidden', !isMomentum);
+    if (isMomentum) {
+      els.momentumPipEls.forEach((pip, idx) => {
+        pip.classList.toggle('is-filled', idx < currentRes);
+      });
+    }
+  }
+
+  els.hudXpText.textContent = `${p.xp} / ${p.xpNext}`;
+  els.hudXpFill.style.width = `${Math.max(0, Math.min(100, (p.xp / p.xpNext) * 100))}%`;
+
+  const basicDef = getBasicAttackForClass(engine.classId);
+  els.cdAttack.style.height = `${Math.min(100, (p.attackCd / cls.primary.cooldown) * 100)}%`;
+  if (els.cdBasic) {
+    const basicCdMax = basicDef?.cooldown || cls.primary.cooldown;
+    els.cdBasic.style.height = `${Math.min(100, (p.attackCd / basicCdMax) * 100)}%`;
+  }
+  els.cdDash.style.height = `${Math.min(100, (p.dashCd / cls.dash.cooldown) * 100)}%`;
+  formatCooldownText(els.cdTextAttack, p.attackCd);
+  if (els.cdTextBasic) formatCooldownText(els.cdTextBasic, p.attackCd);
+  formatCooldownText(els.cdTextDash, p.dashCd);
+
+  for (let i = 0; i < 4; i++) {
+    const sk = cls.skills[i];
+    const ui = els.skillSlots[i];
+    if (sk && ui) {
+      ui.cd.style.height = `${Math.min(100, (p.skillCds[i] / sk.cooldown) * 100)}%`;
+      formatCooldownText(ui.cdText, p.skillCds[i]);
+      const unlocked = engine.isSkillUnlocked(i);
+      const affordable = !p.resourceState || canAffordSkill(p.resourceState, getSkillResourceRule(sk.id), p.rageCostMult || 1.0);
+      ui.slot.classList.toggle('is-unaffordable', unlocked && !affordable);
+    }
+  }
+
+  els.corpseCountLabel.textContent = `${engine.corpses.length} CORPSES · ${engine.minions.length} SKELS`;
+
+  renderHeroStatsGrid(false);
+  updateLiveCompanionStats();
+  renderEnemyInspectionBox(false);
+}
+
+function renderMapInspector(force = false) {
+  const zone = engine.getCurrentZone();
+  const data = engine.getZoneInspectionData();
+  if (!data) return;
+
+  const ringIdx = data.ringIndex ?? zone?.ringIndex ?? data.mapIndex ?? zone?.mapIndex ?? 1;
+  const tierMult = zone?.tierMultiplier ?? zone?.powerBudget ?? 1.0;
+  const tierLabel = ringIdx >= 8
+    ? `OUTER RING ${ringIdx} · ${Number(tierMult).toFixed(1)}x`
+    : `RING ${ringIdx}/7 · ${Number(tierMult).toFixed(1)}x`;
+
+  const progState = engine.getProgressionState?.();
+  const isLiveMode = progState?.mode === 'live';
+
+  if (els.hudMapTier) els.hudMapTier.textContent = tierLabel;
+  if (els.zoneTierBadge) els.zoneTierBadge.textContent = tierLabel;
+  if (els.zoneSelect) {
+    for (const opt of els.zoneSelect.options) {
+      if (opt.dataset.isEndless === 'true') {
+        const endlessOptId = ringIdx >= 8 ? data.zoneId : (isLiveMode ? `endless_${progState.endlessDepth || 8}` : 'endless_8');
+        const endlessOptRing = ringIdx >= 8 ? ringIdx : (isLiveMode ? (progState.endlessDepth || 8) : 8);
+        opt.value = endlessOptId;
+        opt.dataset.baseLabel = ringIdx >= 8
+          ? `8+: Outer Ring (Ring ${endlessOptRing})`
+          : '8+: Outer Ring (Ring 8+)';
+      } else if (!opt.dataset.baseLabel) {
+        opt.dataset.baseLabel = opt.textContent;
+      }
+      const baseLabel = opt.dataset.baseLabel || opt.textContent;
+      if (isLiveMode) {
+        const gate = canEnterZone(progState, opt.value);
+        opt.disabled = !gate.allowed;
+        opt.textContent = gate.allowed ? baseLabel : `🔒 ${baseLabel}`;
+      } else {
+        opt.disabled = false;
+        opt.textContent = baseLabel;
+      }
+    }
+    if (els.zoneSelect.value !== data.zoneId) {
+      els.zoneSelect.value = data.zoneId;
+    }
+  }
+  if (els.endlessDepthBadge) {
+    const maxDepth = progState?.endlessDepth ?? 8;
+    els.endlessDepthBadge.textContent = ringIdx >= 8
+      ? `OUTER RING ${ringIdx} · MAX ${maxDepth}`
+      : `OUTER RING ${maxDepth}`;
+  }
+  if (els.btnEndlessNextDepth) {
+    const targetNextIdx = ringIdx >= 8 ? ringIdx + 1 : (isLiveMode ? (progState?.endlessDepth ?? 8) : 8);
+    const targetNextId = `endless_${targetNextIdx}`;
+    const gate = isLiveMode ? canEnterZone(progState, targetNextId, targetNextIdx) : { allowed: true };
+    els.btnEndlessNextDepth.disabled = !gate.allowed;
+    els.btnEndlessNextDepth.textContent = ringIdx >= 8 ? `Next Depth (${targetNextIdx})` : `Enter Ring ${targetNextIdx}`;
+    els.btnEndlessNextDepth.title = gate.allowed
+      ? `Enter ${targetNextId} (Ring ${targetNextIdx})`
+      : (gate.reason || 'Locked in Live Mode');
+  }
+  if (els.forwardCampPills && engine.getForwardCampWaypoints) {
+    const waypoints = engine.getForwardCampWaypoints();
+    const campSig = `${data.zoneId}|${isLiveMode}|${waypoints.map((w) => w.zoneId).join(',')}`;
+    if (force || els.forwardCampPills.dataset.sig !== campSig) {
+      els.forwardCampPills.dataset.sig = campSig;
+      els.forwardCampPills.innerHTML = '';
+      for (const wp of waypoints) {
+        const wpRing = wp.ringIndex ?? wp.mapIndex;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `camp-pill${wp.zoneId === data.zoneId ? ' is-active' : ''}${wp.isEndless ? ' is-endless' : ''}`;
+        btn.textContent = wp.isEndless ? `Ring ${wpRing}` : `${wpRing}: ${wp.label}`;
+        btn.title = `Warp to ${wp.label} (${wp.zoneId})`;
+        btn.addEventListener('click', () => {
+          engine.loadZone(wp.zoneId);
+        });
+        els.forwardCampPills.appendChild(btn);
+      }
+    }
+  }
+  if (els.zoneSeedLabel) {
+    els.zoneSeedLabel.textContent = String(data.seed ?? '—');
+  }
+
+  const insp = engine.debugInspector;
+  if (insp) {
+    if (els.inspHitboxes) els.inspHitboxes.checked = Boolean(insp.hitboxes);
+    if (els.inspSpawns) els.inspSpawns.checked = Boolean(insp.spawns);
+    if (els.inspDestructibles) els.inspDestructibles.checked = Boolean(insp.destructibles);
+    if (els.inspSecrets) els.inspSecrets.checked = Boolean(insp.secrets);
+    if (els.inspBossSpots) els.inspBossSpots.checked = Boolean(insp.bossSpots);
+    if (els.inspDens) els.inspDens.checked = Boolean(insp.dens);
+    if (els.inspEnemyMeta) els.inspEnemyMeta.checked = Boolean(insp.enemyMeta);
+  }
+
+  const activeBoss = engine.enemies.find((e) => e.isBoss && e.hp > 0);
+  const discoveredSecrets = data.secretZones.filter((s) => s.discovered).length;
+  const intactProps = data.destructibles.filter((d) => !d.destroyed).length;
+  const bossStatus = activeBoss
+    ? `${activeBoss.name} (${Math.ceil(activeBoss.hp)}/${activeBoss.maxHp})`
+    : data.bossAnchor
+      ? `${data.bossAnchor.label} (Cleared)`
+      : 'None';
+
+  const summarySig = `${data.zoneId}|${data.seed}|${data.dens.length}|${data.spawnPoints.length}|${discoveredSecrets}/${data.secretZones.length}|${intactProps}/${data.destructibles.length}|${bossStatus}`;
+  if (force || summarySig !== lastZoneSummarySig) {
+    lastZoneSummarySig = summarySig;
+    if (els.zoneInspectionSummary) {
+      els.zoneInspectionSummary.innerHTML = `
+        <div class="insp-line">
+          <span class="insp-title">BOSS</span>
+          <span class="insp-meta">${bossStatus}</span>
+        </div>
+        <div class="insp-line">
+          <span class="insp-meta">${data.dens.length} Dens · ${data.spawnPoints.length} Spawners</span>
+          <span class="insp-meta">${discoveredSecrets}/${data.secretZones.length} Secrets · ${intactProps} Props</span>
+        </div>
+      `;
+    }
+  }
+
+  renderEnemyInspectionBox(force);
+}
+
+function renderEnemyInspectionBox(force = false) {
+  if (!els.enemyInspectionBox) return;
+  const info = engine.getInspectedEnemyInfo();
+  if (!info) {
+    if (force || lastEnemyInspSig !== 'NONE') {
+      lastEnemyInspSig = 'NONE';
+      els.enemyInspectionBox.innerHTML = `<div class="insp-meta">No active target or enemy in zone.</div>`;
+    }
+    return;
+  }
+
+  const auraAtk = info.auraBuffs?.atkMult ?? 1;
+  const auraHp = info.auraBuffs?.maxHpMult ?? 1;
+  const auraRegen = info.auraBuffs?.regenPct ?? 0;
+  const sig = `${info.id}|${info.hp}/${info.maxHp}|${info.atk}|${info.stageIndex}|${info.modifierLabels.join(',')}|${auraAtk.toFixed(2)}|${auraHp.toFixed(2)}|${auraRegen.toFixed(2)}`;
+  if (!force && sig === lastEnemyInspSig) return;
+  lastEnemyInspSig = sig;
+
+  const badges = [];
+  if (info.isBoss) badges.push(`<span class="insp-chip is-boss">BOSS</span>`);
+  if (info.isCorrupted) badges.push(`<span class="insp-chip is-corrupted">CORRUPTED</span>`);
+  if (info.isExtremeOutlier) badges.push(`<span class="insp-chip is-outlier">OUTLIER</span>`);
+  if (info.instantAggro) badges.push(`<span class="insp-chip is-boss">AGGRO</span>`);
+  for (const label of info.modifierLabels) {
+    badges.push(`<span class="insp-chip is-mod">${label}</span>`);
+  }
+  if (auraAtk > 1.001) {
+    badges.push(`<span class="insp-chip is-aura">ATK Aura ×${auraAtk.toFixed(2)}</span>`);
+  }
+  if (auraHp > 1.001) {
+    badges.push(`<span class="insp-chip is-aura">HP Aura ×${auraHp.toFixed(2)}</span>`);
+  }
+  if (auraRegen > 0.001) {
+    badges.push(`<span class="insp-chip is-aura">Regen +${Math.round(auraRegen * 100)}%/s</span>`);
+  }
+
+  const originRing = info.originRingIndex ?? info.originMapIndex;
+  const currentRing = info.currentRingIndex ?? info.currentMapIndex;
+  const ringDist = info.ringDistance ?? info.mapDistance ?? 0;
+  const stageLine = info.lineageKey
+    ? `Stage ${info.stageIndex + 1}/${info.maxStages} · R${originRing}→R${currentRing}${ringDist > 0 ? ` (Δ${ringDist})` : ''}`
+    : `Ring ${currentRing}`;
+
+  const atkText = info.atk !== info.baseAtk ? `${info.atk} (${info.baseAtk})` : `${info.atk}`;
+
+  els.enemyInspectionBox.innerHTML = `
+    <div class="insp-line">
+      <span class="insp-title">${info.name}</span>
+      <span class="insp-meta">${info.hp}/${info.maxHp} HP</span>
+    </div>
+    <div class="insp-line">
+      <span class="insp-meta">${stageLine}</span>
+      <span class="insp-meta">ATK ${atkText} · DEF ${info.def} · SPD ${info.speed}</span>
+    </div>
+    ${badges.length ? `<div class="insp-chips">${badges.join('')}</div>` : ''}
+  `;
+}
+
+function renderHotbarClassConfig() {
+  const cls = CLASS_DEFS[engine.classId];
+  if (!cls) return;
+  els.nameAttack.textContent = cls.primary.name;
+  els.nameDash.textContent = cls.dash.name;
+  if (els.costAttack) els.costAttack.textContent = getActionCostBadge(cls.primary);
+  if (els.costDash) els.costDash.textContent = getActionCostBadge(cls.dash);
+
+  slotTooltipData.attack = buildSkillTooltipData(cls.primary, 'LMB / J', true);
+  slotTooltipData.dash = buildSkillTooltipData(cls.dash, 'Space', true);
+  els.slotAttack.title = slotTooltipData.attack.nativeTitle;
+  els.slotDash.title = slotTooltipData.dash.nativeTitle;
+
+  const basicDef = getBasicAttackForClass(engine.classId);
+  if (basicDef && els.slotBasic) {
+    const basicRule = getSkillResourceRule(basicDef.id);
+    const isManaClass = cls.resource?.type === 'mana';
+    const basicCostBadge = isManaClass ? '0 MP · FREE' : (basicRule?.costLabel || 'FREE');
+    const basicAction = {
+      ...basicDef,
+      name: `${cls.primary.name} (Basic)`,
+      costLabel: basicCostBadge,
+    };
+    if (els.nameBasic) els.nameBasic.textContent = 'Basic Attack';
+    if (els.costBasic) els.costBasic.textContent = basicCostBadge;
+    slotTooltipData.basic = buildSkillTooltipData(basicAction, 'RMB', true);
+    els.slotBasic.title = slotTooltipData.basic.nativeTitle;
+  }
+
+  const keyHints = ['1 / Q', '2 / E', '3 / R', '4 / F'];
+  for (let i = 0; i < 4; i++) {
+    const sk = cls.skills[i];
+    const ui = els.skillSlots[i];
+    if (!sk || !ui) continue;
+    ui.name.textContent = sk.name;
+    if (ui.cost) ui.cost.textContent = getActionCostBadge(sk);
+    const unlocked = engine.isSkillUnlocked(i);
+    ui.slot.classList.toggle('is-locked', !unlocked);
+    ui.lock.classList.toggle('hidden', unlocked);
+    ui.lock.textContent = `LVL ${sk.unlockLevel}`;
+
+    const tt = buildSkillTooltipData(sk, keyHints[i], unlocked);
+    slotTooltipData.skills[i] = tt;
+    ui.slot.title = tt.nativeTitle;
+  }
+}
+
+function renderSidebarAndTopHud() {
+  const p = engine.player;
+  if (!p) return;
+
+  els.hudWave.textContent = engine.getZoneStatusBadge();
+  els.hudLevel.textContent = `LVL ${p.level}`;
+  if (els.hudGold) els.hudGold.textContent = `${engine.gold ?? 0} G`;
+  els.hudKills.textContent = `${engine.kills} KILLS`;
+  if (els.classSelect && els.classSelect.value !== engine.classId) {
+    els.classSelect.value = engine.classId;
+  }
+
+  renderHotbarClassConfig();
+
+  const isClickMove = engine.controlMode === 'click_move';
+  els.btnControlMode.textContent = isClickMove ? 'Controls: Click-Move [M]' : 'Controls: WASD [M]';
+  els.btnControlMode.setAttribute('aria-pressed', String(isClickMove));
+  els.btnControlMode.dataset.mode = engine.controlMode;
+  els.btnControlMode.classList.toggle('btn-accent', isClickMove);
+  els.btnControlMode.classList.toggle('btn-secondary', !isClickMove);
+  els.controlsLegend.dataset.mode = engine.controlMode;
+  if (els.stage) els.stage.dataset.mode = engine.controlMode;
+  els.controlsLegend.innerHTML = isClickMove
+    ? '<span class="legend-mode-badge is-click-move">CLICK-MOVE</span><span><kbd>LMB</kbd> Move</span><span><kbd>RMB</kbd> Basic Attack</span><span><kbd>J</kbd> Primary</span><span><kbd>Space</kbd> Dash</span><span><kbd>1-4</kbd>/<kbd>QERF</kbd> Skills</span><span><kbd>Tab</kbd> Target</span><span><kbd>Esc</kbd> Clear</span><span>Hold <kbd>Alt</kbd>/<kbd>Ctrl</kbd> Inspect</span><span><kbd>I</kbd>/<kbd>C</kbd> Gear</span><span><kbd>M</kbd> Mode</span>'
+    : '<span class="legend-mode-badge">WASD</span><span><kbd>WASD</kbd> Move</span><span><kbd>Space</kbd> Dash</span><span><kbd>LMB</kbd>/<kbd>J</kbd> Primary</span><span><kbd>RMB</kbd> Basic Attack</span><span><kbd>1-4</kbd>/<kbd>QERF</kbd> Skills</span><span><kbd>Tab</kbd> Target</span><span><kbd>Esc</kbd> Clear</span><span>Hold <kbd>Alt</kbd>/<kbd>Ctrl</kbd> Inspect</span><span><kbd>I</kbd>/<kbd>C</kbd> Gear</span><span><kbd>M</kbd> Mode</span>';
+
+  renderHeroStatsGrid(true);
+  renderClassLoadoutPanel();
+  renderSandboxCompanionBox();
+  renderMapInspector(true);
+  renderPartnerPanel();
+  renderEquipmentList();
+  renderRosterList();
+  updateLiveBarsAndCooldowns();
+  if (!els.gearDrawer.classList.contains('hidden')) {
+    renderGearDrawer();
+  }
+  if (els.serviceGoldLabel) {
+    els.serviceGoldLabel.textContent = `${engine.gold ?? 0} G`;
+  }
+}
+
+function renderHeroStatsGrid(force = false) {
+  if (!els.heroStatsGrid || !engine.player) return;
+  const p = engine.player;
+  const eff = engine._getEffectivePlayerStats();
+  const stats = [
+    ['MAX HP', p.maxHp],
+    ['ATK', eff.atk],
+    ['ATK SPD', `${Math.round((eff.atkSpeedMult || 1.0) * 100)}%`],
+    ['CRIT', `${Math.round((eff.crit || 0) * 100)}%`],
+    ['CRIT DMG', `${Math.round((eff.critDmg || 1.7) * 100)}%`],
+    ['SPD', Number(eff.speed || p.speed).toFixed(1)],
+    ['DEF', eff.def],
+    ['DODGE', `${Math.round((eff.dodge || 0) * 100)}%`],
+    ['INT', eff.int ?? 0],
+    ['RAGE EFF', `${Math.round((eff.rageEfficiency || 0) * 100)}%`],
+    ['PROCS', p.procs.length],
+    ['FOES', engine.enemies.length],
+  ];
+  const sig = stats.map(([k, v]) => `${k}:${v}`).join('|');
+  if (!force && sig === lastHeroStatsSig) return;
+  lastHeroStatsSig = sig;
+  els.heroStatsGrid.innerHTML = stats
+    .map(([k, v]) => `<div class="stat-pill"><span class="k">${k}</span><span class="v">${v}</span></div>`)
+    .join('');
+}
+
+// --- PoE-Style Floating Stat Comparison Tooltip ---
+
+function createItemIconCanvas(item, size = 28, options = {}) {
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  canvas.className = `item-icon-canvas${size <= 28 ? ' is-sm' : ''}${options.className ? ` ${options.className}` : ''}`;
+  drawItemIcon(canvas.getContext('2d'), item, size, options);
+  return canvas;
+}
+
+function renderLootTooltip(item, clientX, clientY, isFloorDrop = true) {
+  if (!item) {
+    els.lootTooltip.classList.add('hidden');
+    return;
+  }
+
+  const rar = RARITIES[item.rarity] || RARITIES.common;
+  const equipped = engine.equipment[item.slot] || null;
+  const deltas = computeStatDeltas(item, equipped);
+  const compatible = isItemCompatibleWithClass(item, engine.classId);
+
+  const deltaRows = deltas.map((d) => {
+    const valSign = d.val >= 0 ? `+${d.val}` : `${d.val}`;
+    const sign = d.delta > 0 ? `+${d.delta}` : d.delta < 0 ? `${d.delta}` : '0';
+    const cls = d.delta > 0 ? 'delta-pos' : d.delta < 0 ? 'delta-neg' : 'delta-zero';
+    return `<div class="tt-row">
+      <span>${valSign}${d.suffix} ${d.key}</span>
+      <span class="${cls}">(${sign}${d.suffix})</span>
+    </div>`;
+  }).join('');
+
+  const procsHtml = (item.procs || []).length > 0
+    ? `<div class="tt-tags">${item.procs.map((p) => p.label).join(' · ')}</div>`
+    : '';
+
+  const warnHtml = !compatible
+    ? `<div class="tt-warn">Incompatible with ${CLASS_DEFS[engine.classId].name} (${item.subtype})</div>`
+    : '';
+
+  const vsLabel = equipped ? `vs ${equipped.name}` : 'vs Empty Slot';
+  const slotLabel = item.subtype && item.subtype !== item.slot ? `${item.slot} · ${item.subtype}` : item.slot;
+  const isGear = EQUIP_SLOTS.includes(item.slot);
+  const upgText = (item.upgradeLevel || 0) > 0 ? ` +${item.upgradeLevel}` : '';
+  const tierVal = item.tier || 1;
+  const trackVal = item.track || (isGear ? resolveItemTrack(item) : null);
+  const trackText = trackVal ? ` · T${tierVal} ${trackVal === 'arcane' ? 'Arcane' : 'Physical'}` : '';
+  const durInfo = isGear ? getDurabilityState(item) : null;
+  const durHtml = durInfo
+    ? `<div class="tt-dur" style="color:${durInfo.color}">Durability: ${Math.ceil(durInfo.current)}/${durInfo.max} (${durInfo.label})</div>`
+    : '';
+
+  els.lootTooltip.style.borderColor = rar.color;
+  els.lootTooltip.innerHTML = `
+    <div class="tt-header">
+      <div class="tt-header-row">
+        <div class="tt-header-text">
+          <div class="tt-title" style="color:${rar.color}">${item.name}${upgText}</div>
+          <div class="tt-sub">${rar.label} ${slotLabel} · Lvl ${item.level || 1}${trackText}</div>
+        </div>
+      </div>
+    </div>
+    <div class="tt-tags">Tags: ${item.tags || '—'}</div>
+    ${durHtml}
+    <div class="tt-deltas">${deltaRows || '<div class="tt-row"><span>Base Gear</span></div>'}</div>
+    ${procsHtml}
+    ${warnHtml}
+    <div class="tt-hint">${vsLabel} · ${isFloorDrop ? 'Click to pick up' : 'Click Equip to swap'}</div>
+  `;
+  const headerRow = els.lootTooltip.querySelector('.tt-header-row');
+  if (headerRow) {
+    headerRow.prepend(createItemIconCanvas(item, 28, { className: 'tt-icon' }));
+  }
+
+  els.lootTooltip.classList.remove('hidden');
+  const tw = 252;
+  const th = els.lootTooltip.offsetHeight || 160;
+  const x = Math.min(window.innerWidth - tw - 12, clientX + 16);
+  const y = Math.max(12, Math.min(window.innerHeight - th - 12, clientY - 18));
+  els.lootTooltip.style.left = `${x}px`;
+  els.lootTooltip.style.top = `${y}px`;
+}
+
+// --- 7-Slot Character Equipment & Bag Drawer ---
+
+function openGearDrawer() {
+  els.gearDrawer.classList.remove('hidden');
+  renderGearDrawer();
+}
+
+function closeGearDrawer() {
+  els.gearDrawer.classList.add('hidden');
+  els.lootTooltip.classList.add('hidden');
+}
+
+function formatItemMetaBadges(item) {
+  const isGear = EQUIP_SLOTS.includes(item.slot);
+  const tier = item.tier || 1;
+  const track = item.track || (isGear ? resolveItemTrack(item) : null);
+  const trackShort = track === 'arcane' ? 'ARC' : 'PHYS';
+  const trackCls = track === 'arcane' ? 'is-arc' : 'is-phys';
+  const upg = (item.upgradeLevel || 0) > 0 ? `<span class="meta-pill is-upg">+${item.upgradeLevel}</span>` : '';
+  const tierPill = track ? `<span class="meta-pill ${trackCls}">T${tier} ${trackShort}</span>` : '';
+  return `${upg}${tierPill}`;
+}
+
+function getBagMaterialCount(track, tier) {
+  const targetCatalogId = SALVAGE_TRACKS[track]?.[tier - 1]?.catalogId;
+  if (!targetCatalogId) return 0;
+  return engine.bag.reduce(
+    (sum, it) => sum + (it && it.slot === 'Material' && it.catalogId === targetCatalogId ? (it.count || 1) : 0),
+    0
+  );
+}
+
+function formatServiceResultMessage(res) {
+  if (!res) return activeServiceSession?.notice || '';
+  if (!res.ok) return res.reason || 'Action failed.';
+  if (Array.isArray(res.repairedSlots)) {
+    return `Repaired ${res.repairedSlots.join(', ')} for ${res.totalCost} G.`;
+  }
+  if (res.materialGranted) {
+    return `Salvaged into x${res.materialGranted.count} ${res.materialGranted.name} + ${res.goldGained} G.`;
+  }
+  if (typeof res.succeeded === 'boolean') {
+    if (res.succeeded) {
+      return `Upgrade succeeded! ${res.item?.name || 'Gear'} is now +${res.newLevel}.`;
+    }
+    return `Upgrade failed at +${res.newLevel}. Gold and materials consumed.`;
+  }
+  if (res.purchased) {
+    const name = Array.isArray(res.purchased) ? `${res.purchased.length}x items` : res.purchased.name;
+    return `Purchased ${name}.`;
+  }
+  if (typeof res.goldGained === 'number') {
+    return `Sold item for +${res.goldGained} G.`;
+  }
+  return activeServiceSession?.notice || 'Done.';
+}
+
+function openServiceDrawer(npc, sessionOverride = null) {
+  if (!npc) return;
+  activeServiceSession =
+    sessionOverride ||
+    createServiceSession(npc, { ...engine.player, classId: engine.classId }, engine.currentZone || {});
+  activeServiceTab = activeServiceSession.roleId === 'blacksmith' ? 'repair' : 'buy';
+
+  const zoneLabel = engine.currentZone?.name || activeServiceSession.zoneId || '';
+  els.serviceNpcName.textContent = activeServiceSession.npcName;
+  els.serviceNpcTitle.textContent = zoneLabel
+    ? `${activeServiceSession.npcTitle} · ${zoneLabel}`
+    : activeServiceSession.npcTitle;
+
+  els.serviceStatusNote.textContent = activeServiceSession.notice;
+  els.serviceDrawer.classList.remove('hidden');
+  renderServiceDrawer();
+}
+
+function renderServiceDrawer(lastResult = null) {
+  if (!activeServiceSession || !els.serviceActionsList) return;
+  const session = activeServiceSession;
+  if (els.serviceGoldLabel) {
+    els.serviceGoldLabel.textContent = `${engine.gold ?? 0} G`;
+  }
+
+  const tabs =
+    session.roleId === 'blacksmith'
+      ? [
+          { id: 'repair', label: 'Repair' },
+          { id: 'upgrade', label: 'Upgrade' },
+          { id: 'salvage', label: 'Salvage' },
+        ]
+      : [
+          { id: 'buy', label: session.roleId === 'consumable_merchant' ? 'Buy Supplies' : 'Buy Gear' },
+          { id: 'sell', label: 'Sell Bag' },
+        ];
+
+  if (!tabs.some((t) => t.id === activeServiceTab)) {
+    activeServiceTab = tabs[0].id;
+  }
+
+  els.serviceTabs.innerHTML = '';
+  for (const tab of tabs) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `service-tab-btn${activeServiceTab === tab.id ? ' active' : ''}`;
+    btn.textContent = tab.label;
+    btn.addEventListener('click', () => {
+      activeServiceTab = tab.id;
+      renderServiceDrawer();
+    });
+    els.serviceTabs.appendChild(btn);
+  }
+
+  els.serviceActionsList.innerHTML = '';
+  const inSafeZone = Boolean(session.inSafeZone);
+
+  if (session.roleId === 'blacksmith') {
+    if (activeServiceTab === 'repair') {
+      renderBlacksmithRepairTab(inSafeZone);
+    } else if (activeServiceTab === 'upgrade') {
+      renderBlacksmithUpgradeTab(inSafeZone);
+    } else {
+      renderBlacksmithSalvageTab(inSafeZone);
+    }
+  } else if (activeServiceTab === 'buy') {
+    renderMerchantBuyTab(session, inSafeZone);
+  } else {
+    renderMerchantSellTab(inSafeZone);
+  }
+
+  if (lastResult) {
+    els.serviceStatusNote.textContent = formatServiceResultMessage(lastResult);
+  }
+}
+
+function renderBlacksmithRepairTab(inSafeZone) {
+  let totalAllCost = 0;
+  const equippedEntries = [];
+  for (const slot of EQUIP_SLOTS) {
+    const item = engine.equipment[slot];
+    if (!item) continue;
+    const cost = getItemRepairCost(item);
+    totalAllCost += cost;
+    equippedEntries.push({ slot, item, cost, dur: getDurabilityState(item) });
+  }
+
+  const allBtn = document.createElement('button');
+  allBtn.type = 'button';
+  allBtn.className = 'btn btn-accent service-primary-btn';
+  allBtn.textContent =
+    totalAllCost > 0 ? `Repair All Equipped (${totalAllCost} G)` : 'All Equipped Gear Intact';
+  allBtn.disabled = !inSafeZone || totalAllCost <= 0 || engine.gold < totalAllCost;
+  allBtn.addEventListener('click', () => {
+    dispatchIntent(engine, createRepairItemIntent('all'));
+  });
+  els.serviceActionsList.appendChild(allBtn);
+
+  if (equippedEntries.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'mono-dim';
+    empty.textContent = 'No gear equipped.';
+    els.serviceActionsList.appendChild(empty);
+    return;
+  }
+
+  for (const { slot, item, cost, dur } of equippedEntries) {
+    const rar = RARITIES[item.rarity] || RARITIES.common;
+    const row = document.createElement('div');
+    row.className = 'entity-row';
+    row.style.borderColor = rar.color;
+
+    const thumb = createItemIconCanvas(item, 32);
+    const info = document.createElement('div');
+    info.className = 'entity-info';
+    info.innerHTML = `
+      <div class="entity-title" style="color:${rar.color}">${item.name} ${formatItemMetaBadges(item)}</div>
+      <div class="entity-sub">${slot} · <span style="color:${dur.color}">${dur.label} (${Math.ceil(dur.current)}/${dur.max})</span></div>
+    `;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `btn btn-xs ${cost > 0 ? 'btn-secondary' : 'btn-ghost'}`;
+    btn.textContent = cost > 0 ? `Repair ${cost}G` : 'Full';
+    btn.disabled = !inSafeZone || cost <= 0 || engine.gold < cost;
+    btn.addEventListener('click', () => {
+      dispatchIntent(engine, createRepairItemIntent(slot));
+    });
+
+    row.append(thumb, info, btn);
+    els.serviceActionsList.appendChild(row);
+  }
+}
+
+function renderBlacksmithUpgradeTab(inSafeZone) {
+  const targets = [];
+  for (const slot of EQUIP_SLOTS) {
+    const item = engine.equipment[slot];
+    if (item) targets.push({ item, slot, itemId: null, location: `Equipped (${slot})` });
+  }
+  for (const item of engine.bag) {
+    if (item && EQUIP_SLOTS.includes(item.slot)) {
+      targets.push({ item, slot: null, itemId: item.id, location: `Bag (${item.slot})` });
+    }
+  }
+
+  if (targets.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'mono-dim';
+    empty.textContent = 'No upgradable gear in equipment or bag.';
+    els.serviceActionsList.appendChild(empty);
+    return;
+  }
+
+  for (const { item, slot, itemId, location } of targets) {
+    const rar = RARITIES[item.rarity] || RARITIES.common;
+    const level = Math.max(0, Math.floor(item.upgradeLevel || 0));
+    const isMax = level >= 10;
+    const curve = !isMax ? UPGRADE_CURVE[level] : null;
+    const track = item.track || resolveItemTrack(item);
+    const tier = Math.max(1, Math.min(4, Math.floor(item.tier || 1)));
+    const matTpl = SALVAGE_TRACKS[track][tier - 1];
+    const ownedMats = getBagMaterialCount(track, tier);
+    const canAfford =
+      !isMax && inSafeZone && engine.gold >= curve.goldCost && ownedMats >= curve.matCost;
+
+    const row = document.createElement('div');
+    row.className = 'entity-row';
+    row.style.borderColor = rar.color;
+
+    const thumb = createItemIconCanvas(item, 32);
+    const info = document.createElement('div');
+    info.className = 'entity-info';
+    if (isMax) {
+      info.innerHTML = `
+        <div class="entity-title" style="color:${rar.color}">${item.name} ${formatItemMetaBadges(item)}</div>
+        <div class="entity-sub">${location} · Maximum Upgrade (+10)</div>
+      `;
+    } else {
+      const pct = Math.round(curve.successRate * 100);
+      info.innerHTML = `
+        <div class="entity-title" style="color:${rar.color}">${item.name} ${formatItemMetaBadges(item)}</div>
+        <div class="entity-sub">${location} · Next +${curve.level} (${pct}% rate)</div>
+        <div class="entity-sub">Cost: ${curve.goldCost}G + ${curve.matCost}× ${matTpl.name} (Have ${ownedMats})</div>
+      `;
+    }
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `btn btn-xs ${canAfford ? 'btn-accent' : 'btn-ghost'}`;
+    btn.textContent = isMax ? 'MAX' : `Up +${curve.level}`;
+    btn.disabled = !canAfford;
+    btn.addEventListener('click', () => {
+      dispatchIntent(engine, createUpgradeItemIntent({ itemId, slot }));
+    });
+
+    row.append(thumb, info, btn);
+    els.serviceActionsList.appendChild(row);
+  }
+}
+
+function renderBlacksmithSalvageTab(inSafeZone) {
+  const gearInBag = engine.bag.filter((it) => it && EQUIP_SLOTS.includes(it.slot));
+  if (gearInBag.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'mono-dim';
+    empty.textContent = 'No gear in bag to salvage.';
+    els.serviceActionsList.appendChild(empty);
+    return;
+  }
+
+  for (const item of gearInBag) {
+    const rar = RARITIES[item.rarity] || RARITIES.common;
+    const track = item.track || resolveItemTrack(item);
+    const tier = Math.max(1, Math.min(4, Math.floor(item.tier || 1)));
+    const matTpl = SALVAGE_TRACKS[track][tier - 1];
+    const [minY, maxY] = SALVAGE_YIELD_BY_RARITY[item.rarity] || SALVAGE_YIELD_BY_RARITY.common;
+    const bonus = Math.floor((item.upgradeLevel || 0) / 2);
+    const yieldText =
+      minY + bonus === maxY + bonus
+        ? `${minY + bonus}× ${matTpl.name}`
+        : `${minY + bonus}–${maxY + bonus}× ${matTpl.name}`;
+
+    const row = document.createElement('div');
+    row.className = 'entity-row';
+    row.style.borderColor = rar.color;
+
+    const thumb = createItemIconCanvas(item, 32);
+    const info = document.createElement('div');
+    info.className = 'entity-info';
+    info.innerHTML = `
+      <div class="entity-title" style="color:${rar.color}">${item.name} ${formatItemMetaBadges(item)}</div>
+      <div class="entity-sub">Yields ${yieldText} + ${tier * 3 + (item.upgradeLevel || 0) * 2}G</div>
+    `;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-xs btn-secondary';
+    btn.textContent = 'Salvage';
+    btn.disabled = !inSafeZone;
+    btn.addEventListener('click', () => {
+      dispatchIntent(engine, createSalvageItemIntent(item.id));
+    });
+
+    row.append(thumb, info, btn);
+    els.serviceActionsList.appendChild(row);
+  }
+}
+
+function renderMerchantBuyTab(session, inSafeZone) {
+  const stock = session.stock || [];
+  if (stock.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'mono-dim';
+    empty.textContent = 'No stock available for this zone tier.';
+    els.serviceActionsList.appendChild(empty);
+    return;
+  }
+
+  for (const entry of stock) {
+    const tpl = entry.template;
+    const rar = RARITIES[tpl.rarity] || RARITIES.common;
+    const canAfford = inSafeZone && engine.gold >= entry.price;
+
+    const row = document.createElement('div');
+    row.className = 'entity-row';
+    row.style.borderColor = rar.color;
+
+    const previewItem = {
+      ...tpl,
+      tier: entry.tier || tpl.tier || 1,
+      track: tpl.track || (EQUIP_SLOTS.includes(tpl.slot) ? resolveItemTrack(tpl) : undefined),
+    };
+    const thumb = createItemIconCanvas(previewItem, 32);
+
+    const info = document.createElement('div');
+    info.className = 'entity-info';
+    const subText =
+      entry.kind === 'consumable'
+        ? tpl.tags || tpl.slot
+        : `${tpl.slot} (${tpl.subtype}) · T${entry.tier} ${(tpl.track || resolveItemTrack(tpl)) === 'arcane' ? 'ARC' : 'PHYS'}`;
+    info.innerHTML = `
+      <div class="entity-title" style="color:${rar.color}">${tpl.name} ${entry.kind === 'gear' ? formatItemMetaBadges(previewItem) : ''}</div>
+      <div class="entity-sub">${subText}</div>
+    `;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `btn btn-xs ${canAfford ? 'btn-accent' : 'btn-ghost'}`;
+    btn.textContent = `${entry.price}G`;
+    btn.disabled = !canAfford;
+    btn.addEventListener('click', () => {
+      dispatchIntent(engine, createBuyItemIntent(entry.catalogId, 1));
+    });
+
+    row.append(thumb, info, btn);
+    els.serviceActionsList.appendChild(row);
+  }
+}
+
+function renderMerchantSellTab(inSafeZone) {
+  if (engine.bag.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'mono-dim';
+    empty.textContent = 'Bag is empty.';
+    els.serviceActionsList.appendChild(empty);
+    return;
+  }
+
+  for (const item of engine.bag) {
+    const rar = RARITIES[item.rarity] || RARITIES.common;
+    const unitVal = getItemSellValue(item);
+
+    const row = document.createElement('div');
+    row.className = 'entity-row';
+    row.style.borderColor = rar.color;
+
+    const thumb = createItemIconCanvas(item, 32);
+    const info = document.createElement('div');
+    info.className = 'entity-info';
+    info.innerHTML = `
+      <div class="entity-title" style="color:${rar.color}">${item.name}${item.count > 1 ? ` (x${item.count})` : ''} ${formatItemMetaBadges(item)}</div>
+      <div class="entity-sub">${item.slot} · Sell for ${unitVal}G</div>
+    `;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-xs btn-secondary';
+    btn.textContent = `+${unitVal}G`;
+    btn.disabled = !inSafeZone;
+    btn.addEventListener('click', () => {
+      dispatchIntent(engine, createSellItemIntent(item.id, 1));
+    });
+
+    row.append(thumb, info, btn);
+    els.serviceActionsList.appendChild(row);
+  }
+}
+
+function closeServiceDrawer() {
+  if (!els.serviceDrawer) return;
+  els.serviceDrawer.classList.add('hidden');
+  activeServiceSession = null;
+  activeServiceTab = null;
+  if (engine) engine.activeNpcId = null;
+}
+
+function toggleGearDrawer() {
+  if (els.gearDrawer.classList.contains('hidden')) openGearDrawer();
+  else closeGearDrawer();
+}
+
+function renderGearDrawer() {
+  const clsDef = CLASS_DEFS[engine.classId];
+  const rule = CLASS_HAND_RULES[engine.classId];
+  els.gearClassRule.textContent = `${clsDef.name} Hand Rules: ${rule?.desc || 'Standard'}`;
+  if (els.gearGoldLabel) {
+    els.gearGoldLabel.textContent = `${engine.gold ?? 0} G`;
+  }
+  if (els.gearMaterialsBar) {
+    const mats = [];
+    for (const track of ['physical', 'arcane']) {
+      for (const mat of SALVAGE_TRACKS[track]) {
+        const count = getBagMaterialCount(track, mat.tier);
+        if (count > 0) {
+          mats.push(
+            `<span class="meta-pill ${track === 'arcane' ? 'is-arc' : 'is-phys'}" title="${mat.name}">T${mat.tier} ${track === 'arcane' ? 'ARC' : 'PHYS'}: ${count}</span>`
+          );
+        }
+      }
+    }
+    els.gearMaterialsBar.innerHTML =
+      mats.length > 0 ? mats.join('') : '<span class="mono-dim">No salvage mats</span>';
+  }
+
+  // 7 Equipped Slots
+  els.gearSlotsGrid.innerHTML = '';
+  for (const slot of EQUIP_SLOTS) {
+    const item = engine.equipment[slot];
+    const card = document.createElement('div');
+    card.className = `gear-slot-card ${item ? '' : 'is-empty'}`;
+
+    const thumb = createItemIconCanvas(item, 32, { emptySlot: !item, slot });
+    if (item) {
+      const rar = RARITIES[item.rarity] || RARITIES.common;
+      card.style.borderColor = rar.color;
+    }
+
+    const info = document.createElement('div');
+    info.className = 'entity-info';
+    if (item) {
+      const rar = RARITIES[item.rarity] || RARITIES.common;
+      const eff = getEffectiveItemStats(item);
+      const dur = getDurabilityState(item);
+      const durPct = Math.round(dur.ratio * 100);
+      info.innerHTML = `
+        <div class="gear-slot-tag">${slot} · ${item.subtype} ${formatItemMetaBadges(item)}</div>
+        <div class="entity-title" style="color:${rar.color}">${item.name}</div>
+        <div class="entity-sub">+${eff.atkBonus} ATK · +${eff.hpBonus} HP</div>
+        <div class="gear-dur-row">
+          <span class="gear-dur-label" style="color:${dur.color}">${dur.label}</span>
+          <span class="gear-dur-track"><span class="gear-dur-fill" style="width:${durPct}%;background:${dur.color}"></span></span>
+        </div>
+      `;
+      card.addEventListener('click', () => {
+        dispatchIntent(engine, createEquipItemIntent(null, { slot, action: 'unequip' }));
+        els.lootTooltip.classList.add('hidden');
+      });
+      card.addEventListener('pointermove', (e) => renderLootTooltip(item, e.clientX, e.clientY, false));
+      card.addEventListener('pointerleave', () => els.lootTooltip.classList.add('hidden'));
+    } else {
+      info.innerHTML = `
+        <div class="gear-slot-tag">${slot}</div>
+        <div class="entity-sub">Empty Slot</div>
+      `;
+    }
+
+    card.append(thumb, info);
+    els.gearSlotsGrid.appendChild(card);
+  }
+
+  // Bag Items
+  els.bagCountLabel.textContent = `${engine.bag.length} ${engine.bag.length === 1 ? 'ITEM' : 'ITEMS'}`;
+  els.gearBagList.innerHTML = '';
+  if (engine.bag.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'mono-dim';
+    empty.textContent = 'Bag is empty. Defeat enemies or click "Drop Test Loot" to inspect & pick up gear.';
+    els.gearBagList.appendChild(empty);
+    return;
+  }
+
+  for (const item of engine.bag) {
+    const rar = RARITIES[item.rarity] || RARITIES.common;
+    const compat = isItemCompatibleWithClass(item, engine.classId);
+    const row = document.createElement('div');
+    row.className = 'entity-row';
+    row.style.borderColor = rar.color;
+
+    const thumbWrap = document.createElement('div');
+    thumbWrap.className = 'thumb-wrap';
+    const thumb = createItemIconCanvas(item, 32);
+    thumbWrap.appendChild(thumb);
+    if (item.stackable && (item.count || 1) > 1) {
+      const qty = document.createElement('span');
+      qty.className = 'qty-badge';
+      qty.textContent = `x${item.count}`;
+      thumbWrap.appendChild(qty);
+    }
+
+    const info = document.createElement('div');
+    info.className = 'entity-info';
+    if (item.stackable) {
+      info.innerHTML = `
+        <div class="entity-title" style="color:${rar.color}">${item.name}${item.count > 1 ? ` (x${item.count})` : ''} ${item.slot === 'Material' ? formatItemMetaBadges(item) : ''}</div>
+        <div class="entity-sub">${item.slot} · ${item.tags || ''}</div>
+      `;
+    } else {
+      const eff = getEffectiveItemStats(item);
+      const dur = getDurabilityState(item);
+      info.innerHTML = `
+        <div class="entity-title" style="color:${rar.color}">${item.name} ${formatItemMetaBadges(item)}</div>
+        <div class="entity-sub">${item.slot}${item.subtype !== item.slot ? ` (${item.subtype})` : ''} · +${eff.atkBonus} ATK · +${eff.hpBonus} HP · <span style="color:${dur.color}">${dur.label}</span></div>
+      `;
+    }
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    if (item.stackable) {
+      if (item.effect) {
+        btn.className = 'btn btn-xs btn-secondary';
+        btn.textContent = 'Use';
+        btn.addEventListener('click', () => {
+          engine.useConsumable(item.id);
+          els.lootTooltip.classList.add('hidden');
+        });
+      } else {
+        btn.className = 'btn btn-xs btn-ghost';
+        btn.textContent = 'Mat';
+        btn.disabled = true;
+      }
+    } else {
+      btn.className = `btn btn-xs ${compat ? 'btn-accent' : 'btn-ghost'}`;
+      btn.textContent = compat ? 'Equip' : 'Locked';
+      btn.disabled = !compat;
+      btn.addEventListener('click', () => {
+        const res = dispatchIntent(engine, createEquipItemIntent(item.id, { action: 'equip' }));
+        if (res && !res.ok) showBanner(res.reason);
+        els.lootTooltip.classList.add('hidden');
+      });
+    }
+
+    row.addEventListener('pointermove', (e) => renderLootTooltip(item, e.clientX, e.clientY, false));
+    row.addEventListener('pointerleave', () => els.lootTooltip.classList.add('hidden'));
+
+    row.append(thumbWrap, info, btn);
+    els.gearBagList.appendChild(row);
+  }
+}
+
+function createRangerPetSelectorRow(rowClass, btnClass) {
+  const petRow = document.createElement('div');
+  petRow.className = rowClass;
+  const activePetKey = engine.getRangerPet();
+  for (const key of RANGER_PET_KEYS) {
+    const pet = RANGER_PETS[key];
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `${btnClass} ${activePetKey === key ? 'active' : ''}`;
+    btn.textContent = key === 'falcon' ? 'Falcon' : key === 'wolf' ? 'Wolf' : 'Bear';
+    btn.title = `${pet.name} — Signature: ${pet.signatureName}`;
+    btn.addEventListener('click', () => {
+      engine.setRangerPet(key);
+      renderClassLoadoutPanel();
+      renderSandboxCompanionBox();
+      renderPartnerPanel();
+      updateLiveCompanionStats();
+    });
+    petRow.appendChild(btn);
+  }
+  return petRow;
+}
+
+function renderClassLoadoutPanel() {
+  if (!els.classLoadoutCard) return;
+  const cfg = LOADOUT_CLASS_CONFIG[engine.classId];
+  els.classLoadoutCard.classList.toggle('hidden', !cfg);
+  if (!cfg) return;
+
+  const activeIds = cfg.getLoadout();
+  if (els.classLoadoutTitle) {
+    els.classLoadoutTitle.textContent = cfg.title;
+  }
+  if (els.classLoadoutBadge) {
+    els.classLoadoutBadge.textContent = `${activeIds.length} / ${cfg.pool.length} SLOTTED`;
+  }
+
+  if (els.classPresetRow) {
+    els.classPresetRow.innerHTML = '';
+    for (const pBtn of cfg.presetButtons) {
+      const preset = cfg.presets[pBtn.id];
+      const isMatch = Boolean(
+        preset &&
+          preset.length === activeIds.length &&
+          preset.every((id, idx) => id === activeIds[idx])
+      );
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.dataset.preset = pBtn.id;
+      btn.className = `btn ${isMatch ? 'btn-accent' : 'btn-secondary'} btn-xs`;
+      btn.textContent = pBtn.label;
+      els.classPresetRow.appendChild(btn);
+    }
+  }
+
+  if (els.loadoutPetRow) {
+    els.loadoutPetRow.innerHTML = '';
+    els.loadoutPetRow.classList.toggle('hidden', !cfg.hasPetSelector);
+    if (cfg.hasPetSelector) {
+      const row = createRangerPetSelectorRow('pet-selector-row', 'pet-btn');
+      while (row.firstChild) els.loadoutPetRow.appendChild(row.firstChild);
+    }
+  }
+
+  if (!els.classSkillPool) return;
+  els.classSkillPool.innerHTML = '';
+  for (const sk of cfg.pool) {
+    const slotIdx = activeIds.indexOf(sk.id);
+    const isSlotted = slotIdx !== -1;
+    const badge = cfg.getBadge(sk);
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = `pool-skill-chip${isSlotted ? ' is-slotted' : ''}`;
+    chip.title = isSlotted
+      ? `${sk.name} (Slot ${slotIdx + 1}) — Click to promote to Slot 1`
+      : `${sk.name} — Click to slot into Active Bar`;
+    chip.innerHTML = `
+      <span class="pool-chip-top">
+        <span class="pool-slot-badge">${isSlotted ? slotIdx + 1 : '—'}</span>
+        <span class="pool-arch-badge ${badge.cls}">${badge.label}</span>
+      </span>
+      <span class="pool-skill-name">${sk.name}</span>
+      <span class="pool-skill-cost">${sk.costLabel || ''}</span>
+    `;
+    chip.addEventListener('click', () => {
+      const current = cfg.getLoadout();
+      const idx = current.indexOf(sk.id);
+      const next =
+        idx === -1
+          ? [...current.slice(1), sk.id]
+          : [sk.id, ...current.filter((id) => id !== sk.id)];
+      cfg.setLoadout(next);
+      renderHotbarClassConfig();
+      renderClassLoadoutPanel();
+      renderHeroStatsGrid(false);
+      updateLiveCompanionStats();
+    });
+    els.classSkillPool.appendChild(chip);
+  }
+}
+
+function formatCompanionLiveTexts() {
+  const activeDef = engine.partnerDef;
+  if (!activeDef) return null;
+  const m = engine.partner;
+  const prof = resolveTagProfile(activeDef.tags, 'partner', engine.player.level, activeDef.variant);
+  const isReviving = Boolean(m && m.reviveTimer > 0);
+  const hp = m ? Math.ceil(m.hp) : prof.stats.maxHp;
+  const maxHp = m ? m.maxHp : prof.stats.maxHp;
+  const atk = m ? m.atk : prof.stats.atk;
+  const def = m ? m.def : prof.stats.def;
+  const spd = Number(m ? m.speed : (activeDef.speed || prof.stats.speed)).toFixed(1);
+  const atkSpd = Math.round((m?.attackSpeed || 1.0) * 100);
+  const crit = Math.round((m?.crit ?? prof.stats.crit ?? 0.1) * 100);
+  const critDmg = Math.round((m?.critDmg || 1.7) * 100);
+  const compactStatus = isReviving
+    ? `Reviving ${m.reviveTimer.toFixed(1)}s`
+    : (m ? `HP ${hp}/${maxHp}${m.shield > 0 ? ` (+${Math.ceil(m.shield)})` : ''}` : 'Ready');
+  const metaLine = isReviving
+    ? `Reviving (${m.reviveTimer.toFixed(1)}s)`
+    : `LVL ${engine.player.level} · HP ${hp}/${maxHp}${m?.shield > 0 ? ` (+${Math.ceil(m.shield)})` : ''} · ATK ${atk}`;
+  const statsLine = `DEF ${def} · ATK SPD ${atkSpd}% · CRIT ${crit}% (${critDmg}%) · SPD ${spd}`;
+  return { compactStatus, metaLine, statsLine, isReviving };
+}
+
+function updateLiveCompanionStats() {
+  const info = formatCompanionLiveTexts();
+  if (!info) return;
+  const sig = `${info.compactStatus}|${info.metaLine}|${info.statsLine}`;
+  if (sig === lastCompanionStatsSig) return;
+  lastCompanionStatsSig = sig;
+
+  const compactStatusEl = document.getElementById('sandbox-companion-status');
+  if (compactStatusEl) compactStatusEl.textContent = info.compactStatus;
+  const compactStatsEl = document.getElementById('sandbox-companion-stats');
+  if (compactStatsEl) compactStatsEl.textContent = info.statsLine;
+  const partnerMetaEl = document.getElementById('partner-live-meta');
+  if (partnerMetaEl) partnerMetaEl.textContent = info.metaLine;
+  const partnerStatsEl = document.getElementById('partner-live-stats');
+  if (partnerStatsEl) partnerStatsEl.textContent = info.statsLine;
+}
+
+function renderSandboxCompanionBox() {
+  if (!els.sandboxCompanionBox) return;
+  els.sandboxCompanionBox.innerHTML = '';
+  lastCompanionStatsSig = '';
+
+  const classId = engine.classId;
+  const activeDef = engine.partnerDef;
+  const m = engine.partner;
+
+  const topRow = document.createElement('div');
+  topRow.className = 'companion-status-row';
+
+  if (!activeDef) {
+    const clsName = CLASS_DEFS[classId]?.name || classId;
+    topRow.innerHTML = `
+      <span class="companion-badge"><span class="companion-dot is-none"></span>No Standard Pet</span>
+      <span class="companion-sub">${classId === 'necromancer' ? 'Skeleton Minions' : `${clsName} (Solo)`}</span>
+    `;
+    els.sandboxCompanionBox.appendChild(topRow);
+    return;
+  }
+
+  const isReviving = Boolean(m && m.reviveTimer > 0);
+  const dotClass = isReviving ? 'is-reviving' : 'is-active';
+  const displayName = classId === 'cleric' ? 'Holy Tome' : activeDef.name;
+  const live = formatCompanionLiveTexts();
+
+  topRow.innerHTML = `
+    <span class="companion-badge"><span class="companion-dot ${dotClass}"></span>${displayName}</span>
+    <span class="companion-sub" id="sandbox-companion-status">${live?.compactStatus || 'Ready'}</span>
+  `;
+  els.sandboxCompanionBox.appendChild(topRow);
+
+  if (classId === 'ranger') {
+    els.sandboxCompanionBox.appendChild(createRangerPetSelectorRow('pet-selector-row', 'pet-btn'));
+  } else {
+    const sig = document.createElement('div');
+    sig.className = 'companion-sub';
+    sig.textContent = activeDef.signatureName || 'Active Companion';
+    els.sandboxCompanionBox.appendChild(sig);
+  }
+
+  const statsEl = document.createElement('div');
+  statsEl.className = 'companion-sub';
+  statsEl.id = 'sandbox-companion-stats';
+  statsEl.textContent = live?.statsLine || '';
+  els.sandboxCompanionBox.appendChild(statsEl);
+}
+
+function renderPartnerPanel() {
+  els.partnerPanel.innerHTML = '';
+  lastCompanionStatsSig = '';
+
+  const activeDef = engine.partnerDef;
+  if (!activeDef) {
+    const none = document.createElement('div');
+    none.className = 'partner-locked';
+    const clsName = CLASS_DEFS[engine.classId]?.name || engine.classId;
+    const note = engine.classId === 'necromancer'
+      ? 'Necromancer relies on corpses, Skeleton minions, and Ossuary Ward instead of a standard pet.'
+      : `${clsName} fights solo with no standard pet.`;
+    none.innerHTML = `<strong>No Standard Pet</strong><br/>${note}`;
+    els.partnerPanel.appendChild(none);
+    return;
+  }
+
+  // Ranger Pet Selector (Falcon / Wolf / Bear)
+  if (engine.classId === 'ranger') {
+    const petRow = createRangerPetSelectorRow('stance-row', 'stance-btn');
+    petRow.style.marginBottom = '8px';
+    els.partnerPanel.appendChild(petRow);
+  }
+
+  const row = document.createElement('div');
+  row.className = 'partner-row';
+
+  const thumb = document.createElement('canvas');
+  thumb.width = 34;
+  thumb.height = 34;
+  thumb.className = 'mini-sprite';
+  drawSpriteThumb(thumb, activeDef.spriteKey, activeDef.variant);
+
+  const info = document.createElement('div');
+  info.className = 'partner-info';
+  const live = formatCompanionLiveTexts();
+  const displayName = engine.classId === 'cleric' ? `${activeDef.name} (Holy Tome)` : activeDef.name;
+  info.innerHTML = `
+    <div class="partner-name">${displayName}</div>
+    <div class="partner-meta" id="partner-live-meta">${live?.metaLine || ''}</div>
+    <div class="partner-meta" id="partner-live-stats">${live?.statsLine || ''}</div>
+    <div class="partner-meta">Signature: ${activeDef.signatureName || 'Support'}</div>
+  `;
+
+  row.append(thumb, info);
+  els.partnerPanel.appendChild(row);
+
+  // Stance toggle (Aggressive / Guard)
+  const stanceRow = document.createElement('div');
+  stanceRow.className = 'stance-row';
+  for (const st of ['aggressive', 'guard']) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `stance-btn ${activeDef.stance === st ? 'active' : ''}`;
+    btn.textContent = st === 'aggressive' ? 'AI: Aggressive' : 'AI: Guard Hero';
+    btn.addEventListener('click', () => {
+      activeDef.stance = st;
+      renderPartnerPanel();
+    });
+    stanceRow.appendChild(btn);
+  }
+  els.partnerPanel.appendChild(stanceRow);
+}
+
+function renderEquipmentList() {
+  const equippedTotal = itemDefs.filter((it) => it.equipped).length;
+  els.equippedCount.textContent = `${equippedTotal} / ${MAX_EQUIPPED}`;
+  els.equipmentList.innerHTML = '';
+
+  const lvl = engine.player.level;
+  for (const item of itemDefs) {
+    const prof = resolveTagProfile(item.tags, 'equippable', lvl, item.variant);
+    const row = document.createElement('div');
+    row.className = `entity-row ${item.equipped ? 'equipped' : ''}`;
+
+    const thumb = createItemIconCanvas(item, 28);
+
+    const info = document.createElement('div');
+    info.className = 'entity-info';
+    info.innerHTML = `
+      <div class="entity-title">${item.name}</div>
+      <div class="entity-sub">${prof.chips.stats.slice(0, 3).join(' · ')}</div>
+    `;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `btn btn-xs ${item.equipped ? 'btn-accent' : 'btn-ghost'}`;
+    btn.textContent = item.equipped ? 'Equipped' : 'Equip';
+    btn.addEventListener('click', () => {
+      if (item.equipped) {
+        item.equipped = false;
+      } else {
+        if (itemDefs.filter((it) => it.equipped).length >= MAX_EQUIPPED) {
+          // Swap out the oldest equipped item
+          const first = itemDefs.find((it) => it.equipped);
+          if (first) first.equipped = false;
+        }
+        item.equipped = true;
+      }
+      engine.recomputePlayerStats(false);
+      renderSidebarAndTopHud();
+    });
+
+    row.append(thumb, info, btn);
+    els.equipmentList.appendChild(row);
+  }
+}
+
+function renderRosterList() {
+  els.rosterCount.textContent = `${enemyDefs.length} ENEMIES`;
+  els.rosterList.innerHTML = '';
+
+  const lvl = engine.player.level;
+  for (const def of enemyDefs) {
+    const prof = resolveTagProfile(def.tags, 'enemy', lvl, def.variant);
+    const row = document.createElement('div');
+    row.className = 'entity-row';
+
+    const thumb = document.createElement('canvas');
+    thumb.width = 34;
+    thumb.height = 34;
+    thumb.className = 'mini-sprite';
+    drawSpriteThumb(thumb, def.spriteKey, def.variant);
+
+    const info = document.createElement('div');
+    info.className = 'entity-info';
+    info.innerHTML = `
+      <div class="entity-title">${def.name}</div>
+      <div class="entity-sub">${prof.traits.map((t) => t.name).join(' · ')}</div>
+    `;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-secondary btn-xs';
+    btn.textContent = 'Spawn';
+    btn.addEventListener('click', () => {
+      lastScannedEnemy = def;
+      engine.spawnEnemyFromDef(def, true);
+      renderSidebarAndTopHud();
+    });
+
+    row.append(thumb, info, btn);
+    els.rosterList.appendChild(row);
+  }
+}
+
+// --- Create / Edit Entity Drawer ---
+
+function openDrawer() {
+  els.drawer.classList.remove('hidden');
+  els.drawerBackdrop.classList.remove('hidden');
+  engine.setPaused(true);
+  els.btnPause.textContent = 'Resume';
+  updateDrawerPreview();
+}
+
+function closeDrawer() {
+  els.drawer.classList.add('hidden');
+  els.drawerBackdrop.classList.add('hidden');
+  engine.setPaused(false);
+  els.btnPause.textContent = 'Pause';
+}
+
+function updateDrawerPreview() {
+  const lvl = engine.player?.level || 1;
+  els.lexiconScaleLabel.textContent = `Scaled to Lvl ${lvl}`;
+  drawSpriteThumb(els.drawerPreview, draft.spriteKey, draft.variant);
+
+  const prof = resolveTagProfile(draft.tags, draft.role, lvl, draft.variant);
+
+  els.traitChips.innerHTML = prof.chips.traits
+    .map((c) => `<span class="chip chip-trait" style="border-color:${c.color};color:${c.color}">${c.label}</span>`)
+    .join('');
+
+  els.statChips.innerHTML = prof.chips.stats
+    .map((s) => `<span class="chip chip-stat">${s}</span>`)
+    .join('');
+
+  els.moveChips.innerHTML = prof.chips.moves
+    .map((m) => `<span class="chip chip-move">${m}</span>`)
+    .join('');
+}
+
+function saveDraftEntity(spawnImmediately) {
+  const name = els.nameInput.value.trim() || 'Scanned Entity';
+  const tags = els.tagsInput.value.trim() || 'fierce rabid bite';
+  const def = {
+    id: `custom-${Date.now().toString(36)}`,
+    name,
+    role: draft.role,
+    spriteKey: draft.spriteKey,
+    variant: draft.variant,
+    tags,
+  };
+
+  if (draft.role === 'enemy') {
+    enemyDefs.unshift(def);
+    lastScannedEnemy = def;
+    if (spawnImmediately) {
+      closeDrawer();
+      engine.spawnEnemyFromDef(def, true);
+    } else {
+      showBanner(`ADDED ENEMY: ${name.toUpperCase()}`);
+    }
+  } else if (draft.role === 'partner') {
+    partnerDef = { ...def, stance: partnerDef.stance || 'aggressive' };
+    engine.partnerDef = partnerDef;
+    if (spawnImmediately) {
+      els.toggleDebugPartner.checked = true;
+      engine.setDebugPartnerUnlock(true);
+      engine.refreshPartnerFromDef();
+      closeDrawer();
+    } else {
+      engine.refreshPartnerFromDef();
+      showBanner(`UPDATED MERCENARY: ${name.toUpperCase()}`);
+    }
+  } else if (draft.role === 'equippable') {
+    const slot = els.entitySlotSelect.value || 'MainHand';
+    const subtype = (slot === 'MainHand' || slot === 'OffHand') ? els.entitySubtypeSelect.value : slot;
+    const isCustomSprite = draft.spriteKey.startsWith('scanned_');
+    const gear = buildGearItem({
+      name,
+      slot,
+      subtype,
+      rarity: 'scanned',
+      spriteKey: isCustomSprite ? draft.spriteKey : null,
+      variant: draft.variant,
+      tags,
+      level: engine.player?.level || 1,
+    });
+    engine.scannedTemplates.unshift({
+      name,
+      slot,
+      subtype,
+      spriteKey: gear.spriteKey,
+      variant: draft.variant,
+      tags,
+    });
+
+    if (spawnImmediately) {
+      closeDrawer();
+      engine._spawnLootDrop(gear, engine.player.x + 1.4, engine.player.y + 0.6);
+      showBanner(`DROPPED SCANNED GEAR: ${name.toUpperCase()}`);
+    } else {
+      engine.bag.unshift(gear);
+      showBanner(`ADDED TO BAG: ${name.toUpperCase()}`);
+    }
+  }
+
+  renderSidebarAndTopHud();
+}
+
+// --- Event Listeners ---
+
+els.btnOpenDrawer.addEventListener('click', openDrawer);
+els.btnCloseDrawer.addEventListener('click', closeDrawer);
+els.drawerBackdrop.addEventListener('click', closeDrawer);
+els.btnOpenGear.addEventListener('click', toggleGearDrawer);
+els.btnCloseGear.addEventListener('click', closeGearDrawer);
+els.btnCloseService.addEventListener('click', closeServiceDrawer);
+els.btnControlMode.addEventListener('click', () => {
+  dispatchIntent(engine.intentQueue, createControlModeIntent());
+  els.btnControlMode.blur();
+});
+
+els.btnDropLoot.addEventListener('click', () => {
+  engine.spawnTestLoot();
+});
+
+els.inspectKeySelect.addEventListener('change', () => {
+  engine.setInspectKey(els.inspectKeySelect.value);
+  els.inspectKeySelect.blur();
+});
+
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') {
+    return;
+  }
+  if (e.code === 'KeyI' || e.code === 'KeyC') {
+    toggleGearDrawer();
+  } else if (e.code === 'KeyG' || e.code === 'Enter') {
+    engine.interactNearbyDen();
+  } else if (e.code === 'Escape' && !els.serviceDrawer.classList.contains('hidden')) {
+    closeServiceDrawer();
+  }
+});
+
+els.btnPause.addEventListener('click', () => {
+  engine.setPaused(!engine.paused);
+  els.btnPause.textContent = engine.paused ? 'Resume' : 'Pause';
+});
+
+els.btnRestart.addEventListener('click', () => {
+  els.gameoverOverlay.classList.add('hidden');
+  engine.restart();
+});
+
+els.btnSpawnCustom.addEventListener('click', () => {
+  const def = lastScannedEnemy || enemyDefs[0];
+  if (def) {
+    engine.spawnEnemyFromDef(def, true);
+    renderSidebarAndTopHud();
+  }
+});
+
+els.classSelect.addEventListener('change', () => {
+  engine.setClass(els.classSelect.value);
+  els.classSelect.blur();
+});
+
+if (els.classPresetRow) {
+  els.classPresetRow.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-preset]');
+    const cfg = LOADOUT_CLASS_CONFIG[engine.classId];
+    if (!btn || !cfg) return;
+    cfg.applyPreset(btn.dataset.preset);
+    renderHotbarClassConfig();
+    renderClassLoadoutPanel();
+    renderHeroStatsGrid(false);
+    updateLiveCompanionStats();
+  });
+}
+
+els.toggleProgression.addEventListener('change', () => {
+  engine.setProgressionMode(els.toggleProgression.checked);
+});
+
+els.btnSpawnCorpses.addEventListener('click', () => {
+  engine.spawnTestCorpses(4);
+  updateLiveBarsAndCooldowns();
+});
+
+els.toggleDebugPartner.addEventListener('change', () => {
+  engine.setDebugPartnerUnlock(els.toggleDebugPartner.checked);
+});
+
+// Map & Zone Inspector Event Listeners
+els.zoneSelect?.addEventListener('change', () => {
+  engine.loadZone(els.zoneSelect.value);
+  els.zoneSelect.blur();
+  renderMapInspector(true);
+});
+
+els.btnEndlessNextDepth?.addEventListener('click', () => {
+  const zone = engine.getCurrentZone();
+  const progState = engine.getProgressionState?.();
+  const curIdx = zone?.ringIndex ?? zone?.mapIndex ?? 1;
+  const targetIdx = curIdx >= 8
+    ? curIdx + 1
+    : (progState?.mode === 'live' ? (progState.endlessDepth ?? 8) : 8);
+  engine.loadZone(`endless_${targetIdx}`);
+  renderMapInspector(true);
+});
+
+els.btnReseedMap?.addEventListener('click', () => {
+  engine.reseedCurrentZone();
+  renderMapInspector(true);
+});
+
+els.btnJumpBoss?.addEventListener('click', () => {
+  engine.jumpToBoss();
+  renderMapInspector(true);
+});
+
+els.btnJumpDen?.addEventListener('click', () => {
+  engine.jumpToDen();
+  renderMapInspector(true);
+});
+
+[
+  [els.inspHitboxes, 'hitboxes'],
+  [els.inspSpawns, 'spawns'],
+  [els.inspDestructibles, 'destructibles'],
+  [els.inspSecrets, 'secrets'],
+  [els.inspBossSpots, 'bossSpots'],
+  [els.inspDens, 'dens'],
+  [els.inspEnemyMeta, 'enemyMeta'],
+].forEach(([checkbox, flag]) => {
+  checkbox?.addEventListener('change', () => {
+    engine.setInspectorFlag(flag, checkbox.checked);
+  });
+});
+
+els.btnResetProps?.addEventListener('click', () => {
+  engine.resetDestructibles();
+  renderMapInspector(true);
+});
+
+els.btnRespawnZone?.addEventListener('click', () => {
+  engine.respawnCurrentZone();
+  renderMapInspector(true);
+});
+
+els.btnRevealSecrets?.addEventListener('click', () => {
+  engine.revealAllSecrets();
+  renderMapInspector(true);
+});
+
+// Clickable skillbar slots & dynamic tooltips
+els.slotAttack.addEventListener('click', () => engine.triggerPrimaryAttack());
+els.slotAttack.addEventListener('pointerenter', (e) => showSkillTooltip(slotTooltipData.attack, e.clientX, e.clientY));
+els.slotAttack.addEventListener('pointermove', (e) => showSkillTooltip(slotTooltipData.attack, e.clientX, e.clientY));
+els.slotAttack.addEventListener('pointerleave', hideSkillTooltip);
+
+if (els.slotBasic) {
+  els.slotBasic.addEventListener('click', () => engine.triggerBasicAttack());
+  els.slotBasic.addEventListener('pointerenter', (e) => showSkillTooltip(slotTooltipData.basic, e.clientX, e.clientY));
+  els.slotBasic.addEventListener('pointermove', (e) => showSkillTooltip(slotTooltipData.basic, e.clientX, e.clientY));
+  els.slotBasic.addEventListener('pointerleave', hideSkillTooltip);
+}
+
+els.slotDash.addEventListener('click', () => engine.triggerDash());
+els.slotDash.addEventListener('pointerenter', (e) => showSkillTooltip(slotTooltipData.dash, e.clientX, e.clientY));
+els.slotDash.addEventListener('pointermove', (e) => showSkillTooltip(slotTooltipData.dash, e.clientX, e.clientY));
+els.slotDash.addEventListener('pointerleave', hideSkillTooltip);
+
+els.skillSlots.forEach((ui, idx) => {
+  ui.slot.addEventListener('click', () => engine.triggerSkill(idx));
+  ui.slot.addEventListener('pointerenter', (e) => showSkillTooltip(slotTooltipData.skills[idx], e.clientX, e.clientY));
+  ui.slot.addEventListener('pointermove', (e) => showSkillTooltip(slotTooltipData.skills[idx], e.clientX, e.clientY));
+  ui.slot.addEventListener('pointerleave', hideSkillTooltip);
+});
+
+// Drawer Inputs
+els.builtinSelect.addEventListener('change', () => {
+  draft.spriteKey = els.builtinSelect.value;
+  els.importStatus.textContent = `Using built-in sprite (${draft.spriteKey})`;
+  updateDrawerPreview();
+});
+
+els.nameInput.addEventListener('input', () => {
+  draft.name = els.nameInput.value;
+});
+
+els.roleSelect.addEventListener('change', () => {
+  draft.role = els.roleSelect.value;
+  els.equippableSlotRow.classList.toggle('hidden', draft.role !== 'equippable');
+  updateDrawerPreview();
+});
+
+els.variantRow.addEventListener('click', (e) => {
+  const btn = e.target.closest('.v-btn');
+  if (!btn) return;
+  draft.variant = btn.dataset.variant;
+  els.variantRow.querySelectorAll('.v-btn').forEach((b) => {
+    b.classList.toggle('active', b === btn);
+  });
+  updateDrawerPreview();
+});
+
+els.tagsInput.addEventListener('input', () => {
+  draft.tags = els.tagsInput.value;
+  updateDrawerPreview();
+});
+
+els.tagPresets.addEventListener('click', (e) => {
+  const chip = e.target.closest('.preset-chip');
+  if (!chip) return;
+  draft.tags = chip.dataset.tags;
+  els.tagsInput.value = draft.tags;
+  updateDrawerPreview();
+});
+
+// Import SpriteForge PNG + optional companion JSON metadata
+els.importInput.addEventListener('change', async (e) => {
+  const files = Array.from(e.target.files || []);
+  if (files.length === 0) return;
+
+  const pngFile = files.find((f) => f.type === 'image/png' || f.name.toLowerCase().endsWith('.png'));
+  const jsonFile = files.find((f) => f.type === 'application/json' || f.name.toLowerCase().endsWith('.json'));
+
+  if (jsonFile) {
+    try {
+      const meta = JSON.parse(await jsonFile.text());
+      if (meta.variant && ['base', 'cryo', 'pyro', 'arcane'].includes(meta.variant)) {
+        draft.variant = meta.variant;
+        els.variantRow.querySelectorAll('.v-btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.variant === draft.variant);
+        });
+      }
+      if (meta.sourceFilename) {
+        const clean = meta.sourceFilename.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+        els.nameInput.value = clean;
+        draft.name = clean;
+      }
+    } catch {
+      // Ignore malformed JSON
+    }
+  }
+
+  if (pngFile) {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const key = `scanned_${draft.customCounter++}`;
+        registerCustomSprite(key, img);
+        draft.spriteKey = key;
+        if (!jsonFile) {
+          const clean = pngFile.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+          els.nameInput.value = clean;
+          draft.name = clean;
+        }
+        els.importStatus.textContent = `Loaded ${pngFile.name} (${img.naturalWidth}×${img.naturalHeight})${jsonFile ? ' + JSON' : ''}`;
+        updateDrawerPreview();
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(pngFile);
+  }
+
+  e.target.value = '';
+});
+
+els.btnSaveEntity.addEventListener('click', () => saveDraftEntity(false));
+els.btnSaveAndSpawn.addEventListener('click', () => saveDraftEntity(true));
+
+// Initial HUD paint
+renderSidebarAndTopHud();

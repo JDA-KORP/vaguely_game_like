@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SpriteForge 16 — Photo-to-Sprite Pipeline</title>
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Utility Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-title">SPRITEFORGE<span class="brand-accent">16</span></span>
+        <span class="brand-tag">LOCAL PIPELINE</span>
+      </div>
+
+      <div class="topbar-controls">
+        <!-- Resolution Toggle -->
+        <div class="control-group" role="group" aria-label="Target resolution">
+          <span class="control-label">GRID</span>
+          <div class="segmented" id="resolution-toggle">
+            <button type="button" class="seg-btn active" data-value="64">64×64</button>
+            <button type="button" class="seg-btn" data-value="128">128×128</button>
+          </div>
+        </div>
+
+        <!-- Palette Quantization -->
+        <div class="control-group" role="group" aria-label="Palette quantization">
+          <span class="control-label">PALETTE</span>
+          <div class="segmented" id="palette-toggle">
+            <button type="button" class="seg-btn active" data-value="16">16</button>
+            <button type="button" class="seg-btn" data-value="32">32</button>
+            <button type="button" class="seg-btn" data-value="full">FULL</button>
+          </div>
+        </div>
+
+        <!-- Post-Pass Toggles -->
+        <div class="control-group">
+          <label class="toggle-chip" title="Toggle 1px #1b141a dark outline around non-transparent pixels (O)">
+            <input type="checkbox" id="toggle-outline" checked />
+            <span class="chip-swatch"></span>
+            <span>1px Outline</span>
+            <kbd>O</kbd>
+          </label>
+          <label class="toggle-chip" title="Toggle 1px pixel grid overlay on editor canvas (G)">
+            <input type="checkbox" id="toggle-grid" checked />
+            <span>Pixel Grid</span>
+            <kbd>G</kbd>
+          </label>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="btn-export" class="btn btn-primary" disabled>
+          Export PNG + JSON
+        </button>
+      </div>
+    </header>
+
+    <!-- Main 3-Pane Studio Workspace -->
+    <main class="workspace">
+      <!-- LEFT PANE: Source Image & Interactive Square Cropper -->
+      <section class="panel panel-source" aria-label="Source image and square crop">
+        <div class="panel-header">
+          <h2 class="panel-title">1. SOURCE &amp; SQUARE CROP</h2>
+          <div class="panel-header-actions">
+            <button type="button" id="btn-sample" class="btn btn-ghost btn-xs" title="Load a procedural test subject">
+              Load Sample
+            </button>
+            <label for="file-input" class="btn btn-secondary btn-xs" role="button" tabindex="0">
+              Open Photo
+            </label>
+            <input id="file-input" type="file" accept="image/jpeg,image/png,image/webp" hidden />
+          </div>
+        </div>
+
+        <div class="panel-body source-body">
+          <div id="drop-zone" class="drop-zone" tabindex="0" aria-label="Drop a JPG, PNG, or WebP photo here">
+            <canvas id="crop-canvas" width="360" height="360"></canvas>
+            <div id="drop-overlay" class="drop-overlay">
+              <div class="drop-icon" aria-hidden="true">⬚</div>
+              <p class="drop-heading">Drop Photo Here</p>
+              <p class="drop-sub">JPG, PNG, WebP — 100% local in-browser</p>
+              <div class="drop-cta-row">
+                <span class="btn btn-secondary btn-xs">Choose File</span>
+                <button type="button" id="btn-sample-inline" class="btn btn-ghost btn-xs">
+                  Try Sample Sprite Photo
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="meta-strip" id="source-meta">
+            <div class="meta-cell">
+              <span class="meta-k">FILE</span>
+              <span class="meta-v" id="meta-filename">—</span>
+            </div>
+            <div class="meta-cell">
+              <span class="meta-k">SOURCE</span>
+              <span class="meta-v" id="meta-source-dim">—</span>
+            </div>
+            <div class="meta-cell">
+              <span class="meta-k">CROP 1:1</span>
+              <span class="meta-v" id="meta-crop-rect">—</span>
+            </div>
+          </div>
+
+          <p class="hint-text">
+            Drag inside the square to frame the subject. Drag any corner handle to resize while locking 1:1 aspect ratio.
+          </p>
+        </div>
+      </section>
+
+      <!-- CENTER PANE: Interactive Pixel-Trim Editor -->
+      <section class="panel panel-editor" aria-label="Interactive pixel-trim editor">
+        <div class="panel-header">
+          <h2 class="panel-title">2. PIXEL-TRIM EDITOR</h2>
+          <div class="editor-history-actions">
+            <button type="button" id="btn-undo" class="btn btn-ghost btn-xs" disabled title="Undo last edit (Ctrl+Z)">
+              Undo <kbd>Ctrl+Z</kbd>
+            </button>
+            <button type="button" id="btn-autocenter" class="btn btn-ghost btn-xs" disabled title="Trim transparent margins and re-center subject">
+              Auto-Center
+            </button>
+            <button type="button" id="btn-reset" class="btn btn-danger-ghost btn-xs" disabled title="Reset to un-trimmed sprite">
+              Reset
+            </button>
+          </div>
+        </div>
+
+        <!-- Editor Tool Strip -->
+        <div class="toolbar">
+          <div class="tool-group" role="group" aria-label="Editing tools">
+            <button type="button" class="tool-btn active" id="tool-wand" data-tool="wand" title="Magic-Wand Flood-Fill Erase (W)">
+              <span class="tool-dot"></span> Magic Wand <kbd>W</kbd>
+            </button>
+            <button type="button" class="tool-btn" id="tool-eraser-1" data-tool="eraser-1" title="Manual Eraser 1x1 pixel (1 / E)">
+              Eraser 1×1 <kbd>1</kbd>
+            </button>
+            <button type="button" class="tool-btn" id="tool-eraser-3" data-tool="eraser-3" title="Manual Eraser 3x3 pixels (3)">
+              Eraser 3×3 <kbd>3</kbd>
+            </button>
+          </div>
+
+          <div class="tolerance-wrap" id="tolerance-wrap">
+            <label for="wand-tolerance" class="control-label">TOLERANCE</label>
+            <input type="range" id="wand-tolerance" min="0" max="120" value="28" step="1" />
+            <span class="mono-val" id="wand-tolerance-val">28</span>
+          </div>
+        </div>
+
+        <!-- Connected-Component Cleanup Strip ("Purge Stragglers") -->
+        <div class="cleanup-bar" aria-label="Connected-component island cleanup">
+          <div class="cleanup-actions">
+            <button type="button" id="btn-keep-main" class="btn btn-secondary btn-xs" disabled title="Keep only the single largest connected pixel island and clear all smaller disconnected islands">
+              Keep Main Subject
+            </button>
+            <div class="purge-group">
+              <button type="button" id="btn-purge-specks" class="btn btn-secondary btn-xs" disabled title="Delete isolated pixel islands smaller than the selected threshold">
+                Purge Specks
+              </button>
+              <select id="speck-threshold" class="select-xs" aria-label="Speck pixel threshold">
+                <option value="5">&lt; 5px</option>
+                <option value="15" selected>&lt; 15px</option>
+                <option value="30">&lt; 30px</option>
+              </select>
+            </div>
+            <label class="toggle-chip toggle-chip-xs" title="Automatically purge newly isolated islands smaller than the speck threshold when releasing the eraser brush">
+              <input type="checkbox" id="toggle-auto-purge" />
+              <span>Auto-clean on mouse-up</span>
+            </label>
+          </div>
+          <span class="stray-badge" id="stray-badge" title="Disconnected 8-way opaque pixel islands outside the main subject">
+            —
+          </span>
+        </div>
+
+        <div class="editor-stage-wrap">
+          <div class="editor-stage checkerboard" id="editor-stage">
+            <canvas id="editor-canvas" width="512" height="512"></canvas>
+            <div id="editor-empty" class="editor-empty">
+              <span>Load or drop a photo to pixelize &amp; trim</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="statusbar">
+          <span class="status-item">XY: <strong id="status-xy">—</strong></span>
+          <span class="status-item">PIXEL: <strong id="status-pixel">—</strong></span>
+          <span class="status-item">UNDO STACK: <strong id="status-undo">0</strong></span>
+          <span class="status-item status-right" id="status-hint">Click background with Magic Wand to flood-erase</span>
+        </div>
+      </section>
+
+      <!-- RIGHT PANE: Elemental Variant Preview, Stats & Palette -->
+      <section class="panel panel-preview" aria-label="Elemental variant preview and export metadata">
+        <div class="panel-header">
+          <h2 class="panel-title">3. VARIANT &amp; METADATA</h2>
+        </div>
+
+        <div class="panel-body preview-body">
+          <!-- Elemental Tint Selector -->
+          <div class="section-block">
+            <div class="block-label">ELEMENTAL SHADER PASS</div>
+            <div class="variant-grid" id="variant-selector" role="group" aria-label="Elemental tint pass">
+              <button type="button" class="variant-btn active" data-variant="base">
+                <span class="v-dot v-base"></span>Base
+              </button>
+              <button type="button" class="variant-btn" data-variant="cryo">
+                <span class="v-dot v-cryo"></span>Cryo Frost
+              </button>
+              <button type="button" class="variant-btn" data-variant="pyro">
+                <span class="v-dot v-pyro"></span>Pyro Ember
+              </button>
+              <button type="button" class="variant-btn" data-variant="arcane">
+                <span class="v-dot v-arcane"></span>Arcane Violet
+              </button>
+            </div>
+          </div>
+
+          <!-- Multi-Scale Preview -->
+          <div class="section-block">
+            <div class="block-label">LIVE SPRITE PREVIEW</div>
+            <div class="preview-cards">
+              <div class="preview-card">
+                <div class="preview-box checkerboard">
+                  <canvas id="preview-native" width="64" height="64"></canvas>
+                </div>
+                <span class="preview-caption" id="preview-native-label">1× (64×64)</span>
+              </div>
+              <div class="preview-card">
+                <div class="preview-box preview-box-lg checkerboard">
+                  <canvas id="preview-scaled" width="128" height="128"></canvas>
+                </div>
+                <span class="preview-caption">2× GAME SCALE</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Export Metadata Readout -->
+          <div class="section-block">
+            <div class="block-label">EXPORT SUMMARY</div>
+            <div class="stats-grid">
+              <div class="stat-box">
+                <span class="meta-k">RESOLUTION</span>
+                <span class="meta-v" id="stat-res">64×64</span>
+              </div>
+              <div class="stat-box">
+                <span class="meta-k">OPAQUE PX</span>
+                <span class="meta-v" id="stat-opaque">0</span>
+              </div>
+              <div class="stat-box stat-box-wide">
+                <span class="meta-k">BOUNDING BOX (X, Y, W×H)</span>
+                <span class="meta-v" id="stat-bbox">—</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Palette Swatches -->
+          <div class="section-block palette-block">
+            <div class="block-label-row">
+              <span class="block-label">ACTIVE PALETTE</span>
+              <span class="mono-val" id="stat-colors">0 colors</span>
+            </div>
+            <div class="palette-grid" id="palette-grid"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
