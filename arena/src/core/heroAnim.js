@@ -68,7 +68,10 @@ export function resolveStripFrameFromState(state, strideStep = 0, phaseT = 0) {
     return 'hit';
   }
   if (state === 'walk' || state === 'move') {
-    return ((strideStep || 0) % 4) < 2 ? 'walk_a' : 'walk_b';
+    const beat = (((strideStep || 0) % 4) + 4) % 4;
+    if (beat === 0) return 'walk_a';
+    if (beat === 2) return 'walk_b';
+    return 'idle';
   }
   return 'idle';
 }
