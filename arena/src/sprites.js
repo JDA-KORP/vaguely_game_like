@@ -11,10 +11,6 @@ import {
   HERO_STRIP_FRAMES,
   HERO_STRIP_FRAME_INDEX,
   registerHeroStripSprite,
-  renderEntityRig,
-  drawProceduralCharacter,
-  invalidateEntityRigCache,
-  getHeroPartRig,
   computeHeroPose,
   drawHeroArticulated,
   drawHeroThumb,
@@ -26,16 +22,53 @@ export {
   HERO_STRIP_FRAMES,
   HERO_STRIP_FRAME_INDEX,
   registerHeroStripSprite,
-  renderEntityRig,
-  drawProceduralCharacter,
-  invalidateEntityRigCache,
-  getHeroPartRig,
   computeHeroPose,
   drawHeroArticulated,
   drawHeroThumb,
 };
 
+import falconStripUrl from '../assets/sprites/pets/falcon_strip4.png';
+
 const OUTLINE_RGB = [27, 20, 26]; // #1b141a
+
+const companionStripCache = new Map();
+
+function buildCompanionFlashCanvas(img) {
+  if (typeof document === 'undefined') return null;
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  if (!w || !h) return null;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const fctx = c.getContext('2d');
+  if (!fctx) return null;
+  fctx.imageSmoothingEnabled = false;
+  fctx.drawImage(img, 0, 0);
+  fctx.globalCompositeOperation = 'source-in';
+  fctx.fillStyle = '#ffffff';
+  fctx.fillRect(0, 0, w, h);
+  return c;
+}
+
+function getLoadedCompanionStrip(id) {
+  if (id !== 'pet_falcon' || typeof Image === 'undefined') return null;
+  let entry = companionStripCache.get(id);
+  if (!entry) {
+    const img = new Image();
+    entry = { img, loaded: false, failed: false, frames: 4, flashCanvas: null };
+    companionStripCache.set(id, entry);
+    img.onload = () => {
+      entry.loaded = true;
+      entry.flashCanvas = buildCompanionFlashCanvas(img);
+    };
+    img.onerror = () => {
+      entry.failed = true;
+    };
+    img.src = falconStripUrl;
+  }
+  return entry.loaded && !entry.failed && entry.img.naturalWidth > 0 ? entry : null;
+}
 
 
 const HERO_CLASS_IDS = new Set([
@@ -61,8 +94,6 @@ const COMPANION_IDS = new Set([
 
 const baseSpriteCache = new Map();
 const variantSpriteCache = new Map();
-const flashSpriteCache = new Map();
-const stageSpriteCache = new Map();
 
 /**
  * Generates crisp 16-bit procedural sprites with a 1px #1b141a outline.
@@ -957,10 +988,6 @@ export function registerCustomSprite(key, imgElement) {
   for (const k of Array.from(variantSpriteCache.keys())) {
     if (k.startsWith(`${key}::`)) variantSpriteCache.delete(k);
   }
-  for (const k of Array.from(stageSpriteCache.keys())) {
-    if (k.startsWith(`${key}::`)) stageSpriteCache.delete(k);
-  }
-  flashSpriteCache.delete(key);
   return c;
 }
 
@@ -1037,117 +1064,7 @@ export function getTintedSprite(spriteKey, variant = 'base') {
   return c;
 }
 
-/**
- * Returns a 32x32 sprite with 3-4 stage visual metamorphosis accents and optional
- * modifier/aura indicators while preserving crisp pixel art & #1b141a outline.
- */
-export function getStageAccentedSprite(
-  spriteKey,
-  variant = 'base',
-  stageIndex = 0,
-  modifiers = [],
-) {
-  const clampedStage = Math.max(0, Math.min(3, Math.round(Number(stageIndex) || 0)));
-  const modList = Array.isArray(modifiers)
-    ? modifiers.map((m) => (typeof m === 'string' ? m : m?.key)).filter(Boolean)
-    : [];
-  const modKey = modList.slice().sort().join(',');
-  const cacheKey = `${spriteKey}::${variant}::s${clampedStage}::${modKey}`;
 
-  if (stageSpriteCache.has(cacheKey)) {
-    return stageSpriteCache.get(cacheKey);
-  }
-
-  const tinted = getTintedSprite(spriteKey, variant);
-  if (clampedStage === 0 && modList.length === 0) {
-    stageSpriteCache.set(cacheKey, tinted);
-    return tinted;
-  }
-
-  const c = document.createElement('canvas');
-  c.width = tinted.width;
-  c.height = tinted.height;
-  const ctx = c.getContext('2d', { willReadFrequently: true });
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(tinted, 0, 0);
-
-  const px = (x, y, w, h, color) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(x, y, w, h);
-  };
-
-  // Stage metamorphosis accents (Stages 1..3)
-  if (clampedStage === 1) {
-    // Stage 1: subtle blight/taint speckles & glowing eye accent
-    px(11, 10, 1, 1, '#a3e635');
-    px(20, 10, 1, 1, '#a3e635');
-    px(14, 15, 2, 1, '#65a30d');
-    px(17, 19, 1, 2, '#84cc16');
-  } else if (clampedStage === 2) {
-    // Stage 2: horned crest + dark carapace accents
-    px(9, 4, 2, 3, '#c084fc');
-    px(21, 4, 2, 3, '#c084fc');
-    px(11, 10, 2, 1, '#f43f5e');
-    px(19, 10, 2, 1, '#f43f5e');
-    px(13, 14, 6, 1, '#581c87');
-  } else if (clampedStage >= 3) {
-    // Stage 3 (4th look): full demonic/abyssal crown horns, shoulder spikes & blazing eyes
-    px(7, 2, 3, 5, '#ef4444');
-    px(22, 2, 3, 5, '#ef4444');
-    px(8, 3, 1, 3, '#fef08a');
-    px(23, 3, 1, 3, '#fef08a');
-    px(5, 13, 2, 3, '#dc2626');
-    px(25, 13, 2, 3, '#dc2626');
-    px(11, 9, 2, 2, '#fde047');
-    px(19, 9, 2, 2, '#fde047');
-  }
-
-  // Modifier / Aura crisp pixel-art badges in top-right / base corners
-  if (modList.includes('plus_hp')) px(26, 2, 3, 3, '#22c55e');
-  if (modList.includes('plus_atk')) px(26, 6, 3, 3, '#ef4444');
-  if (modList.includes('plus_spd')) px(26, 10, 3, 3, '#38bdf8');
-  if (modList.includes('atk_aura')) {
-    px(3, 27, 4, 2, '#f97316');
-    px(25, 27, 4, 2, '#f97316');
-  }
-  if (modList.includes('hp_aura')) {
-    px(3, 25, 4, 2, '#4ade80');
-    px(25, 25, 4, 2, '#4ade80');
-  }
-
-  const outlined = addOutlineToCanvas(c);
-  stageSpriteCache.set(cacheKey, outlined);
-  return outlined;
-}
-
-/**
- * Returns a pure white silhouette canvas for crisp arcade hit-flash feedback.
- */
-export function getWhiteFlashSprite(spriteKey) {
-  if (flashSpriteCache.has(spriteKey)) {
-    return flashSpriteCache.get(spriteKey);
-  }
-  const base = getBaseSprite(spriteKey);
-  const c = document.createElement('canvas');
-  c.width = base.width;
-  c.height = base.height;
-  const ctx = c.getContext('2d', { willReadFrequently: true });
-  ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(base, 0, 0);
-  const img = ctx.getImageData(0, 0, c.width, c.height);
-  const d = img.data;
-  for (let i = 0; i < d.length; i += 4) {
-    if (d[i + 3] > 0) {
-      d[i] = 255;
-      d[i + 1] = 255;
-      d[i + 2] = 255;
-      d[i + 3] = 255;
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-  flashSpriteCache.set(spriteKey, c);
-  return c;
-}
 
 /**
  * Helper to draw a sprite centered & crisp inside a small UI thumbnail canvas.
@@ -1169,6 +1086,22 @@ export function drawSpriteThumb(canvas, spriteKey, variant = 'base', stageIndex 
   const ctx = canvas.getContext('2d');
   ctx.imageSmoothingEnabled = false;
   ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (spriteKey === 'pet_falcon') {
+    const fEntry = getLoadedCompanionStrip('pet_falcon');
+    if (fEntry) {
+      const fw = Math.floor(fEntry.img.naturalWidth / fEntry.frames);
+      const fh = fEntry.img.naturalHeight;
+      const pad = 4;
+      const avail = Math.min(canvas.width, canvas.height) - pad * 2;
+      const scale = Math.min(avail / fw, avail / fh);
+      const dw = Math.max(1, Math.round(fw * scale));
+      const dh = Math.max(1, Math.round(fh * scale));
+      const dx = Math.floor((canvas.width - dw) / 2);
+      const dy = Math.floor((canvas.height - dh) / 2);
+      ctx.drawImage(fEntry.img, fw, 0, fw, fh, dx, dy, dw, dh);
+      return;
+    }
+  }
   const spr = getTintedSprite(spriteKey, variant);
   const pad = 4;
   const avail = Math.min(canvas.width, canvas.height) - pad * 2;
@@ -1182,7 +1115,6 @@ export function drawSpriteThumb(canvas, spriteKey, variant = 'base', stageIndex 
 
 // --- Layered Multi-Part Rig Sprites (Body + Articulated Weapon + Off-Hand) ---
 
-const rigCache = new Map();
 const paletteSampleCache = new Map();
 
 function makePartCanvas(w, h, drawFn) {
@@ -1197,148 +1129,6 @@ function makePartCanvas(w, h, drawFn) {
   };
   drawFn(px);
   return addOutlineToCanvas(c);
-}
-
-/**
- * Returns articulated weapon & offhand pixel sprites + pivot coordinates
- * for each of the 7 playable classes.
- */
-export function getClassRig(classId) {
-  if (rigCache.has(classId)) return rigCache.get(classId);
-
-  let weapon, offhand;
-  let weaponOffset = { x: 11, y: -16, pivotX: 6, pivotY: 18 };
-  let offhandOffset = { x: -11, y: -16, pivotX: 8, pivotY: 10 };
-
-  if (classId === 'warrior') {
-    weapon = makePartCanvas(14, 24, (px) => {
-      px(6, 1, 2, 2, '#f8fafc'); // blade tip
-      px(5, 3, 4, 13, '#94a3b8');
-      px(5, 3, 2, 13, '#e2e8f0');
-      px(6, 4, 1, 11, '#ffffff');
-      px(3, 16, 8, 2, '#d97706'); // crossguard
-      px(4, 16, 6, 1, '#f5c542');
-      px(6, 18, 2, 4, '#6e472b');
-      px(5, 21, 4, 2, '#f5c542');
-    });
-    offhand = makePartCanvas(14, 16, (px) => {
-      px(2, 2, 10, 11, '#475569');
-      px(3, 3, 8, 9, '#94a3b8');
-      px(4, 3, 6, 2, '#cbd5e1');
-      px(5, 5, 4, 5, '#b83244');
-      px(6, 6, 2, 3, '#f5c542');
-      px(4, 12, 6, 2, '#334155');
-    });
-    weaponOffset = { x: 12, y: -15, pivotX: 7, pivotY: 19 };
-    offhandOffset = { x: -12, y: -16, pivotX: 7, pivotY: 8 };
-  } else if (classId === 'ranger') {
-    weapon = makePartCanvas(14, 24, (px) => {
-      px(4, 3, 3, 18, '#7c4a2d');
-      px(5, 4, 2, 16, '#a47148');
-      px(7, 4, 2, 4, '#5c3a21');
-      px(7, 16, 2, 4, '#5c3a21');
-      px(9, 6, 1, 12, '#e2e8f0');
-      px(4, 10, 3, 4, '#d97706'); // grip
-    });
-    offhand = makePartCanvas(10, 12, (px) => {
-      px(3, 3, 4, 7, '#5c3a21');
-      px(4, 4, 2, 5, '#a47148');
-      px(2, 1, 2, 3, '#4ade80');
-      px(6, 1, 2, 3, '#f5c542');
-    });
-    weaponOffset = { x: 11, y: -16, pivotX: 6, pivotY: 12 };
-    offhandOffset = { x: -11, y: -18, pivotX: 5, pivotY: 6 };
-  } else if (classId === 'witch') {
-    weapon = makePartCanvas(14, 26, (px) => {
-      px(6, 8, 2, 16, '#5c3a21');
-      px(6, 9, 1, 14, '#7c4a2d');
-      px(4, 7, 6, 2, '#d97706');
-      px(4, 2, 6, 6, '#7e22ce');
-      px(5, 3, 4, 4, '#c084fc');
-      px(6, 4, 2, 2, '#ffffff');
-    });
-    offhand = makePartCanvas(10, 10, (px) => {
-      px(2, 2, 6, 6, '#7e22ce');
-      px(3, 3, 4, 4, '#c084fc');
-      px(4, 4, 2, 2, '#ffffff');
-    });
-    weaponOffset = { x: 12, y: -15, pivotX: 7, pivotY: 20 };
-    offhandOffset = { x: -12, y: -18, pivotX: 5, pivotY: 5 };
-  } else if (classId === 'cleric') {
-    weapon = makePartCanvas(14, 24, (px) => {
-      px(6, 10, 2, 12, '#64748b');
-      px(6, 10, 1, 11, '#94a3b8');
-      px(3, 2, 8, 8, '#d97706');
-      px(4, 3, 6, 6, '#f5c542');
-      px(5, 4, 4, 4, '#fef08a');
-      px(6, 5, 2, 2, '#ffffff');
-    });
-    offhand = makePartCanvas(12, 14, (px) => {
-      px(2, 2, 8, 10, '#cbd5e1');
-      px(3, 3, 6, 8, '#f5c542');
-      px(5, 4, 2, 6, '#ffffff');
-      px(4, 6, 4, 2, '#ffffff');
-    });
-    weaponOffset = { x: 12, y: -15, pivotX: 7, pivotY: 19 };
-    offhandOffset = { x: -12, y: -16, pivotX: 6, pivotY: 7 };
-  } else if (classId === 'assassin') {
-    weapon = makePartCanvas(12, 18, (px) => {
-      px(5, 2, 2, 10, '#94a3b8');
-      px(5, 2, 1, 9, '#f8fafc');
-      px(4, 12, 4, 2, '#be123c');
-      px(5, 14, 2, 3, '#1e293b');
-    });
-    offhand = makePartCanvas(12, 18, (px) => {
-      px(5, 2, 2, 10, '#64748b');
-      px(5, 2, 1, 9, '#cbd5e1');
-      px(4, 12, 4, 2, '#22c55e');
-      px(5, 14, 2, 3, '#1e293b');
-    });
-    weaponOffset = { x: 11, y: -14, pivotX: 6, pivotY: 14 };
-    offhandOffset = { x: -11, y: -14, pivotX: 6, pivotY: 14 };
-  } else if (classId === 'paladin') {
-    weapon = makePartCanvas(14, 26, (px) => {
-      px(6, 9, 2, 15, '#5c3a21');
-      px(6, 10, 1, 13, '#a47148');
-      px(3, 8, 8, 2, '#d97706'); // cross-lugs
-      px(4, 8, 6, 1, '#fbbf24');
-      px(4, 3, 6, 5, '#94a3b8');
-      px(5, 2, 4, 6, '#e2e8f0');
-      px(6, 1, 2, 7, '#ffffff');
-    });
-    offhand = makePartCanvas(14, 16, (px) => {
-      px(2, 2, 10, 12, '#172554');
-      px(3, 3, 8, 10, '#1e3a8a');
-      px(4, 4, 6, 8, '#cbd5e1');
-      px(6, 4, 2, 8, '#fbbf24');
-      px(4, 7, 6, 2, '#fbbf24');
-      px(6, 7, 2, 2, '#fef08a');
-    });
-    weaponOffset = { x: 12, y: -15, pivotX: 7, pivotY: 20 };
-    offhandOffset = { x: -12, y: -16, pivotX: 7, pivotY: 8 };
-  } else {
-    // necromancer
-    weapon = makePartCanvas(14, 26, (px) => {
-      px(6, 8, 2, 16, '#94a3b8');
-      px(6, 8, 1, 15, '#e2e8f0');
-      px(3, 2, 8, 6, '#0f766e');
-      px(4, 3, 6, 4, '#2dd4bf');
-      px(5, 3, 4, 3, '#99f6e4');
-      px(6, 4, 2, 2, '#ffffff');
-    });
-    offhand = makePartCanvas(12, 12, (px) => {
-      px(3, 2, 6, 6, '#e2e8f0');
-      px(4, 4, 1, 2, '#2dd4bf');
-      px(7, 4, 1, 2, '#2dd4bf');
-      px(4, 8, 4, 2, '#94a3b8');
-    });
-    weaponOffset = { x: 12, y: -15, pivotX: 7, pivotY: 20 };
-    offhandOffset = { x: -12, y: -17, pivotX: 6, pivotY: 6 };
-  }
-
-  const rig = { weapon, offhand, weaponOffset, offhandOffset };
-  rigCache.set(classId, rig);
-  return rig;
 }
 
 /**
@@ -1403,39 +1193,7 @@ export function getCompanionPartRig(companionId) {
   if (companionPartRigCache.has(id)) return companionPartRigCache.get(id);
 
   let rig;
-  if (id === 'pet_falcon') {
-    rig = {
-      body: {
-        canvas: makePartCanvas(18, 26, (px) => {
-          px(5, 8, 8, 13, '#92400e');
-          px(6, 12, 6, 8, '#f5ece0');
-          px(5, 2, 8, 7, '#cbd5e1');
-          px(7, 4, 4, 3, '#f5c542'); // beak
-          px(6, 3, 2, 2, '#1b141a');
-          px(5, 21, 3, 3, '#f59e0b');
-          px(10, 21, 3, 3, '#f59e0b');
-        }),
-        x: 26, y: 28, pivotX: 9, pivotY: 13,
-      },
-      wingL: {
-        canvas: makePartCanvas(16, 12, (px) => {
-          px(2, 2, 12, 6, '#78350f');
-          px(4, 4, 10, 5, '#b45309');
-          px(6, 5, 6, 2, '#d97706');
-        }),
-        x: 16, y: 24, pivotX: 13, pivotY: 5,
-      },
-      wingR: {
-        canvas: makePartCanvas(16, 12, (px) => {
-          px(2, 2, 12, 6, '#78350f');
-          px(2, 4, 10, 5, '#b45309');
-          px(4, 5, 6, 2, '#d97706');
-        }),
-        x: 36, y: 24, pivotX: 3, pivotY: 5,
-      },
-      flying: true,
-    };
-  } else if (id === 'pet_wolf') {
+  if (id === 'pet_wolf') {
     rig = {
       tail: {
         canvas: makePartCanvas(10, 8, (px) => {
@@ -1634,6 +1392,62 @@ export function getCompanionPartRig(companionId) {
  * Ragnarok Online-style poses and grounded contact shadow.
  */
 export function drawCompanionArticulated(ctx, companionId, poseInput = {}, options = {}) {
+  if (companionId === 'pet_falcon') {
+    const strip = getLoadedCompanionStrip('pet_falcon');
+    if (strip) {
+      const pose = computeHeroPose(poseInput, options.time || 0, options);
+      const sizePx = options.sizePx || Math.round(55 * HERO_RENDER_SCALE);
+      const scale = sizePx / HERO_SPRITE_BASE_PX;
+      const x = Math.round(options.x || 0);
+      const y = Math.round(options.y || 0);
+      const t = options.time || 0;
+      const isStrike = pose.state === 'attack' || pose.state === 'strike' || pose.state === 'dash';
+      const flapCycle = [0, 1, 2, 1];
+      const frameIdx = isStrike ? 3 : flapCycle[Math.floor(t * 7.5) % flapCycle.length];
+      const fw = Math.floor(strip.img.naturalWidth / strip.frames);
+      const fh = strip.img.naturalHeight;
+      const hoverPx = Math.round((Math.sin(t * 5.2) * 3.5 + 14) * scale * 0.65);
+      const drawSize = Math.max(24, Math.round(sizePx * 0.98));
+
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      if (options.drawShadow !== false) {
+        const shadowScale = Math.max(0.55, 0.88 - (pose.zHeight || 0) * 0.02);
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+        ctx.beginPath();
+        ctx.ellipse(
+          x,
+          y + 2,
+          Math.round(sizePx * 0.27 * shadowScale),
+          Math.round(sizePx * 0.12 * shadowScale),
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
+
+      const drawY = Math.round(y - (pose.hop + pose.zHeight) * scale - hoverPx);
+      const srcImg = pose.hitFlash && strip.flashCanvas ? strip.flashCanvas : strip.img;
+      ctx.translate(x, drawY);
+      ctx.scale(pose.flip ? -1 : 1, 1);
+      if (isStrike) ctx.rotate(0.14);
+      ctx.drawImage(
+        srcImg,
+        frameIdx * fw,
+        0,
+        fw,
+        fh,
+        Math.round(-drawSize * 0.5),
+        Math.round(-drawSize * 0.72),
+        drawSize,
+        drawSize
+      );
+      ctx.restore();
+      return;
+    }
+  }
+
   const rig = getCompanionPartRig(companionId);
   const pose = computeHeroPose(poseInput, options.time || 0, options);
   const sizePx = options.sizePx || Math.round(55 * HERO_RENDER_SCALE); // ~89px default

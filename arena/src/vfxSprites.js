@@ -3,8 +3,80 @@
  * High-contrast highlights, rendered with imageSmoothingEnabled = false.
  */
 
+import arrowEmeraldUrl from '../assets/sprites/projectiles/arrow_emerald.png';
+import arrowPyroUrl from '../assets/sprites/projectiles/arrow_pyro.png';
+import arrowCryoUrl from '../assets/sprites/projectiles/arrow_cryo.png';
+import arrowVenomUrl from '../assets/sprites/projectiles/arrow_venom.png';
+import arrowArcaneUrl from '../assets/sprites/projectiles/arrow_arcane.png';
+import arrowHolyUrl from '../assets/sprites/projectiles/arrow_holy.png';
+
 const OUTLINE_RGB = [27, 20, 26]; // #1b141a
 const atlas = new Map();
+const arrowSpriteUrls = Object.freeze({
+  arrow: arrowEmeraldUrl,
+  arrow_emerald: arrowEmeraldUrl,
+  arrow_pyro: arrowPyroUrl,
+  arrow_cryo: arrowCryoUrl,
+  arrow_venom: arrowVenomUrl,
+  arrow_arcane: arrowArcaneUrl,
+  arrow_holy: arrowHolyUrl,
+});
+const arrowImageCache = new Map();
+
+function warmArrowSprites() {
+  if (typeof Image === 'undefined') return;
+  for (const [key, url] of Object.entries(arrowSpriteUrls)) {
+    if (arrowImageCache.has(key)) continue;
+    const img = new Image();
+    const entry = { img, loaded: false, failed: false };
+    arrowImageCache.set(key, entry);
+    img.onload = () => {
+      entry.loaded = true;
+    };
+    img.onerror = () => {
+      entry.failed = true;
+    };
+    img.src = url;
+  }
+}
+
+export const ARROW_STYLES = Object.freeze({
+  emerald: Object.freeze({ key: 'arrow_emerald', color: '#4ade80', trailColor: '#bbf7d0' }),
+  pyro: Object.freeze({ key: 'arrow_pyro', color: '#f97316', trailColor: '#fde047' }),
+  cryo: Object.freeze({ key: 'arrow_cryo', color: '#38bdf8', trailColor: '#bae6fd' }),
+  venom: Object.freeze({ key: 'arrow_venom', color: '#22c55e', trailColor: '#bef264' }),
+  arcane: Object.freeze({ key: 'arrow_arcane', color: '#c084fc', trailColor: '#f5d0fe' }),
+  holy: Object.freeze({ key: 'arrow_holy', color: '#facc15', trailColor: '#fef9c3' }),
+});
+
+/**
+ * Resolves the arrow sprite & trail palette matching the player's equipped Quiver
+ * (falling back to Bow elemental style if no quiver is equipped).
+ */
+export function resolveArrowStyleForEquipment(equipment) {
+  const quiver = equipment?.OffHand?.subtype === 'Quiver' ? equipment.OffHand : null;
+  const src = quiver || (equipment?.MainHand?.subtype === 'Bow' ? equipment.MainHand : null);
+  if (!src) return ARROW_STYLES.emerald;
+  const variant = String(src.variant || '').toLowerCase();
+  const text = `${src.name || ''} ${src.tags || ''}`.toLowerCase();
+
+  if (variant === 'pyro' || /ember|flame|blaz|fire|pyro|inferno|magma|burn/.test(text)) {
+    return ARROW_STYLES.pyro;
+  }
+  if (variant === 'cryo' || /frost|glaci|ice|cryo|chilling|storm|lightn/.test(text)) {
+    return ARROW_STYLES.cryo;
+  }
+  if (variant === 'venom' || /venom|viper|poison|toxic|plague|acid|blight/.test(text)) {
+    return ARROW_STYLES.venom;
+  }
+  if (variant === 'holy' || /holy|hallow|sun|dawn|sanctum|radiant|divine/.test(text)) {
+    return ARROW_STYLES.holy;
+  }
+  if (variant === 'arcane' || /arcane|void|shadow|astral|razor|night|eldritch/.test(text)) {
+    return ARROW_STYLES.arcane;
+  }
+  return ARROW_STYLES.emerald;
+}
 
 function bakeSprite(w, h, drawFn) {
   const c = document.createElement('canvas');
@@ -44,18 +116,20 @@ function bakeSprite(w, h, drawFn) {
 }
 
 export function initVfxAtlas() {
+  warmArrowSprites();
   if (atlas.size > 0) return atlas;
 
-  // 1. Pixel Arrow (24x12): Broad steel arrowhead, oak shaft, emerald/white fletching
-  atlas.set('arrow', bakeSprite(24, 12, (px) => {
-    px(1, 2, 5, 2, '#4ade80');
-    px(1, 8, 5, 2, '#4ade80');
-    px(2, 4, 4, 4, '#f8fafc');
-    px(5, 5, 11, 2, '#a47148'); // oak shaft
-    px(5, 5, 11, 1, '#d4a373'); // shaft highlight
-    px(15, 2, 4, 8, '#94a3b8'); // steel broadhead
-    px(18, 3, 3, 6, '#e2e8f0');
-    px(20, 4, 3, 4, '#ffffff'); // tip glint
+  // 1. Sleek fallback Pixel Arrow (32x10) while PNG image warms up
+  atlas.set('arrow', bakeSprite(32, 10, (px) => {
+    px(1, 2, 5, 2, '#16a34a');
+    px(2, 3, 4, 1, '#4ade80');
+    px(1, 6, 5, 2, '#16a34a');
+    px(2, 6, 4, 1, '#4ade80');
+    px(3, 4, 21, 2, '#784824');
+    px(3, 4, 21, 1, '#b87a46');
+    px(23, 2, 3, 6, '#94a3b8');
+    px(26, 3, 3, 4, '#cbd5e1');
+    px(29, 4, 2, 2, '#f8fafc');
   }));
 
   // 2. Pixel Skull (22x22): Ivory skull, dark sockets/teeth + glowing teal eyes
@@ -311,10 +385,275 @@ export function initVfxAtlas() {
     px(21, 5, 2, 2, '#ffffff');
   }));
 
+  // 15. Barbed Crimson War-Hatchet — Rending Hatchet (28x28)
+  atlas.set('axe_rending', bakeSprite(28, 28, (px) => {
+    // Dark oak haft with leather/bone grip bands
+    px(10, 3, 4, 21, '#5c341d');
+    px(11, 3, 2, 21, '#8c5330');
+    px(10, 16, 4, 2, '#1e293b');
+    px(10, 20, 4, 2, '#1e293b');
+    px(9, 23, 6, 3, '#475569'); // iron pommel
+    // Back spike
+    px(5, 6, 5, 3, '#64748b');
+    px(3, 7, 3, 2, '#cbd5e1');
+    // Broad bearded dark-iron blade + blood-crimson honed edge
+    px(13, 3, 8, 12, '#334155');
+    px(15, 2, 7, 13, '#64748b');
+    px(19, 3, 4, 11, '#be123c');
+    px(21, 4, 3, 10, '#f43f5e');
+    px(23, 5, 2, 8, '#fecdd3'); // razor blood glint
+    // Lower hooked beard barb (for yank visual)
+    px(16, 14, 5, 4, '#94a3b8');
+    px(14, 16, 4, 3, '#f43f5e');
+    px(13, 17, 2, 2, '#ffffff');
+  }));
+
+  // 16. Orbiting Forged-Iron Spiked Bulwark — Iron Bastion (26x26)
+  atlas.set('iron_shield_plate', bakeSprite(26, 26, (px) => {
+    // Kite shield body (steel-blue rim + dark forged iron core)
+    px(5, 4, 16, 10, '#60a5fa');
+    px(6, 14, 14, 4, '#60a5fa');
+    px(8, 18, 10, 3, '#3b82f6');
+    px(10, 21, 6, 2, '#2563eb');
+    // Dark steel face
+    px(7, 6, 12, 8, '#1e293b');
+    px(8, 14, 10, 3, '#1e293b');
+    px(10, 17, 6, 3, '#0f172a');
+    // Center iron boss & specular ridge
+    px(11, 7, 4, 9, '#93c5fd');
+    px(12, 8, 2, 7, '#e0f2fe');
+    px(8, 10, 10, 3, '#93c5fd');
+    // Razor Thorns spikes protruding on sides & top
+    px(2, 8, 3, 3, '#e2e8f0');
+    px(1, 9, 2, 1, '#ffffff');
+    px(21, 8, 3, 3, '#e2e8f0');
+    px(23, 9, 2, 1, '#ffffff');
+    px(12, 1, 2, 3, '#ffffff');
+    px(12, 23, 2, 2, '#e2e8f0');
+  }));
+
+  // 17. Erupting Obsidian/Magma Stone Spike — Earthshatter (26x32)
+  atlas.set('earth_spike', bakeSprite(26, 32, (px) => {
+    // Broad craggy basalt base
+    px(4, 24, 18, 6, '#292524');
+    px(6, 18, 14, 8, '#44403c');
+    px(8, 12, 10, 8, '#57534e');
+    px(10, 6, 6, 8, '#78716c');
+    px(12, 2, 3, 5, '#a8a29e');
+    // Lit left facet
+    px(6, 20, 4, 8, '#78716c');
+    px(8, 13, 3, 7, '#a8a29e');
+    px(10, 7, 2, 6, '#d6d3d1');
+    // Glowing molten amber fracture veins
+    px(12, 11, 2, 15, '#d97706');
+    px(13, 14, 2, 10, '#f59e0b');
+    px(13, 18, 2, 5, '#fef08a');
+    px(8, 25, 10, 2, '#f59e0b');
+    px(10, 26, 6, 2, '#fde047');
+  }));
+
+  // 18. Forged-Steel Heavy Crescent — Iron Cleave (44x24)
+  atlas.set('slash_steel_cleave', bakeSprite(44, 24, (px) => {
+    for (let x = 3; x < 41; x++) {
+      const nx = (x - 21.5) / 19; // -1..1
+      const arch = 1 - nx * nx;
+      const yTop = Math.round(16 - arch * 12);
+      const thick = Math.max(1, Math.round(1 + arch * 5.5));
+      px(x, yTop + 1, 1, thick + 1, '#475569'); // dark iron wake
+      px(x, yTop, 1, Math.max(1, thick), '#cbd5e1'); // forged steel body
+      if (arch > 0.25) {
+        px(x, yTop, 1, Math.max(1, Math.floor(thick * 0.45)), '#f8fafc');
+      }
+      if (arch > 0.55) {
+        px(x, yTop, 1, 1, '#ffffff');
+      }
+    }
+    // Forged sparks trailing the tip
+    px(37, 13, 2, 2, '#fde047');
+    px(39, 16, 2, 1, '#fb923c');
+    px(6, 15, 2, 1, '#94a3b8');
+  }));
+
+  // 19. Crimson Guillotine Crescent — Savage Execute (48x30)
+  atlas.set('slash_savage_execute', bakeSprite(48, 30, (px) => {
+    for (let x = 2; x < 46; x++) {
+      const nx = (x - 23.5) / 21.5;
+      const arch = Math.max(0, 1 - nx * nx);
+      const yTop = Math.round(21 - arch * 16);
+      const thick = Math.max(2, Math.round(2 + arch * 7.5));
+      // Deep crimson wake + jagged serrations
+      const jag = (x % 4 === 0) ? 2 : 0;
+      px(x, yTop + 2, 1, thick + jag, '#881337');
+      px(x, yTop + 1, 1, thick, '#e11d48');
+      px(x, yTop, 1, Math.max(1, Math.floor(thick * 0.55)), '#fda4af');
+      if (arch > 0.35) {
+        px(x, yTop, 1, 2, '#fff1f2');
+      }
+      if (arch > 0.65) {
+        px(x, yTop, 1, 1, '#ffffff');
+      }
+    }
+    // Crimson blood-sparks flying off the arc
+    px(41, 16, 3, 2, '#f43f5e');
+    px(43, 20, 2, 2, '#fda4af');
+    px(5, 19, 2, 2, '#be123c');
+  }));
+
+  // 20. Molten Seismic Crescent — Earthshatter (48x28)
+  atlas.set('slash_earthshatter', bakeSprite(48, 28, (px) => {
+    for (let x = 3; x < 45; x++) {
+      const nx = (x - 23.5) / 20.5;
+      const arch = Math.max(0, 1 - nx * nx);
+      const yTop = Math.round(19 - arch * 14);
+      const thick = Math.max(2, Math.round(2 + arch * 6.5));
+      px(x, yTop + 2, 1, thick, '#78350f');
+      px(x, yTop + 1, 1, Math.max(1, thick - 1), '#d97706');
+      px(x, yTop, 1, Math.max(1, Math.floor(thick * 0.5)), '#f59e0b');
+      if (arch > 0.4) {
+        px(x, yTop, 1, 2, '#fef08a');
+      }
+      if (arch > 0.7) {
+        px(x, yTop, 1, 1, '#ffffff');
+      }
+    }
+  }));
+
+  // 21. Hunter's Mark Target Crest (20x20)
+  atlas.set('hunters_mark', bakeSprite(20, 20, (px) => {
+    // Diamond/crosshair predator reticle (gold outer + emerald core)
+    px(9, 2, 2, 5, '#fde047');
+    px(9, 13, 2, 5, '#fde047');
+    px(2, 9, 5, 2, '#fde047');
+    px(13, 9, 5, 2, '#fde047');
+    // Corner diagonal brackets
+    px(5, 5, 2, 2, '#4ade80');
+    px(13, 5, 2, 2, '#4ade80');
+    px(5, 13, 2, 2, '#4ade80');
+    px(13, 13, 2, 2, '#4ade80');
+    // Center eye pip
+    px(8, 8, 4, 4, '#22c55e');
+    px(9, 9, 2, 2, '#ffffff');
+  }));
+
+  // 22. Emerald Bow-Wind Fan Burst — Split Volley (44x20)
+  atlas.set('slash_bow_fan', bakeSprite(44, 20, (px) => {
+    for (let x = 3; x < 41; x++) {
+      const nx = (x - 21.5) / 19;
+      const arch = Math.max(0, 1 - nx * nx);
+      const yTop = Math.round(14 - arch * 10);
+      const thick = Math.max(1, Math.round(1 + arch * 3.5));
+      px(x, yTop + 1, 1, thick, '#16a34a');
+      px(x, yTop, 1, Math.max(1, thick - 1), '#4ade80');
+      if (arch > 0.4) px(x, yTop, 1, 1, '#dcfce7');
+      if (arch > 0.72) px(x, yTop, 1, 1, '#ffffff');
+    }
+    px(9, 13, 3, 1, '#86efac');
+    px(32, 13, 3, 1, '#86efac');
+  }));
+
+  // 23. Spectral Beast Claw / Talon Arc — Pack Hunt (40x24)
+  atlas.set('slash_pack_claw', bakeSprite(40, 24, (px) => {
+    for (let lane = 0; lane < 3; lane++) {
+      const yOff = lane * 4;
+      for (let x = 3 + lane * 2; x < 37 - lane * 2; x++) {
+        const nx = (x - 19.5) / 16;
+        const arch = Math.max(0, 1 - nx * nx);
+        const y = Math.round(12 + yOff - arch * 9);
+        px(x, y + 1, 1, 2, '#0d9488');
+        px(x, y, 1, 2, lane === 1 ? '#5eead4' : '#34d399');
+        if (arch > 0.55) px(x, y, 1, 1, '#f0fdfa');
+      }
+    }
+  }));
+
+  // 24. Floating Occult Hex Sigil Crest — Witch Hex status (20x20)
+  atlas.set('hex_sigil', bakeSprite(20, 20, (px) => {
+    // Outer occult diamond rune ring
+    px(9, 1, 2, 3, '#c084fc');
+    px(9, 16, 2, 3, '#c084fc');
+    px(1, 9, 3, 2, '#c084fc');
+    px(16, 9, 3, 2, '#c084fc');
+    px(4, 4, 2, 2, '#a855f7');
+    px(14, 4, 2, 2, '#a855f7');
+    px(4, 14, 2, 2, '#a855f7');
+    px(14, 14, 2, 2, '#a855f7');
+    // Occult witch eye silhouette
+    px(5, 8, 10, 4, '#581c87');
+    px(6, 7, 8, 6, '#9333ea');
+    px(7, 8, 6, 4, '#e879f9');
+    // Vertical slit pupil
+    px(9, 7, 2, 6, '#1e1b4b');
+    px(9, 9, 2, 2, '#ffffff');
+  }));
+
+  // 25. Shadow-Hex Orb Projectile — Hex Bolt (20x20)
+  atlas.set('hex_orb', bakeSprite(20, 20, (px) => {
+    // Trailing shadow wisps
+    px(2, 8, 4, 4, '#581c87');
+    px(4, 6, 4, 8, '#7e22ce');
+    // Main occult violet sphere
+    px(7, 4, 8, 12, '#9333ea');
+    px(6, 6, 11, 8, '#a855f7');
+    px(8, 6, 7, 8, '#e879f9');
+    // Bright specular core
+    px(10, 8, 4, 4, '#fae8ff');
+    px(12, 9, 2, 2, '#ffffff');
+    // Swirling sparks
+    px(5, 4, 2, 2, '#d8b4fe');
+    px(6, 15, 2, 2, '#c084fc');
+  }));
+
+  // 26. Crackling Storm Lightning Orb — Conductive Arc (22x22)
+  atlas.set('lightning_orb', bakeSprite(22, 22, (px) => {
+    // Outer crackling electric halo
+    px(7, 3, 8, 16, '#0284c7');
+    px(3, 7, 16, 8, '#0284c7');
+    px(5, 5, 12, 12, '#38bdf8');
+    // Jagged electric arcs shooting out
+    px(10, 1, 2, 3, '#bae6fd');
+    px(10, 18, 2, 3, '#bae6fd');
+    px(1, 10, 3, 2, '#bae6fd');
+    px(18, 10, 3, 2, '#bae6fd');
+    px(3, 4, 3, 2, '#7dd3fc');
+    px(16, 16, 3, 2, '#7dd3fc');
+    px(16, 4, 2, 3, '#e0f2fe');
+    px(4, 15, 2, 3, '#e0f2fe');
+    // Blazing white-cyan plasma core
+    px(7, 7, 8, 8, '#bae6fd');
+    px(9, 9, 4, 4, '#ffffff');
+  }));
+
+  // 27. Erupting Crystalline Ice Spike — Ice Burst (18x28)
+  atlas.set('ice_spike', bakeSprite(18, 28, (px) => {
+    // Frost base crust
+    px(2, 22, 14, 5, '#0e7490');
+    px(4, 17, 10, 7, '#06b6d4');
+    px(5, 11, 8, 8, '#22d3ee');
+    px(7, 5, 5, 8, '#67e8f9');
+    px(8, 1, 3, 5, '#cffafe');
+    // Bright left crystal facet
+    px(5, 13, 3, 10, '#a5f3fc');
+    px(7, 6, 2, 8, '#ecfeff');
+    px(8, 2, 1, 5, '#ffffff');
+    // Dark right shadow facet
+    px(11, 15, 3, 9, '#0891b2');
+    px(10, 9, 2, 7, '#0e7490');
+    // Side mini frost shards
+    px(1, 19, 3, 5, '#67e8f9');
+    px(14, 20, 3, 4, '#22d3ee');
+  }));
+
   return atlas;
 }
 
 export function getVfxSprite(key) {
   if (atlas.size === 0) initVfxAtlas();
+  if (key && arrowSpriteUrls[key]) {
+    const entry = arrowImageCache.get(key);
+    if (entry && entry.loaded && !entry.failed && entry.img.naturalWidth > 0) {
+      return entry.img;
+    }
+    return atlas.get('arrow');
+  }
   return atlas.get(key) || atlas.get('bolt_violet');
 }

@@ -276,67 +276,7 @@ export function createNpc(opts = {}) {
   };
 }
 
-/**
- * Validates an Obstacle object and returns an array of error strings (empty = valid).
- */
-export function validateObstacle(obs) {
-  const errors = [];
-  if (!obs || typeof obs !== 'object') return ['Obstacle must be an object'];
-  if (!obs.id) errors.push('Obstacle missing id');
-  if (!Number.isFinite(obs.x) || !Number.isFinite(obs.y)) {
-    errors.push(`Obstacle ${obs.id} has invalid coordinates`);
-  }
-  if (!(obs.w > 0) || !(obs.h > 0)) {
-    errors.push(`Obstacle ${obs.id} must have positive w and h`);
-  }
-  if (obs.heightM != null && (!Number.isFinite(obs.heightM) || obs.heightM <= 0)) {
-    errors.push(`Obstacle ${obs.id} heightM must be positive`);
-  }
-  if (typeof obs.blocksMovement !== 'boolean') {
-    errors.push(`Obstacle ${obs.id} missing boolean blocksMovement`);
-  }
-  if (typeof obs.blocksProjectiles !== 'boolean') {
-    errors.push(`Obstacle ${obs.id} missing boolean blocksProjectiles`);
-  }
-  if (!Number.isFinite(obs.coverHeight) || obs.coverHeight < 0 || obs.coverHeight > 1) {
-    errors.push(`Obstacle ${obs.id} coverHeight must be in [0, 1]`);
-  }
-  if (!Number.isFinite(obs.destructibleHp) || obs.destructibleHp < 0) {
-    errors.push(`Obstacle ${obs.id} destructibleHp must be >= 0`);
-  }
-  return errors;
-}
 
-/**
- * Validates a ZoneDef object and returns an array of error strings (empty = valid).
- */
-export function validateZoneDef(zone) {
-  const errors = [];
-  if (!zone || typeof zone !== 'object') return ['ZoneDef must be an object'];
-  if (!zone.id) errors.push('Zone missing id');
-  if (!(zone.halfW > 0) || !(zone.halfH > 0)) {
-    errors.push(`Zone ${zone.id} must have positive halfW and halfH`);
-  }
-  if (!zone.palette || !zone.palette.tileA || !zone.palette.bg) {
-    errors.push(`Zone ${zone.id} missing palette colors`);
-  }
-  const obsIds = new Set();
-  for (const obs of zone.obstacles || []) {
-    errors.push(...validateObstacle(obs));
-    if (obsIds.has(obs.id)) errors.push(`Zone ${zone.id} has duplicate obstacle id: ${obs.id}`);
-    obsIds.add(obs.id);
-  }
-  for (const sec of zone.secretZones || []) {
-    if (
-      sec.triggerType === 'destroy_linked' &&
-      sec.linkedObstacleId &&
-      !obsIds.has(sec.linkedObstacleId)
-    ) {
-      errors.push(`SecretZone ${sec.id} references missing obstacle ${sec.linkedObstacleId}`);
-    }
-  }
-  return errors;
-}
 
 // ---------------------------------------------------------------------------
 // Zone Generation & Caching (7-Map Progression Arc)
@@ -451,7 +391,6 @@ export const ZONES = Object.fromEntries(
   ZONE_ORDER.map((id) => [id, generateZone(id)])
 );
 
-export const ZONE_MAP = ZONES;
 export const ZONE_LIST = ZONE_ORDER.map((id) => ZONES[id]);
 
 /**
@@ -488,8 +427,6 @@ export function reseedZone(zoneId = DEFAULT_ZONE_ID, seed) {
   }
   return cloneZoneRuntime(fresh);
 }
-
-export const getZone = getZoneDef;
 
 export function getZoneList() {
   return ZONE_ORDER.map((id) => ZONES[id]);

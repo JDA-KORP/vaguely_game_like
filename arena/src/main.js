@@ -39,6 +39,8 @@ import {
   WARRIOR_LOADOUT_PRESETS,
   RANGER_SKILL_POOL,
   RANGER_BUILD_PRESETS,
+  WITCH_SKILL_POOL,
+  WITCH_BUILD_PRESETS,
 } from './skills.js';
 import { registerCustomSprite, drawSpriteThumb } from './sprites.js';
 import { drawItemIcon } from './render/items.js';
@@ -260,6 +262,24 @@ const LOADOUT_CLASS_CONFIG = {
         : { cls: 'is-damage', label: 'DAMAGE' },
     hasPetSelector: true,
   },
+  witch: {
+    title: 'WITCH BUILD',
+    pool: WITCH_SKILL_POOL,
+    presets: WITCH_BUILD_PRESETS,
+    presetButtons: [
+      { id: 'hex', label: 'Hex / Occult' },
+      { id: 'elemental', label: 'Elemental' },
+      { id: 'hybrid', label: 'Hybrid' },
+    ],
+    getLoadout: () => engine.getWitchLoadout(),
+    setLoadout: (next) => engine.setWitchLoadout(next),
+    applyPreset: (id) => engine.applyWitchPreset(id),
+    getBadge: (sk) =>
+      sk.archetype === 'hex'
+        ? { cls: 'is-hex', label: 'HEX' }
+        : { cls: 'is-elemental', label: 'STORM' },
+    hasPetSelector: false,
+  },
 };
 let activeServiceSession = null;
 let activeServiceTab = null;
@@ -400,7 +420,7 @@ function summarizeActionMechanics(action) {
 function buildSkillTooltipData(action, keyHint, unlocked = true) {
   const costText = getActionCostBadge(action) || 'No Cost';
   const cdText = `${(action.cooldown || 0).toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1')}s CD`;
-  const desc = summarizeActionMechanics(action);
+  const desc = action.description || summarizeActionMechanics(action);
   const lockText = !unlocked && action.unlockLevel ? `Locked — Unlocks at Level ${action.unlockLevel}` : '';
   return {
     title: action.name,
@@ -1507,9 +1527,10 @@ function renderClassLoadoutPanel() {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = `pool-skill-chip${isSlotted ? ' is-slotted' : ''}`;
+    const descLine = sk.description ? `\n${sk.description}` : '';
     chip.title = isSlotted
-      ? `${sk.name} (Slot ${slotIdx + 1}) — Click to promote to Slot 1`
-      : `${sk.name} — Click to slot into Active Bar`;
+      ? `${sk.name} (Slot ${slotIdx + 1}) — Click to promote to Slot 1${descLine}`
+      : `${sk.name} — Click to slot into Active Bar${descLine}`;
     chip.innerHTML = `
       <span class="pool-chip-top">
         <span class="pool-slot-badge">${isSlotted ? slotIdx + 1 : '—'}</span>

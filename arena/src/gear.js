@@ -268,22 +268,6 @@ const DROP_TAG_POOL = [
   ['holy shield', 'base', 'Hallowed'],
 ];
 
-const ALL_HAND_SUBTYPES = [
-  { slot: 'MainHand', subtype: '1H Sword', label: 'Blade' },
-  { slot: 'MainHand', subtype: '1H Axe', label: 'Hatchet' },
-  { slot: 'MainHand', subtype: 'Bow', label: 'Longbow' },
-  { slot: 'MainHand', subtype: 'Wand', label: 'Wand' },
-  { slot: 'MainHand', subtype: 'Mace', label: 'Sunmace' },
-  { slot: 'MainHand', subtype: 'Spear', label: 'Spear' },
-  { slot: 'MainHand', subtype: 'Dagger', label: 'Fang' },
-  { slot: 'OffHand', subtype: 'Shield', label: 'Shield' },
-  { slot: 'OffHand', subtype: 'Aegis', label: 'Aegis' },
-  { slot: 'OffHand', subtype: 'Quiver', label: 'Quiver' },
-  { slot: 'OffHand', subtype: 'Focus', label: 'Focus' },
-  { slot: 'OffHand', subtype: 'Grimoire', label: 'Grimoire' },
-  { slot: 'OffHand', subtype: 'Dagger', label: 'Off-Fang' },
-];
-
 export const STARTER_CATALOG = [
   // Helmets (4)
   { catalogId: 'cat-helm-iron', name: 'Iron Guard Helm', slot: 'Helmet', subtype: 'Helmet', spriteKey: 'gear_helmet', tags: 'stone bastion', variant: 'base' },
@@ -321,6 +305,11 @@ export const STARTER_CATALOG = [
   { catalogId: 'cat-oh-buckler', name: 'Oakwood Buckler', slot: 'OffHand', subtype: 'Shield', spriteKey: 'gear_shield', tags: 'shield guard', variant: 'base' },
   { catalogId: 'cat-oh-aegis', name: 'Valkyrie Aegis', slot: 'OffHand', subtype: 'Aegis', spriteKey: 'gear_shield', tags: 'holy shield', variant: 'cryo' },
   { catalogId: 'cat-oh-quiver', name: 'Emerald Quiver', slot: 'OffHand', subtype: 'Quiver', spriteKey: 'gear_quiver', tags: 'swift wind', variant: 'base' },
+  { catalogId: 'cat-oh-quiver-pyro', name: 'Emberflame Quiver', slot: 'OffHand', subtype: 'Quiver', spriteKey: 'gear_quiver', tags: 'flame cleave', variant: 'pyro' },
+  { catalogId: 'cat-oh-quiver-cryo', name: 'Frostbite Quiver', slot: 'OffHand', subtype: 'Quiver', spriteKey: 'gear_quiver', tags: 'frost shard', variant: 'cryo' },
+  { catalogId: 'cat-oh-quiver-venom', name: 'Viperfang Quiver', slot: 'OffHand', subtype: 'Quiver', spriteKey: 'gear_quiver', tags: 'poison aura', variant: 'venom' },
+  { catalogId: 'cat-oh-quiver-arcane', name: 'Astral Quiver', slot: 'OffHand', subtype: 'Quiver', spriteKey: 'gear_quiver', tags: 'arcane nova', variant: 'arcane' },
+  { catalogId: 'cat-oh-quiver-holy', name: 'Sunfeather Quiver', slot: 'OffHand', subtype: 'Quiver', spriteKey: 'gear_quiver', tags: 'holy shield', variant: 'holy' },
   { catalogId: 'cat-oh-focus', name: 'Astral Focus', slot: 'OffHand', subtype: 'Focus', spriteKey: 'relic_orb', tags: 'frost shard', variant: 'cryo' },
   { catalogId: 'cat-oh-grimoire', name: 'Necro Grimoire', slot: 'OffHand', subtype: 'Grimoire', spriteKey: 'gear_grimoire', tags: 'poison aura', variant: 'arcane' },
   { catalogId: 'cat-oh-relic', name: 'Sanctum Relic', slot: 'OffHand', subtype: 'Relic', spriteKey: 'relic_vial', tags: 'vitality bloom', variant: 'base' },
@@ -334,14 +323,47 @@ export const STACKABLE_ITEMS = [
   { ...SALVAGE_TRACKS.arcane[0], count: 1, variant: 'arcane', tags: 'arcane forge material' },
 ];
 
+const CLASS_STARTER_HAND_CATALOG = {
+  warrior: { MainHand: 'cat-mh-sword', OffHand: 'cat-oh-buckler' },
+  paladin: { MainHand: 'cat-mh-spear', OffHand: 'cat-oh-aegis' },
+  cleric: { MainHand: 'cat-mh-mace', OffHand: 'cat-oh-relic' },
+  witch: { MainHand: 'cat-mh-staff', OffHand: 'cat-oh-focus' },
+  ranger: { MainHand: 'cat-mh-bow', OffHand: 'cat-oh-quiver' },
+  assassin: { MainHand: 'cat-mh-katar', OffHand: 'cat-oh-fang' },
+  necromancer: { MainHand: 'cat-mh-wand', OffHand: 'cat-oh-grimoire' },
+};
+
+export function createClassStarterHandItem(classId, slot, level = 1) {
+  const catId = CLASS_STARTER_HAND_CATALOG[classId]?.[slot];
+  const tpl = STARTER_CATALOG.find((it) => it.catalogId === catId) ||
+    STARTER_CATALOG.find((it) => it.slot === slot && isItemCompatibleWithClass(it, classId));
+  if (!tpl) return null;
+  return buildGearItem({
+    ...tpl,
+    id: `starter-${classId}-${slot.toLowerCase()}`,
+    rarity: slot === 'MainHand' ? 'magic' : 'common',
+    level: Math.max(1, level),
+  });
+}
+
 export function createStarterBag() {
+  const byCat = (cid) => STARTER_CATALOG.find((it) => it.catalogId === cid);
   return [
     { ...STACKABLE_ITEMS[0], id: 'bag-red-pot', count: 3, stats: { hpBonus: 0, atkBonus: 0, defBonus: 0, speedBonus: 0, critBonus: 0 }, procs: [] },
     { ...STACKABLE_ITEMS[1], id: 'bag-blue-elix', count: 2, stats: { hpBonus: 0, atkBonus: 0, defBonus: 0, speedBonus: 0, critBonus: 0 }, procs: [] },
     { ...SALVAGE_TRACKS.physical[0], id: 'bag-phys-t1', count: 3, stats: { hpBonus: 0, atkBonus: 0, defBonus: 0, speedBonus: 0, critBonus: 0 }, procs: [] },
     { ...SALVAGE_TRACKS.arcane[0], id: 'bag-arc-t1', count: 2, stats: { hpBonus: 0, atkBonus: 0, defBonus: 0, speedBonus: 0, critBonus: 0 }, procs: [] },
-    buildGearItem({ ...STARTER_CATALOG[1], rarity: 'magic', level: 1, tier: 1 }),
-    buildGearItem({ ...STARTER_CATALOG[8], rarity: 'magic', level: 1, tier: 1 }),
+    buildGearItem({ ...byCat('cat-helm-beret'), rarity: 'magic', level: 1, tier: 1 }),
+    buildGearItem({ ...byCat('cat-helm-crown'), rarity: 'magic', level: 1, tier: 1 }),
+    buildGearItem({ ...byCat('cat-helm-bone'), rarity: 'magic', level: 1, tier: 1 }),
+    buildGearItem({ ...byCat('cat-chest-mantle'), rarity: 'magic', level: 1, tier: 1 }),
+    buildGearItem({ ...byCat('cat-chest-robe'), rarity: 'magic', level: 1, tier: 1 }),
+    buildGearItem({ ...byCat('cat-chest-shadow'), rarity: 'magic', level: 1, tier: 1 }),
+    buildGearItem({ ...byCat('cat-gloves-steel'), rarity: 'magic', level: 1, tier: 1 }),
+    buildGearItem({ ...byCat('cat-amulet-ruby'), rarity: 'magic', level: 1, tier: 1 }),
+    buildGearItem({ ...byCat('cat-mh-axe'), rarity: 'magic', level: 1, tier: 1 }),
+    buildGearItem({ ...byCat('cat-oh-quiver-pyro'), rarity: 'magic', level: 1, tier: 1 }),
+    buildGearItem({ ...byCat('cat-oh-quiver-cryo'), rarity: 'magic', level: 1, tier: 1 }),
   ];
 }
 

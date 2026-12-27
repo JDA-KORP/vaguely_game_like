@@ -10,8 +10,24 @@ import {
   getLineageDef,
   getStageDef,
 } from './data/enemyLineages.js';
+import {
+  RANGER_PETS,
+  WITCH_CAT,
+  CLERIC_TOME,
+  getCompanionDefForClass,
+} from './data/companions.js';
 
-export { LINEAGE_DB, MODIFIER_DB, MAX_LINEAGE_STAGES, getLineageDef, getStageDef };
+export {
+  LINEAGE_DB,
+  MODIFIER_DB,
+  MAX_LINEAGE_STAGES,
+  getLineageDef,
+  getStageDef,
+  RANGER_PETS,
+  WITCH_CAT,
+  CLERIC_TOME,
+  getCompanionDefForClass,
+};
 
 export function createStarterEnemies() {
   return [
@@ -199,98 +215,6 @@ export function getEnemyDefById(id) {
   const aliased = LEGACY_ENEMY_ALIASES[id];
   if (aliased && ENEMY_CATALOG[aliased]) return ENEMY_CATALOG[aliased];
   if (LINEAGE_DB[id]) return ENEMY_CATALOG[`enemy-${id}`] || null;
-  return null;
-}
-
-export const RANGER_PETS = {
-  falcon: {
-    id: 'pet-falcon',
-    petKey: 'falcon',
-    name: 'Skycrest Falcon',
-    role: 'partner',
-    spriteKey: 'pet_falcon',
-    variant: 'base',
-    tags: 'swift glass cannon',
-    hpMult: 0.72,
-    atkMult: 1.05,
-    critBonus: 0.25,
-    speed: 4.8,
-    scale: 0.92,
-    signatureName: 'Divebomb (Multi-Hit + Stun)',
-    stance: 'aggressive',
-  },
-  wolf: {
-    id: 'pet-wolf',
-    petKey: 'wolf',
-    name: 'Timber Wolf',
-    role: 'partner',
-    spriteKey: 'pet_wolf',
-    variant: 'base',
-    tags: 'fierce rabid bite',
-    hpMult: 1.0,
-    atkMult: 1.32,
-    critBonus: 0.12,
-    speed: 4.1,
-    scale: 1.0,
-    signatureName: 'Tear (Shake + Bleed/Slow)',
-    stance: 'aggressive',
-  },
-  bear: {
-    id: 'pet-bear',
-    petKey: 'bear',
-    name: 'Ironpaw Bear',
-    role: 'partner',
-    spriteKey: 'pet_bear',
-    variant: 'base',
-    tags: 'stone bastion',
-    hpMult: 1.65,
-    atkMult: 0.78,
-    critBonus: 0.05,
-    speed: 3.1,
-    scale: 1.18,
-    signatureName: 'Roar (Dash + Taunt/DEF Shred)',
-    stance: 'guard',
-  },
-};
-
-export const WITCH_CAT = {
-  id: 'pet-black-cat',
-  petKey: 'black_cat',
-  name: 'Hex Black Cat',
-  role: 'partner',
-  spriteKey: 'pet_black_cat',
-  variant: 'base',
-  tags: 'swift shadow step',
-  hpMult: 0.9,
-  atkMult: 0.95,
-  critBonus: 0.15,
-  speed: 4.2,
-  scale: 0.92,
-  signatureName: 'Retaliate Leap (Bleed/Slow/Disorient)',
-  stance: 'guard',
-};
-
-export const CLERIC_TOME = {
-  id: 'pet-tome',
-  petKey: 'tome',
-  name: 'Sanctum Tome',
-  role: 'partner',
-  spriteKey: 'pet_tome',
-  variant: 'base',
-  tags: 'holy shield vitality',
-  hpMult: 1.25,
-  atkMult: 0.88,
-  critBonus: 0.08,
-  speed: 3.8,
-  scale: 0.95,
-  signatureName: 'Emergency: 35% Heal / Bubble / +35% DEF',
-  stance: 'guard',
-};
-
-export function getCompanionDefForClass(classId, rangerPetKey = 'falcon') {
-  if (classId === 'ranger') return RANGER_PETS[rangerPetKey] || RANGER_PETS.falcon;
-  if (classId === 'witch') return WITCH_CAT;
-  if (classId === 'cleric') return CLERIC_TOME;
   return null;
 }
 

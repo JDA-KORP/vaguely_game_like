@@ -474,14 +474,7 @@ export function parseEndlessZoneId(zoneId) {
   return { isEndless: true, ringIndex, mapIndex: ringIndex };
 }
 
-/**
- * Returns true if `zoneId` is a valid endless zone identifier (`'endless'` or `'endless_8'+`).
- * @param {string} zoneId
- * @returns {boolean}
- */
-export function isEndlessZoneId(zoneId) {
-  return parseEndlessZoneId(zoneId) !== null;
-}
+
 
 function dedupePool(...pools) {
   const out = [];
@@ -639,14 +632,4 @@ export function getWorldArcDef(zoneId, seed = 1) {
  */
 export function getRingDistance(originRingIndex, currentRingIndex) {
   return Math.abs((Number(currentRingIndex) || 1) - (Number(originRingIndex) || 1));
-}
-
-/**
- * Backwards-compatible alias of `getRingDistance`.
- * @param {number} originMapIndex
- * @param {number} currentMapIndex
- * @returns {number}
- */
-export function getMapDistance(originMapIndex, currentMapIndex) {
-  return getRingDistance(originMapIndex, currentMapIndex);
 }

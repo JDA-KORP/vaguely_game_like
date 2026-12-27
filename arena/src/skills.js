@@ -18,6 +18,12 @@ import {
   RANGER_BUILD_PRESETS,
   resolveRangerLoadout,
 } from './data/rangerBuild.js';
+import {
+  WITCH_SKILL_POOL,
+  WITCH_SKILL_MAP,
+  WITCH_BUILD_PRESETS,
+  resolveWitchLoadout,
+} from './data/witchBuild.js';
 
 export {
   WARRIOR_SKILL_POOL,
@@ -27,11 +33,13 @@ export {
   RANGER_SKILL_MAP,
   RANGER_BUILD_PRESETS,
   resolveRangerLoadout,
+  WITCH_SKILL_POOL,
+  WITCH_SKILL_MAP,
+  WITCH_BUILD_PRESETS,
+  resolveWitchLoadout,
 };
 
 export const SKILL_UNLOCK_LEVELS = [1, 2, 4, 6];
-
-export const CLASS_ORDER = ['warrior', 'ranger', 'witch', 'cleric', 'assassin', 'necromancer', 'paladin'];
 
 /**
  * Resolves a Warrior loadout preset or array of up to 4 skill IDs into
@@ -61,6 +69,20 @@ export function getRangerSkillsForLoadout(skillIds) {
   });
 }
 
+/**
+ * Resolves a Witch loadout preset or array of up to 4 skill IDs into
+ * the active 4-skill definition list from WITCH_SKILL_POOL.
+ * @param {string|string[]} [skillIds]
+ * @returns {object[]}
+ */
+export function getWitchSkillsForLoadout(skillIds) {
+  const resolved = resolveWitchLoadout(skillIds);
+  return resolved.map((id, idx) => {
+    const def = WITCH_SKILL_MAP[id] || WITCH_SKILL_POOL[idx];
+    return { ...def };
+  });
+}
+
 export const CLASS_DEFS = {
   warrior: {
     id: 'warrior',
@@ -74,19 +96,20 @@ export const CLASS_DEFS = {
       cooldown: 0.24,
       motion: 'lunge_forward',
       singleTarget: true,
-      angleSpan: 1.05,
-      radius: 2.2,
+      angleSpan: 1.15,
+      radius: 2.25,
       ...SKILL_RESOURCE_RULES.warrior_primary,
       primitives: [
         {
           type: 'arc_sweep',
-          radius: 2.2,
-          angleSpan: 1.05,
+          radius: 2.25,
+          angleSpan: 1.15,
           singleTarget: true,
+          slashStyle: 'steel_cleave',
           colorStart: '#f8fafc',
-          colorEnd: '#e64855',
+          colorEnd: '#94a3b8',
           dmgMult: 1.0,
-          kb: 4.2,
+          kb: 1.8,
         },
       ],
     },
@@ -95,16 +118,17 @@ export const CLASS_DEFS = {
       name: 'Rush + Bash',
       cooldown: 0.95,
       motion: 'lunge_forward',
-      speed: 14.5,
+      speed: 14.8,
       duration: 0.19,
       invuln: 0.30,
       color: '#e64855',
       autoTarget: true,
       snapRange: 6.5,
-      bashRadius: 1.35,
-      bashStun: 1.15,
-      ramDmgMult: 0.75,
-      ramKb: 6.0,
+      bashRadius: 1.45,
+      bashStun: 0.75,
+      bashShred: 3.5,
+      ramDmgMult: 0.85,
+      ramKb: 2.4,
       ...SKILL_RESOURCE_RULES.warrior_dash,
     },
     skillPool: WARRIOR_SKILL_POOL,
@@ -153,7 +177,7 @@ export const CLASS_DEFS = {
       cooldown: 0.25,
       motion: 'cast_raise',
       primitives: [
-        { type: 'projectile_volley', count: 1, spread: 0, speed: 12.0, icon: 'bolt', color: '#c084fc', trailColor: '#e9d5ff', dmgMult: 1.0, life: 1.1 },
+        { type: 'projectile_volley', count: 1, spread: 0, speed: 12.6, icon: 'bolt', color: '#c084fc', trailColor: '#e9d5ff', dmgMult: 0.92, intScale: 0.35, life: 1.1 },
       ],
     },
     dash: {
@@ -164,52 +188,8 @@ export const CLASS_DEFS = {
       invuln: 0.28,
       color: '#c084fc',
     },
-    skills: [
-      {
-        id: 'miasma',
-        name: 'Miasma',
-        cooldown: 3.2,
-        unlockLevel: 1,
-        motion: 'cast_raise',
-        ...SKILL_RESOURCE_RULES.miasma,
-        primitives: [
-          { type: 'ground_zone', zoneType: 'miasma', targetAim: true, radius: 3.0, duration: 5.0, tickRate: 0.55, color: '#a855f7', dmgMult: 0.5, slow: true, weaken: true, label: 'MIASMA' },
-        ],
-      },
-      {
-        id: 'conductive_arc',
-        name: 'Conductive Arc',
-        cooldown: 2.2,
-        unlockLevel: 2,
-        motion: 'cast_raise',
-        ...SKILL_RESOURCE_RULES.conductive_arc,
-        primitives: [
-          { type: 'projectile_volley', count: 1, spread: 0, speed: 13.5, icon: 'lightning', color: '#38bdf8', trailColor: '#bae6fd', dmgMult: 1.4, chainBounce: 4, life: 1.2 },
-        ],
-      },
-      {
-        id: 'ice_burst',
-        name: 'Ice Burst',
-        cooldown: 3.2,
-        unlockLevel: 4,
-        motion: 'cast_raise',
-        ...SKILL_RESOURCE_RULES.ice_burst,
-        primitives: [
-          { type: 'aura_ring', radius: 3.7, color: '#6ce3ff', dmgMult: 1.5, proc: { type: 'chill', chance: 1.0, label: 'CHILL' }, kb: 5.5, shake: 4 },
-        ],
-      },
-      {
-        id: 'spiritual_rupture',
-        name: 'Spiritual Rupture',
-        cooldown: 4.0,
-        unlockLevel: 6,
-        motion: 'cast_raise',
-        ...SKILL_RESOURCE_RULES.spiritual_rupture,
-        primitives: [
-          { type: 'ground_zone', zoneType: 'rupture', targetAim: true, radius: 3.4, duration: 1.0, tickRate: 2.0, color: '#e879f9', dmgMult: 2.8, kb: 7.5, detonateAtEnd: true, label: 'RUPTURE' },
-        ],
-      },
-    ],
+    skillPool: WITCH_SKILL_POOL,
+    skills: getWitchSkillsForLoadout(WITCH_BUILD_PRESETS.hybrid),
   },
 
   cleric: {

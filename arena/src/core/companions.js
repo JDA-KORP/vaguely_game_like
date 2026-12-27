@@ -319,32 +319,97 @@ export function stepCompanion(state, def, player, enemies, dt, time, helpers = {
   const sigCdScale = beastCommand ? 0.72 : 1.0;
 
   const stance = def.stance || 'aggressive';
-  const engageRange = stance === 'guard' ? 4.8 : 8.0;
+  const engageRange = state.forceSignature ? 11.5 : stance === 'guard' ? 4.8 : 8.0;
 
   let target = null;
-  let bestScore = Infinity;
-  for (const e of enemies) {
-    const dPlayer = Math.hypot(e.x - player.x, e.y - player.y);
-    if (dPlayer > engageRange) continue;
-    const dSelf = Math.hypot(e.x - state.x, e.y - state.y);
-    const score = stance === 'guard' ? dPlayer : dSelf * 0.7 + (e.hp / Math.max(1, e.maxHp)) * 3;
-    if (score < bestScore) {
-      bestScore = score;
-      target = e;
+  if (state.commandTarget && state.commandTarget.hp > 0 && enemies.includes(state.commandTarget)) {
+    const dCmd = Math.hypot(state.commandTarget.x - player.x, state.commandTarget.y - player.y);
+    if (dCmd <= 12.0) {
+      target = state.commandTarget;
+    } else {
+      state.commandTarget = null;
+    }
+  }
+  if (!target) {
+    let bestScore = Infinity;
+    for (const e of enemies) {
+      const dPlayer = Math.hypot(e.x - player.x, e.y - player.y);
+      if (dPlayer > engageRange) continue;
+      const dSelf = Math.hypot(e.x - state.x, e.y - state.y);
+      const markBonus = (e.markedTimer || 0) > 0 ? -4.5 : 0;
+      const hexBonus = isCat && (e.hexedTimer || 0) > 0 ? -4.5 : 0;
+      const score = (stance === 'guard' ? dPlayer : dSelf * 0.7 + (e.hp / Math.max(1, e.maxHp)) * 3) + markBonus + hexBonus;
+      if (score < bestScore) {
+        bestScore = score;
+        target = e;
+      }
     }
   }
 
   let nx = state.x;
   let ny = state.y;
-  const desiredDist = isTome ? 4.8 : 1.35;
+  const getHitR = typeof helpers.getEnemyHitRadius === 'function' ? helpers.getEnemyHitRadius : () => 0.75;
 
   if (target) {
+    const targetR = getHitR(target);
+    const desiredDist = isTome ? 4.8 : Math.max(1.35, 0.72 + targetR * 0.75);
     const dx = target.x - state.x;
     const dy = target.y - state.y;
     const dist = Math.hypot(dx, dy) || 0.01;
     state.flip = (dx - dy) < 0;
 
-    if (dist > desiredDist) {
+    // Witch Familiar's Pact: Black Cat immediately shadow-leaps to target with an AoE Hex Slash
+    if (isCat && state.forceSignature) {
+      state.forceSignature = false;
+      state.commandTarget = null;
+      state.attackCd = 0.45;
+      state.retaliateLeapTimer = 0.28;
+      const leapPt = resolveObstacles(
+        target.x - (dx / dist) * 0.75,
+        target.y - (dy / dist) * 0.75,
+        0.35
+      );
+      nx = leapPt.x;
+      ny = leapPt.y;
+      vfx.push({ type: 'particles', x: state.x, y: state.y, color: '#9333ea', count: 8 });
+      vfx.push({ type: 'ring', x: target.x, y: target.y, radius: 2.6, color: '#c084fc', duration: 0.42 });
+      vfx.push({ type: 'particles', x: target.x, y: target.y, color: '#e879f9', count: 14 });
+      vfx.push({
+        type: 'slash',
+        x: target.x,
+        y: target.y,
+        angle: Math.atan2(dy, dx),
+        span: 2.5,
+        radius: 2.4,
+        color: '#e879f9',
+        life: 0.24,
+        maxLife: 0.24,
+      });
+      floatTexts.push({ x: target.x, y: target.y - 0.9, text: 'HEX LEAP!', color: '#e879f9' });
+      for (const e of enemies) {
+        if (e.hp <= 0) continue;
+        const edx = e.x - target.x;
+        const edy = e.y - target.y;
+        const ed = Math.hypot(edx, edy) || 0.01;
+        if (ed <= 2.6 + getHitR(e) * 0.5) {
+          const hexMult = (e.hexedTimer || 0) > 0 ? 1.18 : 1.0;
+          applyStatus(e, 'hex', 5.5);
+          applyStatus(e, 'slow', 2.8);
+          applyStatus(e, 'disorient', 2.5);
+          damageCalls.push({
+            target: e,
+            dmg: Math.round(effAtk * 1.45 * hexMult),
+            crit: Math.min(0.85, effCrit + 0.15),
+            critDmg: state.critDmg || 1.7,
+            procs: state.procs,
+            kbX: edx / ed,
+            kbY: edy / ed,
+            kbForce: 3.4,
+          });
+        }
+      }
+      events.push({ type: 'cat_hex_leap' });
+    } else if (dist > desiredDist) {
       nx += (dx / dist) * effSpd * dt;
       ny += (dy / dist) * effSpd * dt;
       state.walkPhase += dt * 12;
@@ -359,6 +424,8 @@ export function stepCompanion(state, def, player, enemies, dt, time, helpers = {
       state.lungeX = (dx / dist) * 0.3;
       state.lungeY = (dy / dist) * 0.3;
 
+      const forceSig = Boolean(state.forceSignature);
+      const markMult = (target.markedTimer || 0) > 0 ? 1.25 : (isCat && (target.hexedTimer || 0) > 0 ? 1.18 : 1.0);
       if (isTome) {
         vfx.push({
           type: 'projectile',
@@ -367,7 +434,7 @@ export function stepCompanion(state, def, player, enemies, dt, time, helpers = {
           y: state.y + (dy / dist) * 0.4,
           vx: (dx / dist) * 9.5,
           vy: (dy / dist) * 9.5,
-          dmg: effAtk,
+          dmg: Math.round(effAtk * markMult),
           crit: effCrit,
           critDmg: state.critDmg || 1.7,
           procs: state.procs,
@@ -376,14 +443,16 @@ export function stepCompanion(state, def, player, enemies, dt, time, helpers = {
           trailColor: '#fef08a',
           life: 1.0,
         });
-      } else if (isFalcon && state.signatureCd <= 0 && rng() < effSigChance) {
+      } else if (isFalcon && (forceSig || (state.signatureCd <= 0 && rng() < effSigChance))) {
+        state.forceSignature = false;
+        state.commandTarget = null;
         state.signatureCd = (def.sigCd || 4.2) * sigCdScale;
         floatTexts.push({ x: state.x, y: state.y - 0.75, text: 'DIVEBOMB!', color: '#38bdf8' });
         const baseAng = Math.atan2(dy, dx);
         state.multiHitQueue = {
           kind: 'falcon_divebomb',
           target,
-          atk: Math.round(effAtk * effProcPower),
+          atk: Math.round(effAtk * effProcPower * markMult),
           crit: effCrit,
           hitsLeft: 3,
           interval: 0.09,
@@ -391,27 +460,31 @@ export function stepCompanion(state, def, player, enemies, dt, time, helpers = {
           angles: [baseAng, baseAng + 2.1, baseAng - 2.1],
         };
         events.push({ type: 'falcon_divebomb' });
-      } else if (isWolf && state.signatureCd <= 0 && rng() < effSigChance) {
+      } else if (isWolf && (forceSig || (state.signatureCd <= 0 && rng() < effSigChance))) {
+        state.forceSignature = false;
+        state.commandTarget = null;
         state.signatureCd = (def.sigCd || 4.2) * sigCdScale;
         floatTexts.push({ x: state.x, y: state.y - 0.75, text: 'TEAR!', color: '#f43f5e' });
         state.multiHitQueue = {
           kind: 'wolf_tear',
           target,
-          atk: Math.round(effAtk * effProcPower),
+          atk: Math.round(effAtk * effProcPower * markMult),
           crit: effCrit,
           hitsLeft: 3,
           interval: 0.08,
           timer: 0.01,
         };
         events.push({ type: 'wolf_tear' });
-      } else if (isBear && state.signatureCd <= 0 && rng() < effSigChance) {
+      } else if (isBear && (forceSig || (state.signatureCd <= 0 && rng() < effSigChance))) {
+        state.forceSignature = false;
+        state.commandTarget = null;
         state.signatureCd = (def.sigCd || 5.0) * sigCdScale;
         const dashPt = resolveObstacles(state.x + (dx / dist) * 0.7, state.y + (dy / dist) * 0.7, 0.35);
         nx = dashPt.x;
         ny = dashPt.y;
         damageCalls.push({
           target,
-          dmg: Math.round(effAtk * 1.35 * effProcPower),
+          dmg: Math.round(effAtk * 1.35 * effProcPower * markMult),
           crit: effCrit,
           critDmg: state.critDmg || 1.7,
           procs: state.procs,
@@ -422,7 +495,8 @@ export function stepCompanion(state, def, player, enemies, dt, time, helpers = {
         vfx.push({ type: 'ring', x: nx, y: ny, radius: 3.8, color: '#fb923c', duration: 0.45 });
         floatTexts.push({ x: nx, y: ny - 0.85, text: 'BEAR ROAR!', color: '#fb923c' });
         for (const e of enemies) {
-          if (Math.hypot(e.x - nx, e.y - ny) <= 3.8) {
+          if (Math.hypot(e.x - nx, e.y - ny) <= 3.8 + getHitR(e) * 0.5) {
+            e.tauntTarget = 'partner';
             applyStatus(e, 'taunt', 4.0);
             applyStatus(e, 'defDown', 4.5);
             vfx.push({ type: 'particles', x: e.x, y: e.y, color: '#fdba74', count: 4 });
@@ -432,7 +506,7 @@ export function stepCompanion(state, def, player, enemies, dt, time, helpers = {
       } else {
         damageCalls.push({
           target,
-          dmg: effAtk,
+          dmg: Math.round(effAtk * markMult),
           crit: effCrit,
           critDmg: state.critDmg || 1.7,
           procs: state.procs,

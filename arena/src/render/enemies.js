@@ -8,6 +8,57 @@
  */
 
 import { HERO_HEIGHT_M, RENDER_PX_PER_METER } from './renderScale.js';
+import roseGelUrl from '../../assets/sprites/map1/rose_gel.png';
+import mintGelUrl from '../../assets/sprites/map1/mint_gel.png';
+import meadowCritterUrl from '../../assets/sprites/map1/meadow_critter.png';
+import sunWispUrl from '../../assets/sprites/map1/sun_wisp.png';
+import taintedGelUrl from '../../assets/sprites/map1/tainted_gel.png';
+import possessedBlightedGelUrl from '../../assets/sprites/map1/possessed_blighted_gel.png';
+import earlyEdgeHellScabUrl from '../../assets/sprites/map1/early_edge_hell_scab.png';
+import crawlerFrontUrl from '../../assets/sprites/towershit/crawler_front.png';
+import crawlerBackUrl from '../../assets/sprites/towershit/crawler_back.png';
+import crawlerLeftUrl from '../../assets/sprites/towershit/crawler_left.png';
+import crawlerRightUrl from '../../assets/sprites/towershit/crawler_right.png';
+import stalkerFrontUrl from '../../assets/sprites/towershit/stalker_front.png';
+import stalkerBackUrl from '../../assets/sprites/towershit/stalker_back.png';
+import stalkerLeftUrl from '../../assets/sprites/towershit/stalker_left.png';
+import stalkerRightUrl from '../../assets/sprites/towershit/stalker_right.png';
+import clericFrontUrl from '../../assets/sprites/towershit/cleric_front.png';
+import clericBackUrl from '../../assets/sprites/towershit/cleric_back.png';
+import clericLeftUrl from '../../assets/sprites/towershit/cleric_left.png';
+import clericRightUrl from '../../assets/sprites/towershit/cleric_right.png';
+import bruteFrontUrl from '../../assets/sprites/towershit/brute_front.png';
+import bruteBackUrl from '../../assets/sprites/towershit/brute_back.png';
+import bruteLeftUrl from '../../assets/sprites/towershit/brute_left.png';
+import bruteRightUrl from '../../assets/sprites/towershit/brute_right.png';
+import warlordFrontUrl from '../../assets/sprites/towershit/warlord_front.png';
+import warlordBackUrl from '../../assets/sprites/towershit/warlord_back.png';
+import warlordLeftUrl from '../../assets/sprites/towershit/warlord_left.png';
+import warlordRightUrl from '../../assets/sprites/towershit/warlord_right.png';
+import catapultFrontUrl from '../../assets/sprites/towershit/catapult_front.png';
+import catapultBackUrl from '../../assets/sprites/towershit/catapult_back.png';
+import catapultLeftUrl from '../../assets/sprites/towershit/catapult_left.png';
+import catapultRightUrl from '../../assets/sprites/towershit/catapult_right.png';
+import tsMageUrl from '../../assets/sprites/towershit/mage.png';
+import tsWolfUrl from '../../assets/sprites/towershit/wolf.png';
+import boarUrl from '../../assets/sprites/enemies/boar.png';
+import beeUrl from '../../assets/sprites/enemies/bee.png';
+import scavengerUrl from '../../assets/sprites/enemies/scavenger.png';
+import hellHoundUrl from '../../assets/sprites/enemies/hell_hound.png';
+import demonicSlugUrl from '../../assets/sprites/enemies/demonic_slug.png';
+import hopperCorruptUrl from '../../assets/sprites/enemies/hopper_corrupt.png';
+import zombieUrl from '../../assets/sprites/enemies/zombie.png';
+import armoredMinionUrl from '../../assets/sprites/enemies/armored_minion.png';
+import goblinUrl from '../../assets/sprites/enemies/goblin.png';
+import packLeaderUrl from '../../assets/sprites/enemies/pack_leader.png';
+import priestUrl from '../../assets/sprites/enemies/priest.png';
+import bruteUrl from '../../assets/sprites/enemies/brute.png';
+import doomKnightUrl from '../../assets/sprites/enemies/doom_knight.png';
+import abyssalMageUrl from '../../assets/sprites/enemies/abyssal_mage.png';
+import pitBruteUrl from '../../assets/sprites/enemies/pit_brute.png';
+import bossMonarchUrl from '../../assets/sprites/enemies/boss_monarch.png';
+import golemUrl from '../../assets/sprites/enemies/golem.png';
+import wraithUrl from '../../assets/sprites/enemies/wraith.png';
 
 const OUTLINE = '#1b141a';
 
@@ -278,6 +329,65 @@ export function getEnemyWorldHeightM(enemy = {}) {
   return clamp(baseM * stageGrowth * outlierBoost, minM, maxM);
 }
 
+const WIDE_ENEMY_KEYS = new Set([
+  'ts_catapult',
+  'demonic_slug',
+  'golem',
+  'brute',
+  'pit_brute',
+  'ts_brute',
+  'ts_warlord',
+  'boss_monarch',
+  'boar',
+  'ts_wolf',
+  'wolf',
+  'hell_hound',
+  'ts_crawler',
+]);
+
+const COMPACT_ENEMY_KEYS = new Set([
+  'poring',
+  'rose_gel',
+  'mint_gel',
+  'slime',
+  'poporing',
+  'tainted_gel',
+  'possessed_blighted_gel',
+  'hopper',
+  'meadow_critter',
+  'bee',
+  'early_edge_hell_scab',
+  'hell_scab',
+]);
+
+function getEnemyWidthFactor(norm) {
+  const k = norm.spriteKey;
+  const a = norm.archetype;
+  if (k === 'ts_catapult' || a === 'ts_catapult') return 0.60;
+  if (k === 'demonic_slug' || a === 'demonic_slug') return 0.58;
+  if (norm.isBoss || WIDE_ENEMY_KEYS.has(k) || WIDE_ENEMY_KEYS.has(a)) return 0.56;
+  if (COMPACT_ENEMY_KEYS.has(k) || COMPACT_ENEMY_KEYS.has(a)) return 0.64;
+  return 0.50;
+}
+
+/**
+ * Deterministic world-space horizontal hit radius (in meters) scaled to the
+ * enemy's real-world height and body silhouette. Used consistently across
+ * projectiles, melee arcs, AoEs, ground zones, and minion/enemy spacing.
+ * @param {object} enemy
+ * @returns {number}
+ */
+export function getEnemyHitRadius(enemy = {}) {
+  const explicit = Number(enemy?.hitRadius);
+  if (Number.isFinite(explicit) && explicit > 0.2) {
+    return clamp(explicit, 0.45, 2.4);
+  }
+  const norm = normalizeEnemy(enemy);
+  const worldHeightM = getEnemyWorldHeightM(enemy);
+  const factor = getEnemyWidthFactor(norm);
+  return clamp(worldHeightM * factor, 0.60, 2.05);
+}
+
 function resolvePalette(norm, hitFlash, activeTelegraph, time) {
   if (hitFlash > 0) {
     return {
@@ -430,44 +540,78 @@ function pxBox(ctx, u, x, y, w, h, pal, shade = 'mid') {
 // ============================================================================
 
 const MAP1_SPRITE_URLS = Object.freeze({
-  rose_gel: new URL('../../assets/sprites/map1/rose_gel.png', import.meta.url).href,
-  poring: new URL('../../assets/sprites/map1/rose_gel.png', import.meta.url).href,
-  mint_gel: new URL('../../assets/sprites/map1/mint_gel.png', import.meta.url).href,
-  meadow_critter: new URL('../../assets/sprites/map1/meadow_critter.png', import.meta.url).href,
-  sun_wisp: new URL('../../assets/sprites/map1/sun_wisp.png', import.meta.url).href,
-  tainted_gel: new URL('../../assets/sprites/map1/tainted_gel.png', import.meta.url).href,
-  possessed_blighted_gel: new URL('../../assets/sprites/map1/possessed_blighted_gel.png', import.meta.url).href,
-  early_edge_hell_scab: new URL('../../assets/sprites/map1/early_edge_hell_scab.png', import.meta.url).href,
-  hell_scab: new URL('../../assets/sprites/map1/early_edge_hell_scab.png', import.meta.url).href,
+  rose_gel: roseGelUrl,
+  poring: roseGelUrl,
+  mint_gel: mintGelUrl,
+  meadow_critter: meadowCritterUrl,
+  sun_wisp: sunWispUrl,
+  wisp: sunWispUrl,
+  tainted_gel: taintedGelUrl,
+  poporing: taintedGelUrl,
+  possessed_blighted_gel: possessedBlightedGelUrl,
+  early_edge_hell_scab: earlyEdgeHellScabUrl,
+  hell_scab: earlyEdgeHellScabUrl,
 });
 
-function makeDirectionalUrls(prefix) {
+const ENEMY_SPRITE_URLS = Object.freeze({
+  boar: boarUrl,
+  bee: beeUrl,
+  scavenger: scavengerUrl,
+  hell_hound: hellHoundUrl,
+  demonic_slug: demonicSlugUrl,
+  hopper: hopperCorruptUrl,
+  hopper_corrupt: hopperCorruptUrl,
+  zombie: zombieUrl,
+  armored_minion: armoredMinionUrl,
+  goblin: goblinUrl,
+  pack_leader: packLeaderUrl,
+  priest: priestUrl,
+  brute: bruteUrl,
+  doom_knight: doomKnightUrl,
+  abyssal_mage: abyssalMageUrl,
+  pit_brute: pitBruteUrl,
+  boss_monarch: bossMonarchUrl,
+  golem: golemUrl,
+  wraith: wraithUrl,
+  wolf: tsWolfUrl,
+});
+
+const BESPOKE_STAGE_KEYS = new Set([
+  'rose_gel',
+  'poring',
+  'mint_gel',
+  'meadow_critter',
+  'tainted_gel',
+  'poporing',
+  'possessed_blighted_gel',
+  'demonic_slug',
+  'hell_hound',
+]);
+
+const FLOATING_ENEMY_KEYS = new Set([
+  'sun_wisp',
+  'wisp',
+  'bee',
+  'wraith',
+  'abyssal_mage',
+]);
+
+function makeDirectionalEntry(front, back, left, right) {
   return Object.freeze({
     directional: true,
-    views: Object.freeze({
-      front: new URL(`../../assets/sprites/towershit/${prefix}_front.png`, import.meta.url).href,
-      back: new URL(`../../assets/sprites/towershit/${prefix}_back.png`, import.meta.url).href,
-      left: new URL(`../../assets/sprites/towershit/${prefix}_left.png`, import.meta.url).href,
-      right: new URL(`../../assets/sprites/towershit/${prefix}_right.png`, import.meta.url).href,
-    }),
+    views: Object.freeze({ front, back, left, right }),
   });
 }
 
 const TOWERSHIT_SPRITE_URLS = Object.freeze({
-  ts_crawler: makeDirectionalUrls('crawler'),
-  ts_stalker: makeDirectionalUrls('stalker'),
-  ts_cleric: makeDirectionalUrls('cleric'),
-  ts_brute: makeDirectionalUrls('brute'),
-  ts_warlord: makeDirectionalUrls('warlord'),
-  ts_catapult: makeDirectionalUrls('catapult'),
-  ts_mage: Object.freeze({
-    directional: false,
-    url: new URL('../../assets/sprites/towershit/mage.png', import.meta.url).href,
-  }),
-  ts_wolf: Object.freeze({
-    directional: false,
-    url: new URL('../../assets/sprites/towershit/wolf.png', import.meta.url).href,
-  }),
+  ts_crawler: makeDirectionalEntry(crawlerFrontUrl, crawlerBackUrl, crawlerLeftUrl, crawlerRightUrl),
+  ts_stalker: makeDirectionalEntry(stalkerFrontUrl, stalkerBackUrl, stalkerLeftUrl, stalkerRightUrl),
+  ts_cleric: makeDirectionalEntry(clericFrontUrl, clericBackUrl, clericLeftUrl, clericRightUrl),
+  ts_brute: makeDirectionalEntry(bruteFrontUrl, bruteBackUrl, bruteLeftUrl, bruteRightUrl),
+  ts_warlord: makeDirectionalEntry(warlordFrontUrl, warlordBackUrl, warlordLeftUrl, warlordRightUrl),
+  ts_catapult: makeDirectionalEntry(catapultFrontUrl, catapultBackUrl, catapultLeftUrl, catapultRightUrl),
+  ts_mage: Object.freeze({ directional: false, url: tsMageUrl }),
+  ts_wolf: Object.freeze({ directional: false, url: tsWolfUrl }),
 });
 
 const externalSpriteCache = new Map();
@@ -491,13 +635,91 @@ function buildWhiteFlashCanvas(img) {
   return c;
 }
 
+/**
+ * Lazily builds a crisp elemental/corruption-tinted variant of an external pixel-art PNG,
+ * preserving dark black pixel outlines while shifting midtones & highlights to distinguish
+ * evolved stages (blight, pyro, abyss, cryo, arcane).
+ */
+function getTintedExternalCanvas(entry, variant) {
+  if (!entry || !entry.img || !variant || variant === 'base') return entry?.img || null;
+  if (typeof document === 'undefined') return entry.img;
+  if (!entry.variantCanvases) entry.variantCanvases = new Map();
+  if (entry.variantCanvases.has(variant)) return entry.variantCanvases.get(variant);
+
+  const img = entry.img;
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  if (!w || !h) return img;
+
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const tctx = c.getContext('2d', { willReadFrequently: true });
+  if (!tctx) return img;
+  tctx.imageSmoothingEnabled = false;
+  tctx.drawImage(img, 0, 0);
+
+  let imgData;
+  try {
+    imgData = tctx.getImageData(0, 0, w, h);
+  } catch (_) {
+    return img;
+  }
+
+  const d = imgData.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 20) continue;
+    const r = d[i];
+    const g = d[i + 1];
+    const b = d[i + 2];
+    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+    // Preserve crisp dark pixel outlines
+    if (lum < 36) continue;
+
+    let nr = r;
+    let ng = g;
+    let nb = b;
+    const l = lum / 255;
+
+    if (variant === 'blight') {
+      nr = r * 0.72 + l * 34;
+      ng = g * 1.08 + l * 46 + 10;
+      nb = b * 0.66 + l * 22;
+    } else if (variant === 'pyro') {
+      nr = r * 1.14 + l * 58 + 20;
+      ng = g * 0.76 + l * 34;
+      nb = b * 0.48 + l * 10;
+    } else if (variant === 'abyss') {
+      nr = r * 0.96 + l * 38 + 16;
+      ng = g * 0.52 + l * 14;
+      nb = b * 1.12 + l * 56 + 24;
+    } else if (variant === 'cryo') {
+      nr = r * 0.62 + l * 28 + 8;
+      ng = g * 0.92 + l * 44 + 14;
+      nb = b * 1.12 + l * 58 + 26;
+    } else if (variant === 'arcane') {
+      nr = r * 0.88 + l * 42 + 16;
+      ng = g * 0.64 + l * 24 + 6;
+      nb = b * 1.12 + l * 58 + 26;
+    }
+
+    d[i] = clamp(Math.round(nr), 0, 255);
+    d[i + 1] = clamp(Math.round(ng), 0, 255);
+    d[i + 2] = clamp(Math.round(nb), 0, 255);
+  }
+
+  tctx.putImageData(imgData, 0, 0);
+  entry.variantCanvases.set(variant, c);
+  return c;
+}
+
 function getLoadedExternalSprite(cacheKey, url) {
   if (!cacheKey || !url || typeof Image === 'undefined') return null;
 
   let entry = externalSpriteCache.get(cacheKey);
   if (!entry) {
     const img = new Image();
-    entry = { img, loaded: false, failed: false, flashCanvas: null };
+    entry = { img, loaded: false, failed: false, flashCanvas: null, variantCanvases: null };
     externalSpriteCache.set(cacheKey, entry);
     img.onload = () => {
       entry.loaded = true;
@@ -533,27 +755,42 @@ function queueExternalThumbCallback(cacheKey, url, fn) {
 }
 
 function resolveMap1SpriteKey(norm) {
-  if (MAP1_SPRITE_URLS[norm.spriteKey]) {
-    return norm.spriteKey;
-  }
   if (norm.archetype === 'slime' || norm.archetype === 'mint_gel') {
     if (norm.stageIdx === 0) {
-      return norm.archetype === 'mint_gel' ? 'mint_gel' : 'rose_gel';
+      return norm.archetype === 'mint_gel' || norm.spriteKey === 'mint_gel' ? 'mint_gel' : 'rose_gel';
     }
     if (norm.stageIdx === 1) return 'tainted_gel';
     if (norm.stageIdx === 2) return 'possessed_blighted_gel';
-    return null; // stageIdx >= 3 uses procedural demonic_slug
+    return null; // stageIdx >= 3 resolves to demonic_slug in ENEMY_SPRITE_URLS
   }
   if (norm.archetype === 'hopper' && norm.stageIdx === 0 && !norm.isCorrupted) {
     return 'meadow_critter';
   }
-  if (norm.archetype === 'wisp' && norm.stageIdx === 0 && !norm.isCorrupted) {
+  if (norm.archetype === 'wisp' || norm.spriteKey === 'wisp' || norm.spriteKey === 'sun_wisp') {
     return 'sun_wisp';
   }
-  if (norm.archetype === 'hell_scab') {
+  if (norm.archetype === 'hell_scab' || norm.spriteKey === 'early_edge_hell_scab' || norm.spriteKey === 'hell_scab') {
     return 'early_edge_hell_scab';
   }
+  if (MAP1_SPRITE_URLS[norm.spriteKey]) {
+    return norm.spriteKey;
+  }
   return null;
+}
+
+function resolveTintVariant(spriteKey, norm) {
+  const v = norm.variant || 'base';
+  if (v === 'base') return 'base';
+  if (BESPOKE_STAGE_KEYS.has(spriteKey)) return 'base';
+  // Native molten hell-scab is already pyro; only tint when evolved into abyss
+  if ((spriteKey === 'early_edge_hell_scab' || spriteKey === 'hell_scab') && v === 'pyro') return 'base';
+  // Thorn Hopper native art is already blight emerald-purple; tint only on abyss/pyro/etc.
+  if ((spriteKey === 'hopper' || spriteKey === 'hopper_corrupt') && v === 'blight') return 'base';
+  // Frost Wraith native art is already icy cryo
+  if (spriteKey === 'wraith' && v === 'cryo') return 'base';
+  // Iron Furnace Golem native art already has molten pyro furnace glow
+  if (spriteKey === 'golem' && v === 'pyro') return 'base';
+  return v;
 }
 
 function resolveExternalSprite(norm, enemy) {
@@ -565,6 +802,7 @@ function resolveExternalSprite(norm, enemy) {
 
   if (tsKey) {
     const spec = TOWERSHIT_SPRITE_URLS[tsKey];
+    const tintVariant = resolveTintVariant(tsKey, norm);
     if (spec.directional) {
       const fx = Number(enemy?.facingX);
       const fy = Number(enemy?.facingY);
@@ -583,6 +821,7 @@ function resolveExternalSprite(norm, enemy) {
         url: spec.views[view],
         useFlip: false,
         spriteKey: tsKey,
+        tintVariant,
       };
     }
     return {
@@ -590,6 +829,27 @@ function resolveExternalSprite(norm, enemy) {
       url: spec.url,
       useFlip: true,
       spriteKey: tsKey,
+      tintVariant,
+    };
+  }
+
+  // Stage-evolved bespoke overrides
+  if ((norm.archetype === 'slime' || norm.archetype === 'mint_gel') && (norm.stageIdx >= 3 || norm.spriteKey === 'demonic_slug')) {
+    return {
+      cacheKey: 'demonic_slug',
+      url: ENEMY_SPRITE_URLS.demonic_slug,
+      useFlip: true,
+      spriteKey: 'demonic_slug',
+      tintVariant: 'base',
+    };
+  }
+  if (norm.archetype === 'scavenger' && (norm.stageIdx >= 3 || norm.spriteKey === 'hell_hound')) {
+    return {
+      cacheKey: 'hell_hound',
+      url: ENEMY_SPRITE_URLS.hell_hound,
+      useFlip: true,
+      spriteKey: 'hell_hound',
+      tintVariant: 'base',
     };
   }
 
@@ -600,9 +860,44 @@ function resolveExternalSprite(norm, enemy) {
       url: MAP1_SPRITE_URLS[map1Key],
       useFlip: true,
       spriteKey: map1Key,
+      tintVariant: resolveTintVariant(map1Key, norm),
     };
   }
+
+  const enemyKey = ENEMY_SPRITE_URLS[norm.spriteKey]
+    ? norm.spriteKey
+    : ENEMY_SPRITE_URLS[norm.archetype]
+      ? norm.archetype
+      : norm.isBoss
+        ? 'boss_monarch'
+        : null;
+
+  if (enemyKey && ENEMY_SPRITE_URLS[enemyKey]) {
+    return {
+      cacheKey: enemyKey,
+      url: ENEMY_SPRITE_URLS[enemyKey],
+      useFlip: true,
+      spriteKey: enemyKey,
+      tintVariant: resolveTintVariant(enemyKey, norm),
+    };
+  }
+
   return null;
+}
+
+function getEnemyHoverPx(spriteKey, renderHeightPx, time) {
+  if (!FLOATING_ENEMY_KEYS.has(spriteKey)) return 0;
+  if (spriteKey === 'sun_wisp' || spriteKey === 'wisp') {
+    return Math.round(renderHeightPx * 0.22) + (Math.floor(time / 0.35) % 2 === 1 ? 1 : 0);
+  }
+  if (spriteKey === 'bee') {
+    return Math.round(renderHeightPx * 0.24) + (Math.floor(time / 0.14) % 2 === 1 ? 2 : 0);
+  }
+  if (spriteKey === 'wraith') {
+    return Math.round(renderHeightPx * 0.14) + Math.round(Math.sin(time * 3.2) * 2);
+  }
+  // abyssal_mage subtle levitation
+  return Math.round(renderHeightPx * 0.10) + Math.round(Math.sin(time * 2.8) * 1.5);
 }
 
 function drawGroundShadow(ctx, sx, sy, widthPx, shadowScale, spriteKey = '') {
@@ -610,20 +905,30 @@ function drawGroundShadow(ctx, sx, sy, widthPx, shadowScale, spriteKey = '') {
     || spriteKey === 'hell_scab'
     || spriteKey === 'possessed_blighted_gel'
     || spriteKey === 'meadow_critter'
+    || spriteKey === 'hopper'
+    || spriteKey === 'hopper_corrupt'
+    || spriteKey === 'boar'
+    || spriteKey === 'scavenger'
+    || spriteKey === 'hell_hound'
+    || spriteKey === 'demonic_slug'
+    || spriteKey === 'brute'
+    || spriteKey === 'pit_brute'
+    || spriteKey === 'golem'
+    || spriteKey === 'boss_monarch'
     || spriteKey === 'ts_wolf'
     || spriteKey === 'ts_brute'
     || spriteKey === 'ts_catapult';
-  const isWisp = spriteKey === 'sun_wisp' || spriteKey === 'wisp';
-  const rxFactor = isWide ? 0.50 : isWisp ? 0.34 : 0.42;
-  const ryFactor = isWide ? 0.20 : isWisp ? 0.14 : 0.17;
-  const alpha = isWisp ? 0.34 : 0.46;
+  const isFloating = FLOATING_ENEMY_KEYS.has(spriteKey);
+  const rxFactor = isWide ? 0.48 : isFloating ? 0.32 : 0.38;
+  const ryFactor = isWide ? 0.18 : isFloating ? 0.13 : 0.15;
+  const alpha = isFloating ? 0.32 : 0.48;
 
   ctx.save();
   ctx.fillStyle = `rgba(8, 6, 12, ${alpha})`;
   ctx.beginPath();
   ctx.ellipse(
     Math.round(sx),
-    Math.round(sy + 2),
+    Math.round(sy + 1),
     Math.max(4, Math.round(widthPx * rxFactor * shadowScale)),
     Math.max(2, Math.round(widthPx * ryFactor * shadowScale)),
     0,
@@ -1401,6 +1706,61 @@ function drawHpBar(ctx, sx, sy, renderHeightPx, enemy, norm, barColor, isTarget)
 }
 
 /**
+ * Computes the on-screen visual bounding box of an enemy sprite anchored at
+ * (groundX, groundY) for accurate cursor hover/aim hit-testing across all
+ * enemy heights (eliminating isometric ground-plane parallax misses).
+ * @param {object} enemy
+ * @param {number} groundX
+ * @param {number} groundY
+ * @param {number} [time=0]
+ * @returns {{ left: number, right: number, top: number, bottom: number, width: number, height: number, centerX: number, centerY: number }}
+ */
+export function getEnemyScreenHitbox(enemy, groundX, groundY, time = 0) {
+  const norm = normalizeEnemy(enemy);
+  const worldHeightM = getEnemyWorldHeightM(enemy);
+  const renderHeightPx = Math.max(16, Math.round(worldHeightM * RENDER_PX_PER_METER));
+  const zHeight = Number(enemy?.zHeight ?? 0);
+
+  const extSpec = resolveExternalSprite(norm, enemy);
+  const extEntry = extSpec ? getLoadedExternalSprite(extSpec.cacheKey, extSpec.url) : null;
+  const hoverPx = getEnemyHoverPx(extSpec?.spriteKey || norm.spriteKey, renderHeightPx, time);
+
+  let drawW;
+  if (extEntry?.img?.naturalWidth && extEntry?.img?.naturalHeight) {
+    const aspect = extEntry.img.naturalWidth / Math.max(1, extEntry.img.naturalHeight);
+    drawW = Math.max(20, Math.round(renderHeightPx * aspect));
+  } else {
+    const fallbackAspect = norm.spriteKey === 'ts_catapult'
+      ? 1.22
+      : norm.isBoss || WIDE_ENEMY_KEYS.has(norm.spriteKey) || COMPACT_ENEMY_KEYS.has(norm.spriteKey)
+        ? 1.05
+        : 0.88;
+    drawW = Math.max(22, Math.round(renderHeightPx * fallbackAspect));
+  }
+
+  const padX = 6;
+  const padTop = 5;
+  const padBottom = 8;
+  const baseBottom = groundY - zHeight - hoverPx;
+  const halfW = drawW * 0.5 + padX;
+  const left = groundX - halfW;
+  const right = groundX + halfW;
+  const top = baseBottom - renderHeightPx - padTop;
+  const bottom = baseBottom + padBottom;
+
+  return {
+    left,
+    right,
+    top,
+    bottom,
+    width: right - left,
+    height: bottom - top,
+    centerX: groundX,
+    centerY: (top + bottom) * 0.5,
+  };
+}
+
+/**
  * Draws a crisp, pixel-art multi-part enemy anchored at ground contact (Math.round(sx), Math.round(sy)).
  * @param {CanvasRenderingContext2D} ctx
  * @param {object} enemy
@@ -1427,16 +1787,15 @@ export function drawCompositeEnemy(ctx, enemy, sx, sy, time = 0, options = {}) {
 
   const extSpec = resolveExternalSprite(norm, enemy);
   const extEntry = extSpec ? getLoadedExternalSprite(extSpec.cacheKey, extSpec.url) : null;
-  const isSunWisp = extSpec?.spriteKey === 'sun_wisp';
-  const wispHoverPx = isSunWisp
-    ? Math.round(renderHeightPx * 0.22) + (Math.floor(time / 0.35) % 2 === 1 ? 1 : 0)
-    : 0;
+  const resolvedKey = extSpec?.spriteKey || norm.spriteKey;
+  const hoverPx = getEnemyHoverPx(resolvedKey, renderHeightPx, time);
+  const isFloating = hoverPx > 0;
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 
   // 1. Ground Contact Shadow
-  drawGroundShadow(ctx, groundX, groundY, renderHeightPx, shadowScale, extSpec?.spriteKey || norm.spriteKey);
+  drawGroundShadow(ctx, groundX, groundY, renderHeightPx, shadowScale, resolvedKey);
 
   // 2. Aura / Halo Underlay
   drawAuraUnderlay(ctx, groundX, groundY, renderHeightPx, norm, time);
@@ -1456,9 +1815,9 @@ export function drawCompositeEnemy(ctx, enemy, sx, sy, time = 0, options = {}) {
     let spriteOx = 0;
     let spriteOy = 0;
     if (pose.state === 'idle') {
-      spriteOy = Math.floor(time / 0.45) % 2 === 1 ? 1 : 0;
+      spriteOy = isFloating ? 0 : (Math.floor(time / 0.55) % 2 === 1 ? 1 : 0);
     } else if (pose.state === 'walk') {
-      spriteOy = pose.strideStep === 1 || pose.strideStep === 3 ? -2 : 0;
+      spriteOy = pose.strideStep === 1 || pose.strideStep === 3 ? -1 : 0;
     } else if (pose.state === 'windup') {
       spriteOx = -1;
       spriteOy = 1;
@@ -1469,13 +1828,19 @@ export function drawCompositeEnemy(ctx, enemy, sx, sy, time = 0, options = {}) {
       spriteOx = -2;
     }
 
+    // Plant standing sprites firmly into their ground shadow rather than hovering above it
+    const groundSinkPx = isFloating ? 0 : 2;
     ctx.translate(
       Math.round(groundX + spriteOx),
-      Math.round(groundY - zHeight - wispHoverPx + spriteOy)
+      Math.round(groundY + groundSinkPx - zHeight - hoverPx + spriteOy)
     );
     ctx.scale(extSpec.useFlip && enemy.flip ? -1 : 1, 1);
     ctx.imageSmoothingEnabled = false;
-    const srcImg = pal.isFlash && flashCanvas ? flashCanvas : img;
+
+    const tinted = extSpec.tintVariant && extSpec.tintVariant !== 'base'
+      ? getTintedExternalCanvas(extEntry, extSpec.tintVariant)
+      : img;
+    const srcImg = pal.isFlash && flashCanvas ? flashCanvas : (tinted || img);
     ctx.drawImage(srcImg, Math.round(-drawW / 2), Math.round(-drawH), drawW, drawH);
     drawStatusEffects(ctx, u, enemy, renderHeightPx, time);
   } else {
@@ -1490,7 +1855,7 @@ export function drawCompositeEnemy(ctx, enemy, sx, sy, time = 0, options = {}) {
   ctx.restore();
 
   // 8. Modifier Rune Pips, Aggro Chevron & HP Bar
-  const topOffset = wispHoverPx + pose.hop + zHeight;
+  const topOffset = hoverPx + pose.hop + zHeight;
   drawAggroAndModPips(ctx, groundX, groundY - topOffset, renderHeightPx, norm);
   if (showHpBar) {
     drawHpBar(ctx, groundX, groundY - topOffset, renderHeightPx, enemy, norm, options.barColor, isTarget);

@@ -116,6 +116,18 @@ export function applySkillResource(
     result.gained += state.current - prev;
   }
 
+  if (rule.focusGain) {
+    const prev = state.current;
+    state.current = Math.min(state.max, prev + rule.focusGain);
+    result.gained += state.current - prev;
+  }
+
+  if (rule.manaGain) {
+    const prev = state.current;
+    state.current = Math.min(state.max, prev + rule.manaGain);
+    result.gained += state.current - prev;
+  }
+
   if (rule.momentumGain) {
     const prev = state.current;
     state.current = Math.min(state.max, prev + rule.momentumGain);

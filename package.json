@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite --port 3000 --host 0.0.0.0",
     "build": "vite build",
+    "lint": "find arena/src -name '*.js' -print0 | xargs -0 -n1 node --check",
     "preview": "vite preview"
   },
   "devDependencies": {

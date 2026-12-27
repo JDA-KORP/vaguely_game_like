@@ -8,67 +8,119 @@
  */
 
 import { RENDER_SCALE } from './renderScale.js';
-import { RARITIES } from '../gear.js';
-import { ITEM_ICON_PALETTES, resolveItemIconKey } from './items.js';
 import {
   HERO_STRIP_FRAMES,
   HERO_STRIP_FRAME_INDEX,
   resolveStripFrameFromState,
 } from '../core/heroAnim.js';
-import {
-  renderEntityRig,
-  drawProceduralCharacter,
-  drawProceduralHeroThumb,
-  invalidateEntityRigCache,
-} from './character_rig.js';
+import warriorStripUrl from '../../assets/sprites/heroes/warrior_strip6.png';
+import paladinStripUrl from '../../assets/sprites/heroes/paladin_strip6.png';
+import clericStripUrl from '../../assets/sprites/heroes/cleric_strip6.png';
+import witchStripUrl from '../../assets/sprites/heroes/witch_strip6.png';
+import rangerStripUrl from '../../assets/sprites/heroes/ranger_strip6.png';
+import assassinStripUrl from '../../assets/sprites/heroes/assassin_strip6.png';
+import necromancerStripUrl from '../../assets/sprites/heroes/necromancer_strip6.png';
+import daggerCrimsonUrl from '../../assets/sprites/weapons/dagger_crimson.png';
+import daggerVenomUrl from '../../assets/sprites/weapons/dagger_venom.png';
+import swordBroadswordUrl from '../../assets/sprites/weapons/sword_broadsword.png';
+import axeHandaxeUrl from '../../assets/sprites/weapons/axe_handaxe.png';
+import shieldBucklerUrl from '../../assets/sprites/weapons/shield_buckler.png';
+import shieldAegisUrl from '../../assets/sprites/weapons/shield_aegis.png';
+import bowLongbowUrl from '../../assets/sprites/weapons/bow_longbow.png';
+import wandOakwoodUrl from '../../assets/sprites/weapons/wand_oakwood.png';
+import staffEldritchUrl from '../../assets/sprites/weapons/staff_eldritch.png';
+import maceSunmaceUrl from '../../assets/sprites/weapons/mace_sunmace.png';
+import spearTemplarUrl from '../../assets/sprites/weapons/spear_templar.png';
+import quiverEmeraldUrl from '../../assets/sprites/weapons/quiver_emerald.png';
+import focusOrbUrl from '../../assets/sprites/weapons/focus_orb.png';
+import grimoireTomeUrl from '../../assets/sprites/weapons/grimoire_tome.png';
+import relicHolyUrl from '../../assets/sprites/weapons/relic_holy.png';
+import helmIronUrl from '../../assets/sprites/weapons/helm_iron.png';
+import helmBeretUrl from '../../assets/sprites/weapons/helm_beret.png';
+import helmCrownUrl from '../../assets/sprites/weapons/helm_crown.png';
+import helmBoneUrl from '../../assets/sprites/weapons/helm_bone.png';
+import chestPlateUrl from '../../assets/sprites/weapons/chest_plate.png';
+import chestMantleUrl from '../../assets/sprites/weapons/chest_mantle.png';
+import chestRobeUrl from '../../assets/sprites/weapons/chest_robe.png';
+import chestShadowUrl from '../../assets/sprites/weapons/chest_shadow.png';
+import amuletPendantUrl from '../../assets/sprites/weapons/amulet_pendant.png';
 
 export const HERO_RENDER_SCALE = RENDER_SCALE; // 1.625
 export const HERO_SPRITE_BASE_PX = Math.round(32 * HERO_RENDER_SCALE); // 52px
 export {
   HERO_STRIP_FRAMES,
   HERO_STRIP_FRAME_INDEX,
-  renderEntityRig,
-  drawProceduralCharacter,
-  invalidateEntityRigCache,
 };
 
 /**
- * Modular visual feature switches for selectable hero rendering.
- * `useProceduralRig128` enables the 128x160 Uint32Array procedural rig + live
- * paperdoll gear sync while preserving the sprite toggle cleanly.
+ * Visual feature switches for selectable hero rendering.
  */
 export const HERO_VISUAL_CONFIG = Object.seal({
-  useProceduralRig128: true,
   useReferenceSprites: true,
-  dynamicGearLayering: false,
 });
 
 const HERO_REF_SPRITE_URLS = Object.seal({
-  warrior: new URL('../../assets/sprites/heroes/warrior_strip6.png', import.meta.url).href,
-  paladin: new URL('../../assets/sprites/heroes/paladin_strip6.png', import.meta.url).href,
-  cleric: new URL('../../assets/sprites/heroes/cleric_strip6.png', import.meta.url).href,
-  witch: new URL('../../assets/sprites/heroes/witch_strip6.png', import.meta.url).href,
-  ranger: new URL('../../assets/sprites/heroes/ranger_strip6.png', import.meta.url).href,
-  assassin: new URL('../../assets/sprites/heroes/assassin_strip6.png', import.meta.url).href,
-  necromancer: new URL('../../assets/sprites/heroes/necromancer_strip6.png', import.meta.url).href,
+  warrior: warriorStripUrl,
+  paladin: paladinStripUrl,
+  cleric: clericStripUrl,
+  witch: witchStripUrl,
+  ranger: rangerStripUrl,
+  assassin: assassinStripUrl,
+  necromancer: necromancerStripUrl,
 });
 
 const WEAPON_SPRITE_URLS = Object.freeze({
-  dagger_crimson: new URL('../../assets/sprites/weapons/dagger_crimson.png', import.meta.url).href,
-  dagger_venom: new URL('../../assets/sprites/weapons/dagger_venom.png', import.meta.url).href,
-  sword_broadsword: new URL('../../assets/sprites/weapons/sword_broadsword.png', import.meta.url).href,
-  axe_handaxe: new URL('../../assets/sprites/weapons/axe_handaxe.png', import.meta.url).href,
-  shield_buckler: new URL('../../assets/sprites/weapons/shield_buckler.png', import.meta.url).href,
-  helm_iron: new URL('../../assets/sprites/weapons/helm_iron.png', import.meta.url).href,
+  dagger_crimson: daggerCrimsonUrl,
+  dagger_venom: daggerVenomUrl,
+  sword_broadsword: swordBroadswordUrl,
+  axe_handaxe: axeHandaxeUrl,
+  bow_longbow: bowLongbowUrl,
+  wand_oakwood: wandOakwoodUrl,
+  staff_eldritch: staffEldritchUrl,
+  mace_sunmace: maceSunmaceUrl,
+  spear_templar: spearTemplarUrl,
+  shield_buckler: shieldBucklerUrl,
+  shield_aegis: shieldAegisUrl,
+  quiver_emerald: quiverEmeraldUrl,
+  focus_orb: focusOrbUrl,
+  grimoire_tome: grimoireTomeUrl,
+  relic_holy: relicHolyUrl,
+  helm_iron: helmIronUrl,
+  helm_beret: helmBeretUrl,
+  helm_crown: helmCrownUrl,
+  helm_bone: helmBoneUrl,
+  chest_plate: chestPlateUrl,
+  chest_mantle: chestMantleUrl,
+  chest_robe: chestRobeUrl,
+  chest_shadow: chestShadowUrl,
+  amulet_pendant: amuletPendantUrl,
 });
 
 const GEAR_SPRITE_META = Object.freeze({
   dagger_crimson: { gx: 0.20, gy: 0.80, scale: 0.92 },
   dagger_venom: { gx: 0.20, gy: 0.80, scale: 0.92 },
-  sword_broadsword: { gx: 0.22, gy: 0.78, scale: 1.0 },
+  sword_broadsword: { gx: 0.22, gy: 0.78, scale: 1.00 },
   axe_handaxe: { gx: 0.24, gy: 0.78, scale: 0.98 },
-  shield_buckler: { gx: 0.50, gy: 0.50, scale: 0.92, isShield: true },
-  helm_iron: { gx: 0.50, gy: 0.55, scale: 0.88, isHelm: true },
+  bow_longbow: { gx: 0.56, gy: 0.56, scale: 1.00, isBow: true },
+  wand_oakwood: { gx: 0.20, gy: 0.80, scale: 0.88 },
+  staff_eldritch: { gx: 0.35, gy: 0.65, scale: 1.08 },
+  mace_sunmace: { gx: 0.20, gy: 0.80, scale: 0.96 },
+  spear_templar: { gx: 0.34, gy: 0.66, scale: 1.12 },
+  shield_buckler: { gx: 0.50, gy: 0.50, scale: 0.92, isShield: true, isUpright: true },
+  shield_aegis: { gx: 0.50, gy: 0.50, scale: 0.96, isShield: true, isUpright: true, facing: 'right' },
+  quiver_emerald: { gx: 0.52, gy: 0.48, scale: 0.84, isBack: true, isUpright: true, facing: 'right' },
+  focus_orb: { gx: 0.50, gy: 0.50, scale: 0.74, isFloating: true, isUpright: true },
+  grimoire_tome: { gx: 0.50, gy: 0.52, scale: 0.76, isUpright: true, facing: 'right' },
+  relic_holy: { gx: 0.50, gy: 0.62, scale: 0.76, isUpright: true },
+  helm_iron: { gx: 0.48, gy: 0.52, scale: 0.95, isHelm: true, facing: 'left' },
+  helm_beret: { gx: 0.45, gy: 0.92, scale: 0.88, isHelm: true, facing: 'right' },
+  helm_crown: { gx: 0.50, gy: 0.98, scale: 0.80, isHelm: true, facing: 'right' },
+  helm_bone: { gx: 0.50, gy: 0.62, scale: 0.92, isHelm: true, facing: 'right' },
+  chest_plate: { gx: 0.50, gy: 0.46, scale: 0.88, isChest: true, facing: 'right' },
+  chest_mantle: { gx: 0.50, gy: 0.46, scale: 0.88, isChest: true, facing: 'right' },
+  chest_robe: { gx: 0.50, gy: 0.46, scale: 0.88, isChest: true, facing: 'right' },
+  chest_shadow: { gx: 0.50, gy: 0.46, scale: 0.88, isChest: true, facing: 'right' },
+  amulet_pendant: { gx: 0.50, gy: 0.30, scale: 0.62, isAmulet: true },
 });
 
 const GEAR_VARIANT_TINTS = Object.freeze({
@@ -85,30 +137,75 @@ const GEAR_VARIANT_TINTS = Object.freeze({
 function resolveEquippedGearSpriteKey(item, slot, classId) {
   const subtype = item?.subtype || '';
   const spriteKey = item?.spriteKey || '';
-  if (slot === 'Helmet') return 'helm_iron';
+  const name = (item?.name || '').toLowerCase();
+
+  if (slot === 'Helmet') {
+    if (spriteKey === 'gear_beret' || name.includes('beret') || name.includes('feather')) return 'helm_beret';
+    if (spriteKey === 'gear_crown' || name.includes('crown') || name.includes('wizard') || name.includes('circlet')) return 'helm_crown';
+    if (name.includes('bone') || name.includes('diadem') || name.includes('skull') || name.includes('necro')) return 'helm_bone';
+    return 'helm_iron';
+  }
+  if (slot === 'Chest') {
+    if (name.includes('mantle') || name.includes('forest') || name.includes('leather') || name.includes('ranger')) return 'chest_mantle';
+    if (spriteKey === 'gear_robe' || name.includes('robe') || name.includes('silk') || name.includes('arcane') || name.includes('vestment')) return 'chest_robe';
+    if (name.includes('shadow') || name.includes('night') || name.includes('assassin') || name.includes('stalker')) return 'chest_shadow';
+    return 'chest_plate';
+  }
+  if (slot === 'Amulet') {
+    return 'amulet_pendant';
+  }
   if (slot === 'MainHand') {
-    if (subtype === '1H Axe' || spriteKey === 'gear_axe') return 'axe_handaxe';
-    if (subtype === 'Dagger' || spriteKey === 'gear_dagger') return 'dagger_crimson';
+    if (subtype === 'Bow' || spriteKey === 'gear_bow' || name.includes('bow')) return 'bow_longbow';
+    if (subtype === 'Staff' || spriteKey === 'gear_staff' || name.includes('staff')) return 'staff_eldritch';
+    if (subtype === 'Wand' || spriteKey === 'gear_wand' || name.includes('wand')) return 'wand_oakwood';
+    if (subtype === 'Mace' || subtype === 'Scepter' || spriteKey === 'gear_mace' || name.includes('mace') || name.includes('scepter')) return 'mace_sunmace';
+    if (subtype === 'Spear' || spriteKey === 'gear_spear' || name.includes('spear') || name.includes('lance')) return 'spear_templar';
+    if (subtype === '1H Axe' || spriteKey === 'gear_axe' || name.includes('axe') || name.includes('hatchet')) return 'axe_handaxe';
+    if (subtype === 'Dagger' || spriteKey === 'gear_dagger' || name.includes('dagger') || name.includes('katar') || name.includes('fang')) return 'dagger_crimson';
+    if (subtype === '1H Sword' || spriteKey === 'relic_blade' || name.includes('sword') || name.includes('blade')) return 'sword_broadsword';
+    if (classId === 'ranger') return 'bow_longbow';
+    if (classId === 'witch') return 'staff_eldritch';
+    if (classId === 'necromancer') return 'wand_oakwood';
+    if (classId === 'cleric') return 'mace_sunmace';
+    if (classId === 'paladin') return 'spear_templar';
+    if (classId === 'assassin') return 'dagger_crimson';
     return 'sword_broadsword';
   }
   if (slot === 'OffHand') {
-    if (subtype === 'Shield' || subtype === 'Aegis' || spriteKey === 'gear_shield') return 'shield_buckler';
+    if (subtype === 'Quiver' || spriteKey === 'gear_quiver' || name.includes('quiver')) return 'quiver_emerald';
+    if (subtype === 'Focus' || spriteKey === 'relic_orb' || name.includes('focus') || name.includes('orb')) return 'focus_orb';
+    if (subtype === 'Grimoire' || spriteKey === 'gear_grimoire' || name.includes('grimoire') || name.includes('tome')) return 'grimoire_tome';
+    if (subtype === 'Relic' || spriteKey === 'relic_vial' || name.includes('relic') || name.includes('chalice')) return 'relic_holy';
+    if (subtype === 'Aegis' || name.includes('aegis') || name.includes('kite') || name.includes('valkyrie')) return 'shield_aegis';
+    if (subtype === 'Shield' || spriteKey === 'gear_shield' || name.includes('shield') || name.includes('buckler')) return 'shield_buckler';
     if (subtype === '1H Axe' || spriteKey === 'gear_axe') return 'axe_handaxe';
     if (subtype === '1H Sword' || spriteKey === 'relic_blade') return 'sword_broadsword';
     if (subtype === 'Dagger' || spriteKey === 'gear_dagger') return 'dagger_venom';
-    return classId === 'assassin' ? 'dagger_venom' : 'shield_buckler';
+    if (classId === 'ranger') return 'quiver_emerald';
+    if (classId === 'witch') return 'focus_orb';
+    if (classId === 'necromancer') return 'grimoire_tome';
+    if (classId === 'cleric') return 'relic_holy';
+    if (classId === 'paladin') return 'shield_aegis';
+    if (classId === 'assassin') return 'dagger_venom';
+    return 'shield_buckler';
   }
   return null;
 }
 
 function getTintedGearCanvas(entry, item) {
   if (!entry || !item || typeof document === 'undefined') return null;
-  const tintKey =
+  let tintKey =
     item.variant && item.variant !== 'base' && GEAR_VARIANT_TINTS[item.variant]
       ? item.variant
-      : item.rarity && GEAR_VARIANT_TINTS[item.rarity]
-        ? item.rarity
-        : null;
+      : null;
+  if (!tintKey && item.tags) {
+    const tagStr = String(item.tags).toLowerCase();
+    if (tagStr.includes('poison') || tagStr.includes('venom')) tintKey = 'venom';
+    else if (tagStr.includes('holy')) tintKey = 'holy';
+  }
+  if (!tintKey && item.rarity && GEAR_VARIANT_TINTS[item.rarity]) {
+    tintKey = item.rarity;
+  }
   if (!tintKey) return null;
   if (!entry.tintedCanvases) entry.tintedCanvases = new Map();
   let cached = entry.tintedCanvases.get(tintKey);
@@ -162,6 +259,7 @@ const HERO_REF_SPECS = {
     frames: 6,
     bodyHeightFrac: 0.875,
     shadowWidthFrac: 0.35,
+    chestScale: 0.96,
     archetype: 'melee',
     vfx: { outline: '#090a10', deep: '#c2410c', mid: '#f97316', bright: '#fde047' },
     handAnchors: [
@@ -186,6 +284,22 @@ const HERO_REF_SPECS = {
       { fx: 0.355, fy: 0.175, rot: -0.10 },
       { fx: 0.595, fy: 0.150, rot: 0.08 },
     ],
+    torsoAnchors: [
+      { fx: 0.485, fy: 0.385, rot: 0 },
+      { fx: 0.485, fy: 0.385, rot: 0 },
+      { fx: 0.470, fy: 0.385, rot: 0 },
+      { fx: 0.490, fy: 0.390, rot: 0 },
+      { fx: 0.465, fy: 0.395, rot: -0.25 },
+      { fx: 0.540, fy: 0.390, rot: 0.10 },
+    ],
+    amuletAnchors: [
+      { fx: 0.475, fy: 0.255, rot: 0 },
+      { fx: 0.475, fy: 0.255, rot: 0 },
+      { fx: 0.462, fy: 0.255, rot: 0 },
+      { fx: 0.485, fy: 0.260, rot: 0 },
+      { fx: 0.410, fy: 0.280, rot: -0.16 },
+      { fx: 0.560, fy: 0.260, rot: 0.08 },
+    ],
   },
   paladin: {
     footFracX: 0.5,
@@ -193,8 +307,47 @@ const HERO_REF_SPECS = {
     frames: 6,
     bodyHeightFrac: 0.875,
     shadowWidthFrac: 0.35,
+    chestScale: 1.02,
     archetype: 'melee',
     vfx: { outline: '#090a10', deep: '#b45309', mid: '#facc15', bright: '#fef9c3' },
+    handAnchors: [
+      // 0: idle
+      { main: { fx: 0.725, fy: 0.540, rot: 0.10 }, off: { fx: 0.375, fy: 0.545, rot: 0, behind: false } },
+      // 1: walk_a
+      { main: { fx: 0.720, fy: 0.500, rot: 0.12 }, off: { fx: 0.345, fy: 0.535, rot: 0, behind: false } },
+      // 2: walk_b
+      { main: { fx: 0.720, fy: 0.490, rot: 0.12 }, off: { fx: 0.360, fy: 0.520, rot: 0, behind: false } },
+      // 3: windup
+      { main: { fx: 0.680, fy: 0.215, rot: -0.55 }, off: { fx: 0.410, fy: 0.395, rot: 0, behind: false } },
+      // 4: action
+      { main: { fx: 0.870, fy: 0.500, rot: 0.76 }, off: { fx: 0.420, fy: 0.395, rot: 0, behind: false } },
+      // 5: hit
+      { main: { fx: 0.790, fy: 0.360, rot: -0.25 }, off: { fx: 0.580, fy: 0.390, rot: 0, behind: false } },
+    ],
+    headAnchors: [
+      { fx: 0.520, fy: 0.168, rot: 0 },
+      { fx: 0.520, fy: 0.168, rot: 0 },
+      { fx: 0.520, fy: 0.168, rot: 0 },
+      { fx: 0.540, fy: 0.180, rot: 0 },
+      { fx: 0.715, fy: 0.205, rot: 0.12 },
+      { fx: 0.620, fy: 0.170, rot: -0.05 },
+    ],
+    torsoAnchors: [
+      { fx: 0.505, fy: 0.405, rot: 0 },
+      { fx: 0.505, fy: 0.405, rot: 0 },
+      { fx: 0.505, fy: 0.405, rot: 0 },
+      { fx: 0.525, fy: 0.415, rot: 0 },
+      { fx: 0.615, fy: 0.430, rot: 0.22 },
+      { fx: 0.570, fy: 0.410, rot: -0.06 },
+    ],
+    amuletAnchors: [
+      { fx: 0.515, fy: 0.280, rot: 0 },
+      { fx: 0.515, fy: 0.280, rot: 0 },
+      { fx: 0.515, fy: 0.280, rot: 0 },
+      { fx: 0.535, fy: 0.285, rot: 0 },
+      { fx: 0.655, fy: 0.305, rot: 0.16 },
+      { fx: 0.595, fy: 0.280, rot: -0.05 },
+    ],
   },
   cleric: {
     footFracX: 0.5,
@@ -202,8 +355,47 @@ const HERO_REF_SPECS = {
     frames: 6,
     bodyHeightFrac: 0.875,
     shadowWidthFrac: 0.33,
+    chestScale: 0.86,
     archetype: 'caster',
     vfx: { outline: '#090a10', deep: '#d97706', mid: '#fde047', bright: '#ffffff' },
+    handAnchors: [
+      // 0: idle
+      { main: { fx: 0.670, fy: 0.540, rot: 0.22 }, off: { fx: 0.365, fy: 0.480, rot: 0, behind: false } },
+      // 1: walk_a
+      { main: { fx: 0.690, fy: 0.560, rot: 0.26 }, off: { fx: 0.335, fy: 0.555, rot: 0, behind: false } },
+      // 2: walk_b
+      { main: { fx: 0.690, fy: 0.550, rot: 0.26 }, off: { fx: 0.340, fy: 0.550, rot: 0, behind: false } },
+      // 3: windup
+      { main: { fx: 0.640, fy: 0.210, rot: -0.45 }, off: { fx: 0.365, fy: 0.460, rot: 0, behind: false } },
+      // 4: action
+      { main: { fx: 0.835, fy: 0.400, rot: 0.40 }, off: { fx: 0.425, fy: 0.460, rot: 0, behind: false } },
+      // 5: hit
+      { main: { fx: 0.660, fy: 0.310, rot: -0.30 }, off: { fx: 0.570, fy: 0.440, rot: 0, behind: false } },
+    ],
+    headAnchors: [
+      { fx: 0.485, fy: 0.190, rot: 0 },
+      { fx: 0.510, fy: 0.190, rot: 0 },
+      { fx: 0.510, fy: 0.190, rot: 0 },
+      { fx: 0.500, fy: 0.205, rot: 0 },
+      { fx: 0.555, fy: 0.205, rot: 0.08 },
+      { fx: 0.390, fy: 0.210, rot: -0.14 },
+    ],
+    torsoAnchors: [
+      { fx: 0.485, fy: 0.420, rot: 0 },
+      { fx: 0.490, fy: 0.425, rot: 0 },
+      { fx: 0.490, fy: 0.425, rot: 0 },
+      { fx: 0.490, fy: 0.435, rot: 0 },
+      { fx: 0.515, fy: 0.435, rot: 0.10 },
+      { fx: 0.480, fy: 0.440, rot: -0.12 },
+    ],
+    amuletAnchors: [
+      { fx: 0.490, fy: 0.305, rot: 0 },
+      { fx: 0.500, fy: 0.308, rot: 0 },
+      { fx: 0.500, fy: 0.308, rot: 0 },
+      { fx: 0.495, fy: 0.318, rot: 0 },
+      { fx: 0.535, fy: 0.318, rot: 0.08 },
+      { fx: 0.445, fy: 0.320, rot: -0.10 },
+    ],
   },
   witch: {
     footFracX: 0.5,
@@ -211,8 +403,47 @@ const HERO_REF_SPECS = {
     frames: 6,
     bodyHeightFrac: 0.875,
     shadowWidthFrac: 0.34,
+    chestScale: 0.86,
     archetype: 'caster',
     vfx: { outline: '#090a10', deep: '#6b21a8', mid: '#c084fc', bright: '#f5d0fe' },
+    handAnchors: [
+      // 0: idle
+      { main: { fx: 0.720, fy: 0.450, rot: 0.16 }, off: { fx: 0.370, fy: 0.440, rot: 0, behind: false } },
+      // 1: walk_a
+      { main: { fx: 0.700, fy: 0.545, rot: 0.24 }, off: { fx: 0.335, fy: 0.505, rot: 0, behind: false } },
+      // 2: walk_b
+      { main: { fx: 0.710, fy: 0.530, rot: 0.24 }, off: { fx: 0.340, fy: 0.500, rot: 0, behind: false } },
+      // 3: windup
+      { main: { fx: 0.710, fy: 0.430, rot: -0.25 }, off: { fx: 0.370, fy: 0.425, rot: 0, behind: false } },
+      // 4: action
+      { main: { fx: 0.850, fy: 0.420, rot: 0.58 }, off: { fx: 0.415, fy: 0.485, rot: 0, behind: false } },
+      // 5: hit
+      { main: { fx: 0.760, fy: 0.450, rot: 0.10 }, off: { fx: 0.600, fy: 0.400, rot: 0, behind: false } },
+    ],
+    headAnchors: [
+      { fx: 0.530, fy: 0.195, rot: 0 },
+      { fx: 0.520, fy: 0.195, rot: 0 },
+      { fx: 0.520, fy: 0.195, rot: 0 },
+      { fx: 0.530, fy: 0.195, rot: 0 },
+      { fx: 0.575, fy: 0.262, rot: 0.10 },
+      { fx: 0.385, fy: 0.205, rot: -0.14 },
+    ],
+    torsoAnchors: [
+      { fx: 0.530, fy: 0.425, rot: 0 },
+      { fx: 0.515, fy: 0.430, rot: 0 },
+      { fx: 0.515, fy: 0.430, rot: 0 },
+      { fx: 0.530, fy: 0.435, rot: 0 },
+      { fx: 0.550, fy: 0.465, rot: 0.12 },
+      { fx: 0.460, fy: 0.430, rot: -0.14 },
+    ],
+    amuletAnchors: [
+      { fx: 0.530, fy: 0.310, rot: 0 },
+      { fx: 0.520, fy: 0.310, rot: 0 },
+      { fx: 0.520, fy: 0.310, rot: 0 },
+      { fx: 0.530, fy: 0.310, rot: 0 },
+      { fx: 0.560, fy: 0.345, rot: 0.10 },
+      { fx: 0.430, fy: 0.310, rot: -0.12 },
+    ],
   },
   ranger: {
     footFracX: 0.5,
@@ -220,8 +451,55 @@ const HERO_REF_SPECS = {
     frames: 6,
     bodyHeightFrac: 0.875,
     shadowWidthFrac: 0.35,
+    chestScale: 0.88,
     archetype: 'ranged',
     vfx: { outline: '#090a10', deep: '#15803d', mid: '#4ade80', bright: '#bef264' },
+    handAnchors: [
+      // 0: idle (bow held upright in lead hand)
+      { main: { fx: 0.730, fy: 0.540, rot: -0.74 }, off: { fx: 0.380, fy: 0.530, rot: 0, behind: true } },
+      // 1: walk_a
+      { main: { fx: 0.720, fy: 0.540, rot: -0.74 }, off: { fx: 0.340, fy: 0.560, rot: 0, behind: true } },
+      // 2: walk_b
+      { main: { fx: 0.720, fy: 0.540, rot: -0.74 }, off: { fx: 0.340, fy: 0.550, rot: 0, behind: true } },
+      // 3: windup (bow drawn forward!)
+      { main: { fx: 0.845, fy: 0.410, rot: -0.78 }, off: { fx: 0.420, fy: 0.390, rot: 0, behind: true } },
+      // 4: action (bow release!)
+      { main: { fx: 0.875, fy: 0.410, rot: -0.76 }, off: { fx: 0.375, fy: 0.390, rot: 0, behind: true } },
+      // 5: hit
+      { main: { fx: 0.840, fy: 0.370, rot: -0.55 }, off: { fx: 0.640, fy: 0.430, rot: 0, behind: true } },
+    ],
+    headAnchors: [
+      { fx: 0.580, fy: 0.212, rot: 0 },
+      { fx: 0.562, fy: 0.212, rot: 0 },
+      { fx: 0.562, fy: 0.212, rot: 0 },
+      { fx: 0.576, fy: 0.215, rot: 0 },
+      { fx: 0.576, fy: 0.215, rot: 0 },
+      { fx: 0.495, fy: 0.215, rot: -0.08 },
+    ],
+    torsoAnchors: [
+      { fx: 0.530, fy: 0.440, rot: 0 },
+      { fx: 0.515, fy: 0.440, rot: 0 },
+      { fx: 0.515, fy: 0.440, rot: 0 },
+      { fx: 0.540, fy: 0.440, rot: 0 },
+      { fx: 0.540, fy: 0.440, rot: 0 },
+      { fx: 0.495, fy: 0.440, rot: -0.08 },
+    ],
+    amuletAnchors: [
+      { fx: 0.535, fy: 0.315, rot: 0 },
+      { fx: 0.525, fy: 0.315, rot: 0 },
+      { fx: 0.525, fy: 0.315, rot: 0 },
+      { fx: 0.545, fy: 0.320, rot: 0 },
+      { fx: 0.545, fy: 0.320, rot: 0 },
+      { fx: 0.550, fy: 0.320, rot: -0.08 },
+    ],
+    backAnchors: [
+      { fx: 0.405, fy: 0.370, rot: -0.15 },
+      { fx: 0.395, fy: 0.370, rot: -0.15 },
+      { fx: 0.395, fy: 0.370, rot: -0.15 },
+      { fx: 0.425, fy: 0.380, rot: -0.15 },
+      { fx: 0.425, fy: 0.380, rot: -0.15 },
+      { fx: 0.430, fy: 0.390, rot: -0.20 },
+    ],
   },
   assassin: {
     footFracX: 0.5,
@@ -229,6 +507,7 @@ const HERO_REF_SPECS = {
     frames: 6,
     bodyHeightFrac: 0.875,
     shadowWidthFrac: 0.35,
+    chestScale: 0.88,
     archetype: 'melee',
     vfx: { outline: '#090a10', deep: '#9d174d', mid: '#e879f9', bright: '#84cc16' },
     handAnchors: [
@@ -246,12 +525,28 @@ const HERO_REF_SPECS = {
       { main: { fx: 0.370, fy: 0.280, rot: -1.10 }, off: { fx: 0.330, fy: 0.410, rot: -1.90 } },
     ],
     headAnchors: [
-      { fx: 0.475, fy: 0.155, rot: 0 },
-      { fx: 0.475, fy: 0.155, rot: 0 },
-      { fx: 0.475, fy: 0.155, rot: 0 },
-      { fx: 0.465, fy: 0.155, rot: 0 },
-      { fx: 0.475, fy: 0.155, rot: 0 },
-      { fx: 0.565, fy: 0.155, rot: 0.08 },
+      { fx: 0.475, fy: 0.166, rot: 0 },
+      { fx: 0.475, fy: 0.166, rot: 0 },
+      { fx: 0.475, fy: 0.166, rot: 0 },
+      { fx: 0.465, fy: 0.166, rot: 0 },
+      { fx: 0.475, fy: 0.166, rot: 0 },
+      { fx: 0.565, fy: 0.166, rot: 0.08 },
+    ],
+    torsoAnchors: [
+      { fx: 0.495, fy: 0.382, rot: 0 },
+      { fx: 0.495, fy: 0.382, rot: 0 },
+      { fx: 0.495, fy: 0.382, rot: 0 },
+      { fx: 0.490, fy: 0.382, rot: 0 },
+      { fx: 0.495, fy: 0.388, rot: -0.08 },
+      { fx: 0.545, fy: 0.385, rot: 0.10 },
+    ],
+    amuletAnchors: [
+      { fx: 0.485, fy: 0.262, rot: 0 },
+      { fx: 0.485, fy: 0.262, rot: 0 },
+      { fx: 0.485, fy: 0.262, rot: 0 },
+      { fx: 0.480, fy: 0.262, rot: 0 },
+      { fx: 0.485, fy: 0.265, rot: -0.06 },
+      { fx: 0.555, fy: 0.262, rot: 0.08 },
     ],
   },
   necromancer: {
@@ -260,8 +555,47 @@ const HERO_REF_SPECS = {
     frames: 6,
     bodyHeightFrac: 0.875,
     shadowWidthFrac: 0.33,
+    chestScale: 0.86,
     archetype: 'caster',
     vfx: { outline: '#090a10', deep: '#0f766e', mid: '#2dd4bf', bright: '#ccfbf1' },
+    handAnchors: [
+      // 0: idle
+      { main: { fx: 0.700, fy: 0.560, rot: 0.22 }, off: { fx: 0.395, fy: 0.550, rot: 0, behind: false } },
+      // 1: walk_a
+      { main: { fx: 0.710, fy: 0.560, rot: 0.24 }, off: { fx: 0.390, fy: 0.550, rot: 0, behind: false } },
+      // 2: walk_b
+      { main: { fx: 0.720, fy: 0.550, rot: 0.24 }, off: { fx: 0.390, fy: 0.550, rot: 0, behind: false } },
+      // 3: windup
+      { main: { fx: 0.750, fy: 0.280, rot: -0.35 }, off: { fx: 0.365, fy: 0.295, rot: 0, behind: false } },
+      // 4: action
+      { main: { fx: 0.840, fy: 0.420, rot: 0.50 }, off: { fx: 0.440, fy: 0.445, rot: 0, behind: false } },
+      // 5: hit
+      { main: { fx: 0.780, fy: 0.330, rot: -0.15 }, off: { fx: 0.610, fy: 0.420, rot: 0, behind: false } },
+    ],
+    headAnchors: [
+      { fx: 0.530, fy: 0.195, rot: 0 },
+      { fx: 0.530, fy: 0.195, rot: 0 },
+      { fx: 0.530, fy: 0.195, rot: 0 },
+      { fx: 0.540, fy: 0.195, rot: 0 },
+      { fx: 0.585, fy: 0.245, rot: 0.10 },
+      { fx: 0.395, fy: 0.202, rot: -0.12 },
+    ],
+    torsoAnchors: [
+      { fx: 0.515, fy: 0.440, rot: 0 },
+      { fx: 0.515, fy: 0.440, rot: 0 },
+      { fx: 0.515, fy: 0.440, rot: 0 },
+      { fx: 0.530, fy: 0.438, rot: 0 },
+      { fx: 0.545, fy: 0.460, rot: 0.14 },
+      { fx: 0.465, fy: 0.440, rot: -0.12 },
+    ],
+    amuletAnchors: [
+      { fx: 0.520, fy: 0.320, rot: 0 },
+      { fx: 0.520, fy: 0.320, rot: 0 },
+      { fx: 0.520, fy: 0.320, rot: 0 },
+      { fx: 0.535, fy: 0.318, rot: 0 },
+      { fx: 0.565, fy: 0.340, rot: 0.10 },
+      { fx: 0.475, fy: 0.320, rot: -0.10 },
+    ],
   },
 };
 
@@ -359,6 +693,9 @@ function warmHeroRefSprites() {
   for (const key of Object.keys(HERO_REF_SPRITE_URLS)) {
     getLoadedHeroRefSprite(key);
   }
+  for (const key of Object.keys(WEAPON_SPRITE_URLS)) {
+    getLoadedWeaponSprite(key);
+  }
 }
 
 function queueHeroThumbCallback(classId, fn) {
@@ -376,799 +713,8 @@ function queueHeroThumbCallback(classId, fn) {
 
 const OUTLINE = '#090a10';
 
-const STEEL_RAMP = Object.freeze({
-  outline: OUTLINE,
-  deep: '#2c3547',
-  shadow: '#4c5b75',
-  mid: '#7d8fa8',
-  highlight: '#b9c9de',
-  gleam: '#eef6ff',
-});
-
-const EMBER_RAMP = Object.freeze({
-  outline: '#240905',
-  deep: '#7c2d12',
-  shadow: '#c2410c',
-  mid: '#f97316',
-  highlight: '#fde047',
-  gleam: '#ffffff',
-});
-
-const PURPLE_GREAVE_RAMP = Object.freeze({
-  outline: '#160828',
-  deep: '#3b0764',
-  shadow: '#6b21a8',
-  mid: '#9333ea',
-  highlight: '#c084fc',
-  gleam: '#f3e8ff',
-});
-
-const GOLD_RAMP = Object.freeze({
-  outline: '#291808',
-  deep: '#78350f',
-  shadow: '#b45309',
-  mid: '#eab308',
-  highlight: '#fde047',
-  gleam: '#fef9c3',
-});
-
-const heroPartRigCache = new Map();
-const equippedGearPartCache = new Map();
-let flashScratchCanvas = null;
-
 function clamp01(v) {
   return v < 0 ? 0 : v > 1 ? 1 : v;
-}
-
-function getFlashScratchCanvas(w, h) {
-  if (!flashScratchCanvas) {
-    flashScratchCanvas = document.createElement('canvas');
-  }
-  if (flashScratchCanvas.width < w) flashScratchCanvas.width = w;
-  if (flashScratchCanvas.height < h) flashScratchCanvas.height = h;
-  return flashScratchCanvas;
-}
-
-function addCrispOutline(canvas) {
-  const w = canvas.width;
-  const h = canvas.height;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  ctx.imageSmoothingEnabled = false;
-  const img = ctx.getImageData(0, 0, w, h);
-  const d = img.data;
-  const copy = new Uint8ClampedArray(d);
-
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
-      const idx = (y * w + x) * 4;
-      if (copy[idx + 3] > 0) continue;
-
-      let nearOpaque = false;
-      for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
-        const nx = x + dx;
-        const ny = y + dy;
-        if (nx >= 0 && nx < w && ny >= 0 && ny < h) {
-          if (copy[(ny * w + nx) * 4 + 3] > 0) {
-            nearOpaque = true;
-            break;
-          }
-        }
-      }
-      if (nearOpaque) {
-        d[idx] = 9;
-        d[idx + 1] = 10;
-        d[idx + 2] = 16;
-        d[idx + 3] = 255;
-      }
-    }
-  }
-  ctx.putImageData(img, 0, 0);
-  return canvas;
-}
-
-function makePartCanvas(w, h, drawFn) {
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext('2d', { willReadFrequently: true });
-  ctx.imageSmoothingEnabled = false;
-  const px = (x, y, pw, ph, col) => {
-    ctx.fillStyle = col;
-    ctx.fillRect(Math.round(x), Math.round(y), Math.round(pw), Math.round(ph));
-  };
-  drawFn(px);
-  return addCrispOutline(c);
-}
-
-const CLASS_STYLES = Object.freeze({
-  warrior: {
-    cloak: { deep: '#450a16', shadow: '#7f1d2f', mid: '#b92b45', highlight: '#e11d48' },
-    tabard: { deep: '#5e1120', mid: '#9f1d35', highlight: '#dc2626' },
-    armor: STEEL_RAMP,
-    beltBuckle: '#38bdf8',
-    eye: '#38bdf8',
-    skin: '#f1c29b',
-    skinShadow: '#c78d64',
-    hair: '#3f2e21',
-  },
-  paladin: {
-    cloak: { deep: '#172554', shadow: '#1e3a8a', mid: '#2563eb', highlight: '#60a5fa' },
-    tabard: { deep: '#1e3a8a', mid: '#2563eb', highlight: '#fbbf24' },
-    armor: { outline: OUTLINE, deep: '#334155', shadow: '#64748b', mid: '#cbd5e1', highlight: '#f8fafc', gleam: '#ffffff' },
-    beltBuckle: '#fbbf24',
-    eye: '#fde047',
-    skin: '#f1c29b',
-    skinShadow: '#c78d64',
-    hair: '#d97706',
-  },
-  ranger: {
-    cloak: { deep: '#0f291a', shadow: '#14532d', mid: '#15803d', highlight: '#4ade80' },
-    tabard: { deep: '#3b2010', mid: '#6e472b', highlight: '#a16207' },
-    armor: { outline: OUTLINE, deep: '#29170c', shadow: '#5c3419', mid: '#8b5228', highlight: '#c98a55', gleam: '#fde68a' },
-    beltBuckle: '#f5c542',
-    eye: '#18181b',
-    skin: '#f1c29b',
-    skinShadow: '#c78d64',
-    hair: '#78350f',
-  },
-  witch: {
-    cloak: { deep: '#1e0836', shadow: '#4c1d95', mid: '#7e22ce', highlight: '#c084fc' },
-    tabard: { deep: '#2e1065', mid: '#6d28d9', highlight: '#e879f9' },
-    armor: { outline: OUTLINE, deep: '#240c42', shadow: '#4c1d95', mid: '#6d28d9', highlight: '#a855f7', gleam: '#f3e8ff' },
-    beltBuckle: '#c084fc',
-    eye: '#a855f7',
-    skin: '#f4d2c3',
-    skinShadow: '#cda08d',
-    hair: '#cbd5e1',
-  },
-  cleric: {
-    cloak: { deep: '#64543c', shadow: '#9a8464', mid: '#e2d9c8', highlight: '#faf5eb' },
-    tabard: { deep: '#92400e', mid: '#d97706', highlight: '#fde047' },
-    armor: { outline: OUTLINE, deep: '#475569', shadow: '#94a3b8', mid: '#e2e8f0', highlight: '#ffffff', gleam: '#fef9c3' },
-    beltBuckle: '#fbbf24',
-    eye: '#1e293b',
-    skin: '#f1c29b',
-    skinShadow: '#c78d64',
-    hair: '#78350f',
-  },
-  assassin: {
-    cloak: { deep: '#090a10', shadow: '#1e293b', mid: '#334155', highlight: '#991b1b' },
-    tabard: { deep: '#450a0a', mid: '#991b1b', highlight: '#ef4444' },
-    armor: { outline: OUTLINE, deep: '#0f172a', shadow: '#1e293b', mid: '#334155', highlight: '#64748b', gleam: '#cbd5e1' },
-    beltBuckle: '#ef4444',
-    eye: '#22c55e',
-    skin: '#e5b794',
-    skinShadow: '#b3815e',
-    hair: '#0f172a',
-  },
-  necromancer: {
-    cloak: { deep: '#09090b', shadow: '#18181b', mid: '#27272a', highlight: '#14b8a6' },
-    tabard: { deep: '#134e4a', mid: '#0f766e', highlight: '#2dd4bf' },
-    armor: { outline: OUTLINE, deep: '#18181b', shadow: '#27272a', mid: '#3f3f46', highlight: '#71717a', gleam: '#99f6e4' },
-    beltBuckle: '#2dd4bf',
-    eye: '#2dd4bf',
-    skin: '#cbd5e1',
-    skinShadow: '#94a3b8',
-    hair: '#e2e8f0',
-  },
-});
-
-function buildCloakPart(style) {
-  const c = style.cloak;
-  return {
-    canvas: makePartCanvas(34, 32, (px) => {
-      // Wide billowing 3/4 cloak falling behind shield/left hip and peaking behind far leg
-      px(6, 2, 22, 6, c.deep);
-      px(4, 6, 25, 10, c.shadow);
-      px(3, 12, 27, 11, c.shadow);
-      // Left billowing fold (brightest side)
-      px(3, 11, 6, 15, c.mid);
-      px(4, 13, 3, 11, c.highlight);
-      px(2, 21, 5, 8, c.deep);
-      px(3, 21, 3, 7, c.mid);
-      // Center-left vertical cloth fold
-      px(9, 9, 5, 16, c.mid);
-      px(10, 12, 2, 11, c.highlight);
-      // Center deep shadow behind legs
-      px(14, 12, 8, 13, c.deep);
-      // Far-right cape tail peeking behind rear leg
-      px(23, 14, 6, 12, c.deep);
-      px(24, 16, 4, 9, c.mid);
-      px(25, 17, 2, 6, c.highlight);
-      // Jagged hem tips
-      px(5, 26, 4, 3, c.shadow);
-      px(10, 24, 4, 3, c.deep);
-      px(24, 25, 4, 3, c.shadow);
-    }),
-    x: 25,
-    y: 23,
-    pivotX: 17,
-    pivotY: 3,
-  };
-}
-
-function buildLegPart(ramp, isRight, cuffColor = null) {
-  return {
-    canvas: makePartCanvas(13, 18, (px) => {
-      const fx = isRight ? 2 : 1;
-      // Upper thigh
-      px(fx + 1, 1, 7, 5, ramp.deep);
-      px(fx + 2, 1, 5, 4, ramp.shadow);
-      // Rounded specular knee guard
-      px(fx + 1, 4, 7, 4, ramp.outline);
-      px(fx + 2, 4, 5, 3, ramp.mid);
-      px(fx + 2, 4, 3, 2, ramp.highlight);
-      if (ramp.gleam) px(fx + 3, 4, 1, 1, ramp.gleam);
-      // Shin greave
-      px(fx + 1, 8, 7, 5, ramp.deep);
-      px(fx + 2, 8, 5, 4, ramp.mid);
-      px(fx + 2, 8, 2, 4, ramp.highlight);
-      // Contrasting ankle cuff band
-      if (cuffColor) {
-        px(fx + 1, 12, 7, 2, cuffColor);
-        px(fx + 2, 12, 3, 1, '#e0f2fe');
-      }
-      // 3/4 angled grounded boot pointing down-right
-      px(fx, 13, 9, 4, ramp.deep);
-      px(fx + 1, 13, 7, 3, ramp.mid);
-      px(fx + 2, 13, 4, 1, ramp.highlight);
-      px(fx + 6, 14, 3, 2, ramp.mid);
-      px(fx + 1, 15, 8, 1, ramp.shadow);
-    }),
-    x: isRight ? 31 : 21,
-    y: isRight ? 35 : 36,
-    pivotX: 6,
-    pivotY: 2,
-  };
-}
-
-function buildTorsoPart(style, armorRamp, isRobe = false, trimColor = null) {
-  const buckle = trimColor || style.beltBuckle;
-  const tab = style.tabard;
-  return {
-    canvas: makePartCanvas(30, 24, (px) => {
-      // Integrated gorget / collar at top (overlaps head cleanly: zero neck gap!)
-      px(9, 1, 12, 4, armorRamp.outline);
-      px(10, 2, 10, 2, armorRamp.shadow);
-      px(11, 2, 6, 1, armorRamp.highlight);
-
-      // Sculpted 3/4 Chest / Cuirass or Robe
-      px(6, 4, 17, 11, armorRamp.outline);
-      px(7, 5, 15, 9, armorRamp.shadow);
-      px(8, 5, 12, 7, armorRamp.mid);
-      // Top-left beveled specular plate highlight
-      px(8, 5, 7, 4, armorRamp.highlight);
-      if (armorRamp.gleam) px(9, 6, 3, 2, armorRamp.gleam);
-      // Right-side core shadow & sternum ridge
-      px(17, 6, 4, 7, armorRamp.deep);
-      px(14, 5, 1, 8, armorRamp.deep);
-      if (isRobe && trimColor) {
-        px(13, 5, 3, 10, trimColor);
-      }
-
-      // Near (Left) Overlapping Rounded Pauldron — prominent top-left highlight + dark rim seam
-      px(1, 2, 9, 9, armorRamp.outline);
-      px(2, 3, 7, 7, armorRamp.shadow);
-      px(2, 3, 6, 5, armorRamp.mid);
-      px(3, 3, 4, 3, armorRamp.highlight);
-      if (armorRamp.gleam) px(3, 4, 2, 1, armorRamp.gleam);
-      px(2, 8, 7, 2, armorRamp.deep);
-      if (trimColor) px(3, 8, 5, 1, trimColor);
-
-      // Far (Right) Tucked 3/4 Pauldron
-      px(20, 2, 8, 8, armorRamp.outline);
-      px(21, 3, 6, 6, armorRamp.shadow);
-      px(21, 3, 5, 4, armorRamp.mid);
-      px(22, 3, 3, 2, armorRamp.highlight);
-      px(21, 7, 6, 1, armorRamp.deep);
-
-      // War Belt + Faceted Square Center Buckle
-      px(6, 14, 17, 3, '#451a03');
-      px(7, 14, 15, 2, '#92400e');
-      px(8, 14, 8, 1, '#b45309');
-      px(12, 13, 5, 4, armorRamp.outline);
-      px(13, 14, 3, 2, buckle);
-      px(13, 14, 1, 1, '#ffffff');
-
-      // Sculpted Hanging Tabard between upper thighs
-      px(10, 17, 9, 4, armorRamp.outline);
-      px(11, 17, 7, 3, tab.deep);
-      px(12, 17, 5, 2, tab.mid);
-      px(13, 17, 2, 2, tab.highlight);
-      px(12, 20, 5, 2, tab.deep);
-    }),
-    x: 26,
-    y: 28,
-    pivotX: 15,
-    pivotY: 9,
-  };
-}
-
-function buildCrestedGreathelm(ramp, eyeColor, trimColor = null) {
-  return makePartCanvas(22, 24, (px) => {
-    // Raised curved steel crest fin
-    px(7, 1, 8, 4, ramp.shadow);
-    px(8, 1, 6, 3, ramp.highlight);
-    if (ramp.gleam) px(9, 1, 4, 2, ramp.gleam);
-    if (trimColor) px(10, 2, 2, 2, trimColor);
-
-    // Tall cylindrical domed greathelm
-    px(4, 4, 14, 15, ramp.deep);
-    px(4, 4, 12, 14, ramp.shadow);
-    px(5, 5, 9, 12, ramp.mid);
-    // Vertical top-left specular dome highlight
-    px(6, 5, 4, 5, ramp.highlight);
-    if (ramp.gleam) px(7, 5, 2, 3, ramp.gleam);
-    // Brow rim
-    px(4, 10, 14, 1, ramp.deep);
-    px(5, 9, 10, 1, ramp.highlight);
-
-    // Dark T-shaped visor opening + glowing pixel eyes
-    px(5, 11, 11, 4, OUTLINE);
-    px(9, 14, 3, 4, OUTLINE);
-    // Glowing eyes
-    px(6, 12, 3, 2, eyeColor);
-    px(12, 12, 3, 2, eyeColor);
-    px(7, 12, 1, 1, '#ffffff');
-    px(13, 12, 1, 1, '#ffffff');
-
-    // Cheek plates & gorget chin integration
-    px(5, 15, 4, 3, ramp.mid);
-    px(6, 15, 2, 2, ramp.highlight);
-    px(12, 15, 4, 3, ramp.shadow);
-    px(6, 18, 10, 2, ramp.deep);
-  });
-}
-
-function buildOpenFaceHead(style, crownOrHatFn = null) {
-  return makePartCanvas(22, 24, (px) => {
-    // Base 3/4 head & neck integration
-    px(5, 6, 12, 12, style.skinShadow);
-    px(6, 7, 10, 10, style.skin);
-    px(7, 17, 8, 3, style.skinShadow); // chin/neck anchor
-    // Hair back & bangs
-    px(4, 5, 14, 6, style.hair);
-    px(5, 7, 3, 7, style.hair);
-    // Expressive 3/4 RO eyes
-    px(9, 12, 2, 3, style.eye);
-    px(14, 12, 2, 3, style.eye);
-    px(9, 12, 1, 1, '#ffffff');
-    px(14, 12, 1, 1, '#ffffff');
-    // Rosy cheek / subtle brow
-    px(8, 15, 2, 1, '#fb7185');
-    if (crownOrHatFn) crownOrHatFn(px);
-  });
-}
-
-function buildShieldPart(ramp, crestColor = null) {
-  return makePartCanvas(18, 24, (px) => {
-    // True 3/4 angled beveled isometric heater shield
-    px(2, 2, 13, 14, ramp.deep);
-    px(3, 3, 11, 12, ramp.shadow);
-    // Thick sunlit left bevel face
-    px(2, 2, 4, 13, ramp.highlight);
-    if (ramp.gleam) px(2, 3, 2, 10, ramp.gleam);
-    // Left half lit face
-    px(5, 4, 4, 11, ramp.mid);
-    // Vertical center ridge
-    px(8, 3, 2, 15, ramp.highlight);
-    // Right half shaded face
-    px(10, 4, 4, 11, ramp.shadow);
-    // Bottom kite taper
-    px(4, 15, 9, 4, ramp.shadow);
-    px(5, 16, 4, 3, ramp.mid);
-    px(6, 18, 5, 3, ramp.deep);
-    px(8, 19, 2, 2, ramp.highlight);
-    // Subtle crest boss if provided
-    if (crestColor) {
-      px(7, 8, 3, 4, crestColor);
-      px(8, 9, 1, 2, '#ffffff');
-    }
-    // Corner rim rivets
-    px(4, 4, 1, 1, ramp.gleam || '#ffffff');
-    px(12, 4, 1, 1, ramp.highlight);
-  });
-}
-
-function buildDiagonalSwordPart(ramp, guardRamp = GOLD_RAMP) {
-  // Drawn pointing diagonally down-right from grip pivot (5, 5)
-  // Matches the reference ready-stance Ember Broadsword!
-  return {
-    canvas: makePartCanvas(26, 26, (px) => {
-      // Pommel & leather grip at top-left
-      px(2, 2, 3, 3, guardRamp.mid);
-      px(4, 4, 3, 3, '#78350f');
-      // Gold crossguard perpendicular to diagonal blade
-      px(3, 8, 3, 3, guardRamp.mid);
-      px(5, 6, 3, 3, guardRamp.highlight);
-      px(8, 3, 3, 3, guardRamp.mid);
-      // Broad bevelled diagonal blade extending down-right
-      for (let i = 0; i < 13; i++) {
-        const bx = 7 + i;
-        const by = 7 + i;
-        px(bx, by, 3, 3, ramp.shadow);
-        px(bx, by, 2, 2, ramp.mid);
-        if (i < 11) {
-          px(bx, by, 1, 1, ramp.highlight);
-          if (i % 2 === 0 && ramp.gleam) px(bx + 1, by, 1, 1, ramp.gleam);
-        }
-      }
-      // Crisp bright tip
-      px(20, 20, 2, 2, ramp.highlight);
-      if (ramp.gleam) px(21, 21, 1, 1, ramp.gleam);
-    }),
-    pivotX: 6,
-    pivotY: 6,
-  };
-}
-
-function buildPaladinGreathelm(ramp, eyeColor) {
-  return makePartCanvas(22, 26, (px) => {
-    // Tall royal ivory-gold plume crest
-    px(8, 0, 6, 3, '#b45309');
-    px(9, 0, 5, 2, '#fde047');
-    px(6, 2, 4, 2, '#fef9c3');
-    px(8, 3, 7, 3, '#eab308');
-
-    // Winged silver-white templated greathelm with golden crown trim
-    px(4, 5, 14, 15, ramp.deep);
-    px(4, 5, 12, 14, ramp.shadow);
-    px(5, 6, 9, 12, ramp.mid);
-    px(6, 6, 4, 5, ramp.highlight);
-    if (ramp.gleam) px(7, 6, 2, 3, ramp.gleam);
-
-    // Gilded side helm wings
-    px(2, 7, 2, 5, '#eab308');
-    px(1, 5, 2, 4, '#fde047');
-    px(18, 7, 2, 4, '#b45309');
-    px(19, 5, 2, 3, '#eab308');
-
-    // Gold brow circlet & nasal cross bridge
-    px(4, 10, 14, 2, '#b45309');
-    px(5, 10, 11, 1, '#fde047');
-    px(10, 10, 2, 8, '#eab308');
-    px(10, 10, 1, 7, '#fef9c3');
-
-    // Dark recessed visor & warm golden-amber glowing eyes
-    px(5, 12, 11, 3, OUTLINE);
-    px(9, 15, 3, 4, OUTLINE);
-    px(6, 13, 3, 2, eyeColor);
-    px(12, 13, 3, 2, eyeColor);
-    px(7, 13, 1, 1, '#ffffff');
-    px(13, 13, 1, 1, '#ffffff');
-
-    // Gilded cheek & gorget plates
-    px(5, 16, 4, 3, ramp.mid);
-    px(12, 16, 4, 3, ramp.shadow);
-    px(6, 19, 10, 2, '#b45309');
-  });
-}
-
-function buildClericHead(style) {
-  return makePartCanvas(22, 24, (px) => {
-    // Ivory-gold veiled priestly cowl frame
-    px(3, 4, 16, 14, '#9a8464');
-    px(4, 4, 14, 13, '#e2d9c8');
-    px(5, 5, 10, 5, '#faf5eb');
-    // Golden Halo-Circlet above brow
-    px(4, 6, 14, 2, '#b45309');
-    px(5, 6, 12, 1, '#fde047');
-    px(10, 3, 2, 4, '#eab308');
-    px(9, 4, 4, 1, '#fef9c3');
-    // Warm expressive face + chestnut bangs inside cowl
-    px(6, 8, 10, 10, style.skinShadow);
-    px(7, 8, 8, 9, style.skin);
-    px(7, 8, 8, 3, style.hair);
-    px(6, 9, 2, 5, style.hair);
-    // Warm amber-brown RO eyes
-    px(9, 12, 2, 3, '#78350f');
-    px(14, 12, 2, 3, '#78350f');
-    px(9, 12, 1, 1, '#ffffff');
-    px(14, 12, 1, 1, '#ffffff');
-    px(8, 15, 2, 1, '#fb7185');
-    // Veiled neck-wimple anchor
-    px(6, 17, 10, 3, '#faf5eb');
-  });
-}
-
-function buildClericVestmentsTorso(style) {
-  const arm = style.armor;
-  return {
-    canvas: makePartCanvas(30, 25, (px) => {
-      // Gold-edged priestly collar (zero neck gap)
-      px(9, 1, 12, 4, '#92400e');
-      px(10, 2, 10, 2, '#eab308');
-      px(11, 2, 6, 1, '#fef9c3');
-
-      // Ivory vestments torso (sleeker caster shoulders instead of bulky warrior plate)
-      px(7, 4, 15, 12, arm.outline);
-      px(8, 5, 13, 10, '#9a8464');
-      px(8, 5, 10, 9, '#e2d9c8');
-      px(9, 5, 6, 5, '#faf5eb');
-
-      // Gold embroidered vertical stole down center + cross motif
-      px(12, 5, 4, 11, '#b45309');
-      px(13, 5, 2, 11, '#fde047');
-      px(11, 8, 6, 2, '#eab308');
-      px(13, 8, 2, 2, '#ffffff');
-
-      // Sleek ivory-gold shoulder mantle (graceful sloped profile)
-      px(3, 3, 7, 7, arm.outline);
-      px(4, 4, 5, 5, '#e2d9c8');
-      px(4, 4, 4, 3, '#faf5eb');
-      px(4, 8, 5, 1, '#eab308');
-      px(19, 3, 7, 7, arm.outline);
-      px(20, 4, 5, 5, '#9a8464');
-      px(20, 4, 4, 3, '#e2d9c8');
-      px(20, 8, 5, 1, '#b45309');
-
-      // Gilded priestly belt & Sun-buckler
-      px(7, 15, 15, 3, '#78350f');
-      px(8, 15, 13, 2, '#d97706');
-      px(12, 14, 5, 4, arm.outline);
-      px(13, 15, 3, 2, '#fde047');
-      px(13, 15, 1, 1, '#ffffff');
-
-      // Long split priestly cassock / tabard front panels
-      px(9, 18, 11, 5, arm.outline);
-      px(10, 18, 9, 4, '#e2d9c8');
-      px(12, 18, 4, 4, '#d97706');
-      px(13, 18, 2, 4, '#fde047');
-    }),
-    x: 26,
-    y: 28,
-    pivotX: 15,
-    pivotY: 9,
-  };
-}
-
-function buildSunMacePart() {
-  // Diagonal radiant flanged Sun-Mace held upright-forward
-  return {
-    canvas: makePartCanvas(24, 24, (px) => {
-      // Leather grip & gold pommel at pivot
-      px(2, 17, 3, 3, '#eab308');
-      px(4, 15, 3, 3, '#78350f');
-      // Diagonal haft
-      for (let i = 0; i < 8; i++) {
-        px(6 + i, 13 - i, 2, 2, i % 2 === 0 ? '#b45309' : '#78350f');
-      }
-      // Flanged golden Sun-Mace head with bright specular gleam
-      px(13, 2, 8, 8, '#78350f');
-      px(14, 3, 6, 6, '#eab308');
-      px(15, 2, 4, 8, '#fde047');
-      px(13, 4, 8, 4, '#fde047');
-      px(16, 4, 2, 3, '#ffffff');
-    }),
-    x: 37,
-    y: 29,
-    pivotX: 5,
-    pivotY: 17,
-  };
-}
-
-function buildHolyGrimoirePart() {
-  return {
-    canvas: makePartCanvas(16, 18, (px) => {
-      px(2, 2, 12, 14, '#78350f');
-      px(3, 3, 10, 12, '#fef9c3');
-      px(3, 3, 2, 12, '#b45309'); // gold spine
-      px(7, 5, 3, 8, '#eab308'); // golden cross
-      px(5, 8, 7, 2, '#eab308');
-      px(8, 8, 1, 2, '#ffffff');
-    }),
-    x: 14,
-    y: 31,
-    pivotX: 8,
-    pivotY: 9,
-  };
-}
-
-function buildArmPart(ramp, isMain = false) {
-  return {
-    canvas: makePartCanvas(11, 15, (px) => {
-      px(2, 2, 7, 8, ramp.deep);
-      px(3, 2, 5, 7, ramp.shadow);
-      px(3, 3, 4, 4, ramp.mid);
-      px(3, 3, 2, 2, ramp.highlight);
-      // Forearm cuff & gauntlet
-      px(2, 9, 7, 4, ramp.outline);
-      px(3, 9, 5, 3, ramp.mid);
-      px(3, 9, 2, 2, ramp.highlight);
-    }),
-    x: isMain ? 37 : 15,
-    y: 24,
-    pivotX: 5,
-    pivotY: 3,
-  };
-}
-
-/**
- * Returns a cached 52x54 articulated part rig for each of the 7 playable classes.
- * Character ground center is (x=26, y=50).
- */
-export function getHeroPartRig(classId) {
-  const id = classId === 'hero' ? 'warrior' : (classId || 'warrior');
-  if (heroPartRigCache.has(id)) return heroPartRigCache.get(id);
-
-  const style = CLASS_STYLES[id] || CLASS_STYLES.warrior;
-  const armor = style.armor;
-
-  let headCanvas;
-  if (id === 'warrior') {
-    headCanvas = buildCrestedGreathelm(armor, style.eye);
-  } else if (id === 'paladin') {
-    headCanvas = buildPaladinGreathelm(armor, style.eye);
-  } else if (id === 'ranger') {
-    headCanvas = buildOpenFaceHead(style, (px) => {
-      // Forest beret / feathered hood
-      px(3, 3, 15, 6, '#14532d');
-      px(4, 3, 12, 4, '#15803d');
-      px(5, 4, 8, 2, '#4ade80');
-      px(4, 8, 14, 1, '#f5c542');
-      px(16, 1, 2, 6, '#dc2626');
-      px(17, 1, 2, 3, '#fde047');
-    });
-  } else if (id === 'witch') {
-    headCanvas = buildOpenFaceHead(style, (px) => {
-      // Pointed Witch Hat
-      px(2, 7, 18, 3, '#2e054e');
-      px(4, 6, 14, 2, '#4c1d95');
-      px(6, 3, 10, 4, '#6d28d9');
-      px(9, 1, 5, 3, '#7e22ce');
-      px(13, 0, 3, 2, '#a855f7');
-      px(6, 6, 10, 1, '#fbbf24');
-      px(10, 5, 2, 2, '#e879f9');
-    });
-  } else if (id === 'cleric') {
-    headCanvas = buildClericHead(style);
-  } else if (id === 'assassin') {
-    headCanvas = buildOpenFaceHead(style, (px) => {
-      // Shadow Cowl + Crimson Scarf
-      px(4, 3, 14, 8, '#0f172a');
-      px(5, 4, 12, 6, '#1e293b');
-      px(5, 14, 12, 4, '#7f1d1d');
-      px(6, 15, 10, 2, '#dc2626');
-    });
-  } else {
-    // Necromancer: horned dark hood
-    headCanvas = buildOpenFaceHead(style, (px) => {
-      px(4, 4, 14, 6, '#18181b');
-      px(5, 5, 12, 4, '#27272a');
-      px(3, 1, 2, 5, '#cbd5e1');
-      px(17, 1, 2, 5, '#cbd5e1');
-      px(10, 4, 2, 2, '#2dd4bf');
-    });
-  }
-
-  let mainHand;
-  let offHand;
-  if (id === 'warrior') {
-    mainHand = { ...buildDiagonalSwordPart(EMBER_RAMP, GOLD_RAMP), x: 37, y: 29 };
-    offHand = { canvas: buildShieldPart(armor), x: 13, y: 31, pivotX: 9, pivotY: 11 };
-  } else if (id === 'paladin') {
-    mainHand = { ...buildDiagonalSwordPart(GOLD_RAMP, GOLD_RAMP), x: 37, y: 29 };
-    offHand = {
-      canvas: makePartCanvas(18, 26, (px) => {
-        // Large winged Templar Tower Shield with crisp Gold Cross
-        px(2, 2, 14, 16, armor.deep);
-        px(3, 3, 12, 14, armor.mid);
-        px(2, 2, 4, 14, armor.highlight);
-        if (armor.gleam) px(2, 3, 2, 10, armor.gleam);
-        px(7, 4, 3, 14, '#eab308');
-        px(8, 4, 1, 13, '#fef9c3');
-        px(4, 8, 9, 3, '#eab308');
-        px(5, 9, 7, 1, '#fef9c3');
-        px(4, 17, 9, 4, armor.shadow);
-        px(6, 20, 5, 3, '#b45309');
-        px(8, 20, 2, 3, '#fde047');
-      }),
-      x: 13,
-      y: 31,
-      pivotX: 9,
-      pivotY: 12,
-    };
-  } else if (id === 'ranger') {
-    mainHand = {
-      canvas: makePartCanvas(16, 34, (px) => {
-        px(4, 2, 1, 30, '#e2e8f0');
-        px(5, 2, 4, 3, '#78350f');
-        px(8, 4, 4, 6, '#b45309');
-        px(11, 9, 3, 16, '#92400e');
-        px(11, 14, 3, 6, '#fde047');
-        px(8, 24, 4, 6, '#b45309');
-        px(5, 29, 4, 3, '#78350f');
-      }),
-      x: 38, y: 27, pivotX: 11, pivotY: 17,
-    };
-    offHand = {
-      canvas: makePartCanvas(14, 22, (px) => {
-        px(4, 5, 6, 14, '#78350f');
-        px(5, 6, 4, 12, '#b45309');
-        px(3, 2, 2, 4, '#22c55e');
-        px(6, 1, 2, 5, '#4ade80');
-        px(9, 2, 2, 4, '#fde047');
-      }),
-      x: 13, y: 30, pivotX: 7, pivotY: 11,
-    };
-  } else if (id === 'witch' || id === 'necromancer') {
-    const orbCol = id === 'witch' ? '#e879f9' : '#2dd4bf';
-    mainHand = {
-      canvas: makePartCanvas(16, 38, (px) => {
-        px(4, 2, 8, 8, '#3b0764');
-        px(5, 3, 6, 6, orbCol);
-        px(6, 4, 2, 2, '#ffffff');
-        px(7, 10, 2, 25, '#4a2b13');
-        px(7, 10, 1, 24, '#7c4a2d');
-      }),
-      x: 38, y: 28, pivotX: 8, pivotY: 26,
-    };
-    offHand = {
-      canvas: makePartCanvas(14, 16, (px) => {
-        px(3, 3, 8, 10, '#1e1b4b');
-        px(4, 4, 6, 8, orbCol);
-        px(5, 5, 2, 2, '#ffffff');
-      }),
-      x: 13, y: 30, pivotX: 7, pivotY: 8,
-    };
-  } else if (id === 'cleric') {
-    mainHand = buildSunMacePart();
-    offHand = buildHolyGrimoirePart();
-  } else {
-    // Assassin dual blades
-    mainHand = { ...buildDiagonalSwordPart(STEEL_RAMP, GOLD_RAMP), x: 37, y: 29 };
-    offHand = {
-      canvas: makePartCanvas(18, 18, (px) => {
-        px(12, 3, 3, 3, '#ef4444');
-        for (let i = 0; i < 9; i++) {
-          px(10 - i, 5 + i, 3, 2, STEEL_RAMP.mid);
-          px(10 - i, 5 + i, 1, 1, STEEL_RAMP.gleam);
-        }
-      }),
-      x: 13, y: 31, pivotX: 12, pivotY: 5,
-    };
-  }
-
-  const torsoPart =
-    id === 'cleric'
-      ? buildClericVestmentsTorso(style)
-      : buildTorsoPart(
-          style,
-          armor,
-          id === 'witch' || id === 'necromancer',
-          id === 'paladin' ? '#fbbf24' : null
-        );
-
-  const rig = {
-    dualWield: id === 'assassin',
-    style,
-    cloak: buildCloakPart(style),
-    legL: buildLegPart(
-      id === 'warrior' ? PURPLE_GREAVE_RAMP : armor,
-      false,
-      id === 'warrior' ? '#38bdf8' : id === 'paladin' ? '#fbbf24' : null
-    ),
-    legR: buildLegPart(
-      id === 'warrior' ? PURPLE_GREAVE_RAMP : armor,
-      true,
-      id === 'warrior' ? '#38bdf8' : id === 'paladin' ? '#fbbf24' : null
-    ),
-    mainArm: buildArmPart(armor, true),
-    mainHand,
-    torso: torsoPart,
-    head: {
-      canvas: headCanvas,
-      x: 26,
-      y: 20,
-      pivotX: 11,
-      pivotY: 18,
-    },
-    offHandArm: buildArmPart(armor, false),
-    offHand,
-  };
-
-  heroPartRigCache.set(id, rig);
-  return rig;
 }
 
 /**
@@ -1391,286 +937,7 @@ export function computeHeroPose(actorOrPose = {}, time = 0, options = {}) {
   };
 }
 
-function resolveGearVisualStyle(item) {
-  const info = resolveItemIconKey(item);
-  const nameLower = String(item?.name || '').toLowerCase();
-  const varLower = String(item?.variant || '').toLowerCase();
-  let pal = ITEM_ICON_PALETTES[info.paletteKey] || ITEM_ICON_PALETTES.steel;
-  if (varLower === 'pyro' || /ember|fire|flame|inferno|sun|solar/.test(nameLower)) {
-    pal = ITEM_ICON_PALETTES.pyro;
-  }
-  const rar = RARITIES[info.rarity] || RARITIES.common;
-  const trim = info.rarity !== 'common' ? rar.color : pal.highlight;
-  return { info, pal, rar, trim };
-}
 
-function toGearRamp(pal, item = null) {
-  const nameLower = String(item?.name || '').toLowerCase();
-  const varLower = String(item?.variant || '').toLowerCase();
-  if (varLower === 'pyro' || /ember|fire|flame|inferno/.test(nameLower)) {
-    return EMBER_RAMP;
-  }
-  if (/zephyr|arcane|void|shadow/.test(nameLower) && item?.slot === 'Boots') {
-    return PURPLE_GREAVE_RAMP;
-  }
-  if (pal === ITEM_ICON_PALETTES.steel) {
-    return STEEL_RAMP;
-  }
-  return {
-    outline: pal.outline || OUTLINE,
-    deep: pal.shadow || '#2c3547',
-    shadow: pal.shadow || '#4c5b75',
-    mid: pal.mid || '#7d8fa8',
-    highlight: pal.highlight || '#b9c9de',
-    gleam: '#ffffff',
-  };
-}
-
-function getEquippedBootPart(item, isRight) {
-  const { info, pal, trim } = resolveGearVisualStyle(item);
-  const key = `ro_boot:${info.shape}:${info.paletteKey}:${item?.name || ''}:${info.rarity}:${isRight ? 'R' : 'L'}`;
-  if (equippedGearPartCache.has(key)) return equippedGearPartCache.get(key);
-
-  const ramp = toGearRamp(pal, item);
-  const cuff = /zephyr/.test(String(item?.name || '').toLowerCase()) ? '#38bdf8' : trim;
-  const part = {
-    canvas: buildLegPart(ramp, isRight, cuff).canvas,
-    pivotX: 6,
-    pivotY: 2,
-  };
-  equippedGearPartCache.set(key, part);
-  return part;
-}
-
-function getEquippedChestPart(item, classId) {
-  const { info, pal, trim } = resolveGearVisualStyle(item);
-  const key = `ro_chest:${classId}:${info.shape}:${info.paletteKey}:${info.rarity}`;
-  if (equippedGearPartCache.has(key)) return equippedGearPartCache.get(key);
-
-  const style = CLASS_STYLES[classId] || CLASS_STYLES.warrior;
-  const ramp = toGearRamp(pal, item);
-  const isRobe = info.shape === 'chest_robe';
-  const part = {
-    canvas: buildTorsoPart(style, ramp, isRobe, trim).canvas,
-    pivotX: 15,
-    pivotY: 9,
-  };
-  equippedGearPartCache.set(key, part);
-  return part;
-}
-
-function getEquippedHelmetPart(item, classId) {
-  const { info, pal, trim } = resolveGearVisualStyle(item);
-  const key = `ro_helm:${classId}:${info.shape}:${info.paletteKey}:${info.rarity}`;
-  if (equippedGearPartCache.has(key)) return equippedGearPartCache.get(key);
-
-  const style = CLASS_STYLES[classId] || CLASS_STYLES.warrior;
-  const ramp = toGearRamp(pal, item);
-  let canvas;
-  if (info.shape === 'helm_beret') {
-    canvas = makePartCanvas(22, 24, (px) => {
-      px(3, 3, 15, 7, ramp.deep);
-      px(4, 4, 13, 5, ramp.mid);
-      px(5, 4, 8, 2, ramp.highlight);
-      px(4, 8, 14, 2, ramp.deep);
-      px(5, 8, 12, 1, trim);
-      px(16, 1, 2, 6, trim);
-      px(17, 1, 2, 2, '#ffffff');
-    });
-  } else if (info.shape === 'helm_crown') {
-    canvas = makePartCanvas(22, 24, (px) => {
-      px(4, 6, 14, 4, ramp.deep);
-      px(5, 7, 12, 2, ramp.mid);
-      px(6, 7, 10, 1, ramp.highlight);
-      px(5, 3, 2, 4, ramp.highlight);
-      px(10, 2, 2, 5, ramp.highlight);
-      px(15, 3, 2, 4, ramp.highlight);
-      px(10, 6, 2, 3, trim);
-      px(10, 6, 1, 1, '#ffffff');
-    });
-  } else {
-    canvas = buildCrestedGreathelm(ramp, style.eye, info.rarity !== 'common' ? trim : null);
-  }
-
-  const part = {
-    canvas,
-    pivotX: 11,
-    pivotY: 18,
-    replacesHead: info.shape === 'helm_visored',
-  };
-  equippedGearPartCache.set(key, part);
-  return part;
-}
-
-function getEquippedGlovePart(item) {
-  const { info, pal, trim } = resolveGearVisualStyle(item);
-  const key = `ro_glove:${info.shape}:${info.paletteKey}:${info.rarity}`;
-  if (equippedGearPartCache.has(key)) return equippedGearPartCache.get(key);
-
-  const ramp = toGearRamp(pal, item);
-  const part = {
-    canvas: makePartCanvas(11, 15, (px) => {
-      px(2, 7, 7, 3, ramp.deep);
-      px(3, 7, 5, 1, trim);
-      px(2, 9, 7, 4, ramp.shadow);
-      px(3, 9, 5, 3, ramp.mid);
-      px(3, 9, 2, 2, ramp.highlight);
-    }),
-    pivotX: 5,
-    pivotY: 3,
-  };
-  equippedGearPartCache.set(key, part);
-  return part;
-}
-
-function getEquippedWeaponPart(item) {
-  const { info, pal, trim } = resolveGearVisualStyle(item);
-  const key = `ro_wpn:${info.shape}:${info.paletteKey}:${item?.name || ''}:${info.rarity}`;
-  if (equippedGearPartCache.has(key)) return equippedGearPartCache.get(key);
-
-  const ramp = toGearRamp(pal, item);
-  let part;
-  if (info.shape === 'wpn_bow') {
-    part = {
-      canvas: makePartCanvas(18, 36, (px) => {
-        px(4, 3, 1, 30, '#e2e8f0');
-        px(5, 2, 4, 3, ramp.deep);
-        px(8, 4, 4, 6, ramp.mid);
-        px(11, 8, 4, 18, ramp.mid);
-        px(12, 9, 2, 10, ramp.highlight);
-        px(12, 15, 4, 6, trim);
-        px(8, 25, 4, 6, ramp.shadow);
-        px(5, 30, 4, 3, ramp.deep);
-      }),
-      pivotX: 13,
-      pivotY: 18,
-    };
-  } else if (info.shape === 'wpn_spear') {
-    part = {
-      canvas: makePartCanvas(14, 40, (px) => {
-        px(5, 2, 4, 9, ramp.mid);
-        px(6, 2, 2, 8, ramp.highlight);
-        px(4, 11, 6, 2, trim);
-        px(6, 13, 2, 24, '#7c4a2d');
-        px(5, 37, 4, 2, trim);
-      }),
-      pivotX: 7,
-      pivotY: 27,
-    };
-  } else if (info.shape === 'wpn_staff') {
-    part = {
-      canvas: makePartCanvas(16, 40, (px) => {
-        px(4, 2, 8, 8, ramp.deep);
-        px(5, 3, 6, 6, ramp.mid);
-        px(6, 4, 4, 4, trim);
-        px(6, 4, 2, 2, '#ffffff');
-        px(7, 10, 2, 27, '#4a2b13');
-        px(6, 14, 4, 2, trim);
-      }),
-      pivotX: 8,
-      pivotY: 27,
-    };
-  } else if (info.shape === 'wpn_axe') {
-    part = {
-      canvas: makePartCanvas(24, 24, (px) => {
-        px(4, 4, 3, 3, '#78350f');
-        for (let i = 0; i < 12; i++) {
-          px(6 + i, 6 + i, 2, 2, '#7c4a2d');
-        }
-        px(12, 11, 8, 9, ramp.mid);
-        px(15, 13, 4, 6, ramp.highlight);
-        px(17, 14, 2, 4, trim);
-      }),
-      pivotX: 6,
-      pivotY: 6,
-    };
-  } else if (info.shape === 'wpn_mace' || info.shape === 'wpn_scepter') {
-    part = {
-      canvas: makePartCanvas(24, 24, (px) => {
-        for (let i = 0; i < 10; i++) {
-          px(5 + i, 5 + i, 2, 2, '#7c4a2d');
-        }
-        px(12, 12, 8, 8, ramp.shadow);
-        px(13, 13, 6, 6, ramp.mid);
-        px(14, 14, 4, 3, ramp.highlight);
-        px(15, 15, 2, 2, trim);
-      }),
-      pivotX: 6,
-      pivotY: 6,
-    };
-  } else if (info.shape === 'wpn_dagger' || info.shape === 'wpn_wand') {
-    part = {
-      canvas: makePartCanvas(20, 20, (px) => {
-        px(4, 4, 2, 2, '#78350f');
-        px(5, 5, 3, 3, trim);
-        for (let i = 0; i < 8; i++) {
-          px(7 + i, 7 + i, 2, 2, ramp.mid);
-          px(7 + i, 7 + i, 1, 1, ramp.highlight);
-        }
-      }),
-      pivotX: 5,
-      pivotY: 5,
-    };
-  } else {
-    part = buildDiagonalSwordPart(ramp, GOLD_RAMP);
-  }
-
-  equippedGearPartCache.set(key, part);
-  return part;
-}
-
-function getEquippedOffHandPart(item) {
-  const { info, pal, trim } = resolveGearVisualStyle(item);
-  const key = `ro_oh:${info.shape}:${info.paletteKey}:${info.rarity}`;
-  if (equippedGearPartCache.has(key)) return equippedGearPartCache.get(key);
-
-  const ramp = toGearRamp(pal, item);
-  let part;
-  if (info.shape === 'oh_quiver') {
-    part = {
-      canvas: makePartCanvas(14, 22, (px) => {
-        px(4, 5, 6, 14, ramp.shadow);
-        px(5, 6, 4, 12, ramp.mid);
-        px(3, 2, 2, 4, trim);
-        px(6, 1, 2, 5, ramp.highlight);
-        px(9, 2, 2, 4, trim);
-      }),
-      pivotX: 7,
-      pivotY: 11,
-    };
-  } else if (info.shape === 'oh_tome') {
-    part = {
-      canvas: makePartCanvas(16, 20, (px) => {
-        px(3, 3, 10, 14, ramp.shadow);
-        px(4, 4, 8, 12, ramp.mid);
-        px(6, 7, 4, 6, trim);
-        px(11, 5, 2, 10, '#f8fafc');
-      }),
-      pivotX: 8,
-      pivotY: 10,
-    };
-  } else if (info.shape === 'oh_orb' || info.shape === 'oh_focus') {
-    part = {
-      canvas: makePartCanvas(14, 16, (px) => {
-        px(3, 3, 8, 10, ramp.shadow);
-        px(4, 4, 6, 8, ramp.mid);
-        px(5, 5, 3, 3, ramp.highlight);
-        px(5, 5, 1, 1, '#ffffff');
-      }),
-      pivotX: 7,
-      pivotY: 8,
-    };
-  } else {
-    part = {
-      canvas: buildShieldPart(ramp, info.rarity !== 'common' ? trim : null),
-      pivotX: 9,
-      pivotY: 11,
-    };
-  }
-
-  equippedGearPartCache.set(key, part);
-  return part;
-}
 
 function drawPixelDot(ctx, px, py, size, col, outline = '#090a10') {
   const x = Math.round(px);
@@ -1813,23 +1080,83 @@ function drawPixelHitSparks(ctx, spec, scaleRatio) {
   }
 }
 
-function drawAnchoredGearSprite(ctx, spriteKey, anchor, drawX, drawTopY, drawW, drawH, useFlash, item = null) {
+function resolveGlovePalette(item) {
+  const name = (item?.name || '').toLowerCase();
+  const variant = item?.variant || 'base';
+  if (variant === 'pyro') return { main: '#f97316', hi: '#fde047', rim: '#7c2d12' };
+  if (variant === 'cryo') return { main: '#38bdf8', hi: '#e0f2fe', rim: '#0c4a6e' };
+  if (variant === 'arcane') return { main: '#a855f7', hi: '#f3e8ff', rim: '#4c1d95' };
+  if (variant === 'venom') return { main: '#22c55e', hi: '#dcfce7', rim: '#14532d' };
+  if (name.includes('silk') || name.includes('spell') || name.includes('wrap')) {
+    return { main: '#9333ea', hi: '#f5d0fe', rim: '#3b0764' };
+  }
+  if (name.includes('bracer') || name.includes('marksman') || name.includes('leather')) {
+    return { main: '#92400e', hi: '#fbbf24', rim: '#451a03' };
+  }
+  return { main: '#94a3b8', hi: '#f1f5f9', rim: '#334155' };
+}
+
+function drawGloveCuffs(ctx, handAnchor, drawX, drawTopY, drawW, drawH, useFlash, gloveItem) {
+  if (!handAnchor || !gloveItem) return;
+  const pal = resolveGlovePalette(gloveItem);
+  const unit = Math.max(1, Math.round((drawH / 160) * 1.4));
+  const w = Math.max(4, Math.round(unit * 4.2));
+  const h = Math.max(3, Math.round(unit * 3.0));
+  for (const hPos of [handAnchor.main, handAnchor.off]) {
+    if (!hPos) continue;
+    const cx = drawX + Math.round(hPos.fx * drawW);
+    const cy = drawTopY + Math.round(hPos.fy * drawH);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = useFlash ? '#ffffff' : OUTLINE;
+    ctx.fillRect(-Math.floor(w / 2) - 1, -Math.floor(h / 2) - 1, w + 2, h + 2);
+    ctx.fillStyle = useFlash ? '#ffffff' : pal.rim;
+    ctx.fillRect(-Math.floor(w / 2), -Math.floor(h / 2), w, h);
+    ctx.fillStyle = useFlash ? '#ffffff' : pal.main;
+    ctx.fillRect(-Math.floor(w / 2), -Math.floor(h / 2), w, Math.max(1, h - 1));
+    ctx.fillStyle = useFlash ? '#ffffff' : pal.hi;
+    ctx.fillRect(-Math.floor(w / 2) + 1, -Math.floor(h / 2), Math.max(1, w - 2), 1);
+    ctx.restore();
+  }
+}
+
+function drawAnchoredGearSprite(
+  ctx,
+  spriteKey,
+  anchor,
+  drawX,
+  drawTopY,
+  drawW,
+  drawH,
+  useFlash,
+  item = null,
+  opts = null
+) {
   if (!anchor || !spriteKey) return;
   const wEntry = getLoadedWeaponSprite(spriteKey);
   if (!wEntry) return;
   const meta = GEAR_SPRITE_META[spriteKey] || { gx: 0.20, gy: 0.80, scale: 0.92 };
   const tinted = !useFlash ? getTintedGearCanvas(wEntry, item) : null;
   const wImg = useFlash && wEntry.flashCanvas ? wEntry.flashCanvas : tinted || wEntry.img;
-  const scale = (drawH / 160) * (meta.scale || 0.92);
+  const scaleMult = opts?.scaleMult ?? 1;
+  const scale = (drawH / 160) * (meta.scale || 0.92) * scaleMult;
   const ww = Math.max(8, Math.round(wEntry.img.naturalWidth * scale));
   const wh = Math.max(8, Math.round(wEntry.img.naturalHeight * scale));
-  const hx = drawX + Math.round(anchor.fx * drawW);
-  const hy = drawTopY + Math.round(anchor.fy * drawH);
+  const hx = drawX + Math.round(anchor.fx * drawW) + Math.round(opts?.dxPx || 0);
+  const hy = drawTopY + Math.round(anchor.fy * drawH) + Math.round(opts?.dyPx || 0);
+
+  let flipX = Boolean(opts?.forceFlipX);
+  const baseFlip = Boolean(opts?.baseFlip);
+  if (meta.facing === 'right' && baseFlip) flipX = !flipX;
+  else if (meta.facing === 'left' && !baseFlip) flipX = !flipX;
+
+  const rot = (anchor.rot || 0) + (opts?.rotOffset || 0);
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.translate(hx, hy);
-  if (anchor.rot) ctx.rotate(anchor.rot);
+  if (rot) ctx.rotate(rot);
+  if (flipX) ctx.scale(-1, 1);
   ctx.drawImage(wImg, Math.round(-ww * meta.gx), Math.round(-wh * meta.gy), ww, wh);
   ctx.restore();
 }
@@ -1864,22 +1191,22 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
   const frameIndex = frameCount > 1 ? rawIdx % frameCount : 0;
   const sxSlice = frameIndex * frameW;
 
-  // Crisp discrete integer anchor offsets only (zero jelly squash/stretch or rubber tilt)
+  // Crisp discrete integer anchor offsets kept firmly grounded on the floor
   let ox = 0;
   let oy = 0;
   if (pose.state === 'idle') {
-    oy = Math.floor(tClock / 0.52) % 2 === 1 ? 1 : 0;
+    oy = 0;
   } else if (pose.state === 'walk') {
     if (pose.strideStep === 0) ox = -1;
-    else if (pose.strideStep === 1) oy = -2;
+    else if (pose.strideStep === 1) oy = -1;
     else if (pose.strideStep === 2) ox = 1;
-    else oy = -2;
+    else oy = -1;
   } else if (pose.state === 'windup') {
     ox = poseInput?.motionAction === 'cast' ? -2 : -3;
     oy = 1;
   } else if (pose.state === 'cast') {
     ox = 2;
-    oy = -2;
+    oy = -1;
   } else if (pose.state === 'attack' || pose.state === 'strike') {
     ox = 4;
     oy = 0;
@@ -1887,36 +1214,37 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
     ox = pose.t < 0.55 ? 2 : 0;
   } else if (pose.state === 'dash') {
     ox = 3;
-    oy = -2;
+    oy = -1;
   } else if (pose.state === 'hit') {
     ox = -4;
     oy = 0;
   } else if (pose.state === 'stun') {
     ox = Math.floor(tClock / 0.14) % 2 === 0 ? -1 : 1;
-    oy = 1;
+    oy = 0;
   }
 
   const scaledOx = Math.round(ox * scaleRatio);
   const scaledOy = Math.round(oy * scaleRatio);
-  const liftPx = Math.max(0, -oy) + (pose.zHeight || 0);
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 
-  // Stationary grounded floor contact shadow directly beneath stance
+  // Grounded two-layer floor contact shadow directly beneath the hero's boots
   if (options.drawShadow !== false) {
-    const shadowScale = Math.max(0.65, 1 - Math.max(0, (pose.zHeight || 0) + Math.max(0, -oy - 1)) * 0.015);
-    ctx.fillStyle = 'rgba(8, 6, 12, 0.46)';
+    const shadowScale = Math.max(0.68, 1 - Math.max(0, (pose.zHeight || 0) + Math.max(0, -oy)) * 0.015);
+    const outerRx = Math.max(12, Math.round(sizePx * 0.27 * shadowScale));
+    const outerRy = Math.max(5, Math.round(sizePx * 0.105 * shadowScale));
+    const innerRx = Math.max(9, Math.round(sizePx * 0.20 * shadowScale));
+    const innerRy = Math.max(4, Math.round(sizePx * 0.072 * shadowScale));
+
+    ctx.fillStyle = 'rgba(6, 5, 10, 0.28)';
     ctx.beginPath();
-    ctx.ellipse(
-      x,
-      y + 2,
-      Math.round(sizePx * spec.shadowWidthFrac * shadowScale),
-      Math.round(sizePx * 0.15 * shadowScale),
-      0,
-      0,
-      Math.PI * 2
-    );
+    ctx.ellipse(x + 1, y + 1, outerRx, outerRy, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = 'rgba(4, 3, 8, 0.58)';
+    ctx.beginPath();
+    ctx.ellipse(x, y, innerRx, innerRy, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
@@ -1941,27 +1269,62 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
     ctx.save();
     if (spec.baseFlip) ctx.scale(-1, 1);
     const drawX = -Math.round(drawW * spec.footFracX);
-    const drawTopY = -drawH + 2;
+    // Sink the 3/4 stance slightly so both front and rear soles press directly into the contact shadow
+    const groundSinkPx = options.drawShadow !== false ? Math.round(drawH * 0.07) : 2;
+    const drawTopY = -drawH + groundSinkPx;
     const srcImg = useFlash && entry.flashCanvas ? entry.flashCanvas : img;
     const handAnchor = spec.handAnchors?.[frameIndex] || null;
     const headAnchor = spec.headAnchors?.[frameIndex] || null;
+    const torsoAnchor = spec.torsoAnchors?.[frameIndex] || null;
+    const amuletAnchor = spec.amuletAnchors?.[frameIndex] || null;
+    const backAnchor = spec.backAnchors?.[frameIndex] || null;
     const hasEqObj = Boolean(eq && typeof eq === 'object');
     const mainItem = hasEqObj ? eq.MainHand || null : null;
     const offItem = hasEqObj ? eq.OffHand || null : null;
     const helmItem = hasEqObj ? eq.Helmet || null : null;
+    const chestItem = hasEqObj ? eq.Chest || null : null;
+    const amuletItem = hasEqObj ? eq.Amulet || null : null;
+    const gloveItem = hasEqObj ? eq.Gloves || null : null;
 
     const showMainWeapon = Boolean(handAnchor?.main && (hasEqObj ? mainItem : true));
-    const showOffWeapon = Boolean(handAnchor?.off && (hasEqObj ? offItem : true));
+    const showOffWeapon = Boolean((handAnchor?.off || backAnchor) && (hasEqObj ? offItem : true));
     const showHelmet = Boolean(headAnchor && helmItem);
+    const showChest = Boolean(torsoAnchor && chestItem);
+    const showAmulet = Boolean(amuletAnchor && amuletItem);
 
     const mainKey = showMainWeapon ? resolveEquippedGearSpriteKey(mainItem, 'MainHand', classId) : null;
     const offKey = showOffWeapon ? resolveEquippedGearSpriteKey(offItem, 'OffHand', classId) : null;
-    const offMeta = offKey ? GEAR_SPRITE_META[offKey] : null;
-    const offInFront = Boolean(offMeta?.isShield || handAnchor?.off?.behind === false);
+    const helmKey = showHelmet ? resolveEquippedGearSpriteKey(helmItem, 'Helmet', classId) : null;
+    const chestKey = showChest ? resolveEquippedGearSpriteKey(chestItem, 'Chest', classId) : null;
+    const amuletKey = showAmulet ? resolveEquippedGearSpriteKey(amuletItem, 'Amulet', classId) : null;
 
-    if (showOffWeapon && !offInFront) {
-      drawAnchoredGearSprite(ctx, offKey, handAnchor.off, drawX, drawTopY, drawW, drawH, useFlash, offItem);
+    const offMeta = offKey ? GEAR_SPRITE_META[offKey] : null;
+    const isBackOffhand = Boolean(offMeta?.isBack);
+    const offInFront = Boolean(!isBackOffhand && (offMeta?.isShield || offMeta?.isUpright || handAnchor?.off?.behind === false));
+    // If Warrior (or another shield-default class) dual-wields a 1H sword/axe in OffHand, angle it outward like a held weapon
+    const offRotOffset =
+      offKey && !offMeta?.isUpright && !offMeta?.isBack && (handAnchor?.off?.rot || 0) === 0
+        ? spec.baseFlip
+          ? 1.65
+          : -1.45
+        : 0;
+    const offFloatDy = offMeta?.isFloating ? Math.round(Math.sin(tClock * 3.6) * 2 * scaleRatio) : 0;
+
+    // 1. Back-mounted quiver or behind-body offhand
+    if (showOffWeapon && isBackOffhand && backAnchor) {
+      drawAnchoredGearSprite(ctx, offKey, backAnchor, drawX, drawTopY, drawW, drawH, useFlash, offItem, {
+        baseFlip: spec.baseFlip,
+        forceFlipX: true,
+      });
+    } else if (showOffWeapon && !offInFront && handAnchor?.off) {
+      drawAnchoredGearSprite(ctx, offKey, handAnchor.off, drawX, drawTopY, drawW, drawH, useFlash, offItem, {
+        baseFlip: spec.baseFlip,
+        rotOffset: offRotOffset,
+        dyPx: offFloatDy,
+      });
     }
+
+    // 2. Hero base sprite frame
     ctx.drawImage(
       srcImg,
       sxSlice,
@@ -1973,14 +1336,48 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
       drawW,
       drawH
     );
-    if (showHelmet) {
-      drawAnchoredGearSprite(ctx, 'helm_iron', headAnchor, drawX, drawTopY, drawW, drawH, useFlash, helmItem);
+
+    // 3. Chest armor overlay
+    if (showChest && chestKey) {
+      drawAnchoredGearSprite(ctx, chestKey, torsoAnchor, drawX, drawTopY, drawW, drawH, useFlash, chestItem, {
+        baseFlip: spec.baseFlip,
+        scaleMult: spec.chestScale || 1,
+      });
     }
-    if (showMainWeapon) {
-      drawAnchoredGearSprite(ctx, mainKey, handAnchor.main, drawX, drawTopY, drawW, drawH, useFlash, mainItem);
+
+    // 4. Amulet pendant at neckline
+    if (showAmulet && amuletKey) {
+      drawAnchoredGearSprite(ctx, amuletKey, amuletAnchor, drawX, drawTopY, drawW, drawH, useFlash, amuletItem, {
+        baseFlip: spec.baseFlip,
+      });
     }
-    if (showOffWeapon && offInFront) {
-      drawAnchoredGearSprite(ctx, offKey, handAnchor.off, drawX, drawTopY, drawW, drawH, useFlash, offItem);
+
+    // 5. Helmet / Beret / Crown / Bone Diadem
+    if (showHelmet && helmKey) {
+      drawAnchoredGearSprite(ctx, helmKey, headAnchor, drawX, drawTopY, drawW, drawH, useFlash, helmItem, {
+        baseFlip: spec.baseFlip,
+      });
+    }
+
+    // 6. Gloves wrist cuffs
+    if (gloveItem) {
+      drawGloveCuffs(ctx, handAnchor, drawX, drawTopY, drawW, drawH, useFlash, gloveItem);
+    }
+
+    // 7. MainHand weapon
+    if (showMainWeapon && mainKey) {
+      drawAnchoredGearSprite(ctx, mainKey, handAnchor.main, drawX, drawTopY, drawW, drawH, useFlash, mainItem, {
+        baseFlip: spec.baseFlip,
+      });
+    }
+
+    // 8. Foreground OffHand (Shield / Aegis / Focus / Grimoire / Relic / Dual-wield)
+    if (showOffWeapon && offInFront && handAnchor?.off) {
+      drawAnchoredGearSprite(ctx, offKey, handAnchor.off, drawX, drawTopY, drawW, drawH, useFlash, offItem, {
+        baseFlip: spec.baseFlip,
+        rotOffset: offRotOffset,
+        dyPx: offFloatDy,
+      });
     }
     ctx.restore();
 
@@ -1995,8 +1392,6 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
         (pose.state === 'recover' && pose.t < 0.35 && poseInput?.motionAction !== 'backstep')
       ) {
         drawPixelCombatActionCue(ctx, spec, scaleRatio, pose, poseInput);
-      } else if (pose.state === 'idle' && Math.floor(tClock * 2.0) % 4 === 0) {
-        drawPixelDot(ctx, 18 * scaleRatio, -58 * scaleRatio, 1, spec.vfx.bright, spec.vfx.outline);
       }
     } else if (useFlash && (pose.state === 'hit' || pose.hitFlash)) {
       drawPixelHitSparks(ctx, spec, scaleRatio);
@@ -2027,252 +1422,33 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
 }
 
 /**
- * Draws the reference-guided 3/4 isometric Ragnarok Online × Diablo III hero rig
- * with integer-snapped pixel scaling (imageSmoothingEnabled = false), modular 7-slot
- * equipment attachments, grounded contact shadow, and clean non-wobbly poses.
+ * Draws the 3/4 isometric pixel-art hero sprite strip with integer-snapped
+ * scaling (imageSmoothingEnabled = false), 7-slot visual equipment overlays,
+ * grounded contact shadow, and combat VFX cues.
  */
 export function drawHeroArticulated(ctx, classId, poseInput = {}, eq = null, options = {}) {
   const id = classId === 'hero' ? 'warrior' : (classId || 'warrior');
   const pose = computeHeroPose(poseInput, options.time || 0, options);
 
   warmHeroRefSprites();
-  const hasMultiFrameStrip = Boolean(HERO_REF_SPECS[id]?.frames > 1 && HERO_REF_SPRITE_URLS[id]);
-
-  if (hasMultiFrameStrip && HERO_VISUAL_CONFIG.useReferenceSprites) {
-    const refEntry = getLoadedHeroRefSprite(id);
-    if (refEntry) {
-      drawHeroReferenceSprite(ctx, id, pose, poseInput, options, refEntry, eq);
-      return;
-    }
-  }
-
-  if (HERO_VISUAL_CONFIG.useProceduralRig128 && options.entity?.rigProfile && options.entity?.rigAnim) {
-    const sizePx = options.sizePx || Math.round(62 * HERO_RENDER_SCALE); // 101px default
-    const zoom = sizePx / 101;
-    renderEntityRig(ctx, options.entity, options.x || 0, options.y || 0, zoom, 2, {
-      drawShadow: options.drawShadow,
-      stealth: pose.stealth,
-      stun: pose.state === 'stun',
-      dash: pose.state === 'dash',
-      time: options.time || 0,
-    });
+  const refEntry = getLoadedHeroRefSprite(id);
+  if (refEntry) {
+    drawHeroReferenceSprite(ctx, id, pose, poseInput, options, refEntry, eq);
     return;
   }
 
-  const enableGearLayers = Boolean(options.dynamicGearLayering ?? HERO_VISUAL_CONFIG.dynamicGearLayering);
-
-  if (!enableGearLayers && HERO_VISUAL_CONFIG.useReferenceSprites && HERO_REF_SPRITE_URLS[id]) {
-    const refEntry = getLoadedHeroRefSprite(id);
-    if (refEntry) {
-      drawHeroReferenceSprite(ctx, id, pose, poseInput, options, refEntry, eq);
-      return;
-    }
-  }
-
-  const rig = getHeroPartRig(id);
-  const activeEq = enableGearLayers ? eq : null;
-  const sizePx = options.sizePx || Math.round(62 * HERO_RENDER_SCALE); // 101px default
-  const scale = sizePx >= 76 ? Math.max(1, Math.round(sizePx / 50)) : sizePx / 50;
-  const x = Math.round(options.x || 0);
-  const y = Math.round(options.y || 0);
-
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-
-  // Grounded contact shadow directly under boots (independent of body tilt/stretch)
+  // Brief grounded shadow placeholder while the PNG strip finishes loading
   if (options.drawShadow !== false) {
-    const shadowScale = Math.max(0.55, 1 - (pose.hop + pose.zHeight) * 0.02);
-    ctx.fillStyle = 'rgba(8, 6, 12, 0.46)';
+    const sizePx = options.sizePx || Math.round(62 * HERO_RENDER_SCALE);
+    const x = Math.round(options.x || 0);
+    const y = Math.round(options.y || 0);
+    ctx.save();
+    ctx.fillStyle = 'rgba(8, 6, 12, 0.42)';
     ctx.beginPath();
-    ctx.ellipse(
-      x,
-      y + 2,
-      Math.round(sizePx * 0.34 * shadowScale),
-      Math.round(sizePx * 0.16 * shadowScale),
-      0,
-      0,
-      Math.PI * 2
-    );
+    ctx.ellipse(x, y + 2, Math.round(sizePx * 0.3), Math.round(sizePx * 0.14), 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
   }
-
-  const drawRigLayers = (targetCtx, originX, originY) => {
-    targetCtx.save();
-    targetCtx.imageSmoothingEnabled = false;
-    targetCtx.translate(Math.round(originX), Math.round(originY));
-    if (pose.bodyRot) targetCtx.rotate(pose.bodyRot);
-    targetCtx.scale((pose.flip ? -1 : 1) * pose.sx, pose.sy);
-
-    const drawPart = (part, ox = 0, oy = 0, rot = 0) => {
-      if (!part) return;
-      targetCtx.save();
-      targetCtx.translate(
-        Math.round((part.x - 26 + ox) * scale),
-        Math.round((part.y - 50 + oy) * scale)
-      );
-      if (rot) targetCtx.rotate(rot);
-      targetCtx.drawImage(
-        part.canvas,
-        Math.round(-part.pivotX * scale),
-        Math.round(-part.pivotY * scale),
-        Math.round(part.canvas.width * scale),
-        Math.round(part.canvas.height * scale)
-      );
-      targetCtx.restore();
-    };
-
-    const drawGearOverlay = (anchorPart, gearPart, ox = 0, oy = 0, rot = 0) => {
-      if (!anchorPart || !gearPart) return;
-      targetCtx.save();
-      targetCtx.translate(
-        Math.round((anchorPart.x - 26 + ox) * scale),
-        Math.round((anchorPart.y - 50 + oy) * scale)
-      );
-      if (rot) targetCtx.rotate(rot);
-      targetCtx.drawImage(
-        gearPart.canvas,
-        Math.round(-gearPart.pivotX * scale),
-        Math.round(-gearPart.pivotY * scale),
-        Math.round(gearPart.canvas.width * scale),
-        Math.round(gearPart.canvas.height * scale)
-      );
-      targetCtx.restore();
-    };
-
-    const ohItem = activeEq?.OffHand;
-    const mhItem = activeEq?.MainHand;
-    const quiverOnBack = ohItem && ohItem.subtype === 'Quiver' && mhItem?.subtype === 'Bow';
-
-    // 1. Billowing Split Cloak (plus back-mounted Quiver when Bow is equipped)
-    drawPart(rig.cloak, pose.cloakOx + pose.bodyOx, pose.bodyOy);
-    if (quiverOnBack) {
-      drawGearOverlay(
-        rig.torso,
-        getEquippedOffHandPart(ohItem),
-        -4 + pose.cloakOx + pose.bodyOx,
-        -2 + pose.bodyOy,
-        -0.3
-      );
-    }
-
-    // 2. Far-side Main Arm & Angled Main-Hand Weapon (behind torso/pauldron in 3/4 stance)
-    drawPart(rig.mainArm, pose.bodyOx, pose.bodyOy, pose.mainArmRot);
-    if (activeEq?.Gloves) {
-      drawGearOverlay(rig.mainArm, getEquippedGlovePart(activeEq.Gloves), pose.bodyOx, pose.bodyOy, pose.mainArmRot);
-    }
-    if (mhItem) {
-      drawGearOverlay(
-        rig.mainHand,
-        getEquippedWeaponPart(mhItem),
-        pose.weaponOx + pose.bodyOx,
-        pose.weaponOy + pose.bodyOy,
-        pose.weaponRot
-      );
-    } else {
-      drawPart(rig.mainHand, pose.weaponOx + pose.bodyOx, pose.weaponOy + pose.bodyOy, pose.weaponRot);
-    }
-
-    // 3. Staggered 3/4 Legs & Boots (rear right leg first, then front left leg)
-    if (activeEq?.Boots) {
-      drawGearOverlay(rig.legR, getEquippedBootPart(activeEq.Boots, true), pose.legROx, pose.legROy);
-      drawGearOverlay(rig.legL, getEquippedBootPart(activeEq.Boots, false), pose.legLOx, pose.legLOy);
-    } else {
-      drawPart(rig.legR, pose.legROx, pose.legROy);
-      drawPart(rig.legL, pose.legLOx, pose.legLOy);
-    }
-
-    // 4. Sculpted 3/4 Torso, Integrated Gorget, Overlapping Pauldrons, Belt & Tabard
-    if (activeEq?.Chest) {
-      drawGearOverlay(rig.torso, getEquippedChestPart(activeEq.Chest, id), pose.bodyOx, pose.bodyOy);
-    } else {
-      drawPart(rig.torso, pose.bodyOx, pose.bodyOy);
-    }
-    if (activeEq?.Amulet) {
-      const { pal, rar } = resolveGearVisualStyle(activeEq.Amulet);
-      const ax = rig.torso.x - 26 + pose.bodyOx;
-      const ay = rig.torso.y - 50 + pose.bodyOy;
-      targetCtx.fillStyle = '#fde047';
-      targetCtx.fillRect(Math.round((ax - 4) * scale), Math.round((ay - 6) * scale), Math.round(2 * scale), Math.round(1 * scale));
-      targetCtx.fillRect(Math.round((ax + 2) * scale), Math.round((ay - 6) * scale), Math.round(2 * scale), Math.round(1 * scale));
-      targetCtx.fillRect(Math.round((ax - 3) * scale), Math.round((ay - 5) * scale), Math.round(6 * scale), Math.round(1 * scale));
-      targetCtx.fillStyle = OUTLINE;
-      targetCtx.fillRect(Math.round((ax - 2) * scale), Math.round((ay - 4) * scale), Math.round(4 * scale), Math.round(4 * scale));
-      targetCtx.fillStyle = activeEq.Amulet.variant && activeEq.Amulet.variant !== 'base' ? pal.mid : rar.color;
-      targetCtx.fillRect(Math.round((ax - 1) * scale), Math.round((ay - 3) * scale), Math.round(2 * scale), Math.round(2 * scale));
-      if (Math.sin((options.time || 0) * 4.2) > 0.15) {
-        targetCtx.fillStyle = '#ffffff';
-        targetCtx.fillRect(Math.round((ax - 1) * scale), Math.round((ay - 3) * scale), Math.round(1 * scale), Math.round(1 * scale));
-      }
-    }
-
-    // 5. Tall Sculpted 3/4 Head / Greathelm (anchored solidly into gorget: zero neck gap)
-    if (activeEq?.Helmet) {
-      const helmPart = getEquippedHelmetPart(activeEq.Helmet, id);
-      if (helmPart.replacesHead) {
-        drawGearOverlay(rig.head, helmPart, pose.bodyOx, pose.bodyOy);
-      } else {
-        drawPart(rig.head, pose.bodyOx, pose.bodyOy);
-        drawGearOverlay(rig.head, helmPart, pose.bodyOx, pose.bodyOy);
-      }
-    } else {
-      drawPart(rig.head, pose.bodyOx, pose.bodyOy);
-    }
-
-    // 6. Foreground Off-Hand Arm & Beveled 3/4 Shield / Off-Hand
-    drawPart(rig.offHandArm, pose.bodyOx, pose.bodyOy, pose.offArmRot);
-    if (activeEq?.Gloves) {
-      drawGearOverlay(rig.offHandArm, getEquippedGlovePart(activeEq.Gloves), pose.bodyOx, pose.bodyOy, pose.offArmRot);
-    }
-    if (ohItem && !quiverOnBack) {
-      drawGearOverlay(
-        rig.offHand,
-        getEquippedOffHandPart(ohItem),
-        pose.offhandOx + pose.bodyOx,
-        pose.offhandOy + pose.bodyOy,
-        pose.offhandRot
-      );
-    } else {
-      drawPart(rig.offHand, pose.offhandOx + pose.bodyOx, pose.offhandOy + pose.bodyOy, pose.offhandRot);
-    }
-
-    targetCtx.restore();
-  };
-
-  if (pose.stealth) ctx.globalAlpha = 0.55;
-  const drawY = Math.round(y - (pose.hop + pose.zHeight) * scale);
-
-  if (pose.hitFlash) {
-    const pad = Math.ceil(sizePx * 1.7);
-    const scratch = getFlashScratchCanvas(pad, pad);
-    const sctx = scratch.getContext('2d', { willReadFrequently: true });
-    sctx.imageSmoothingEnabled = false;
-    sctx.clearRect(0, 0, pad, pad);
-    drawRigLayers(sctx, pad * 0.5, pad * 0.85);
-    sctx.save();
-    sctx.globalCompositeOperation = 'source-in';
-    sctx.fillStyle = '#ffffff';
-    sctx.fillRect(0, 0, pad, pad);
-    sctx.restore();
-    ctx.drawImage(scratch, 0, 0, pad, pad, Math.round(x - pad * 0.5), Math.round(drawY - pad * 0.85), pad, pad);
-  } else {
-    drawRigLayers(ctx, x, drawY);
-  }
-
-  // Orbiting pixel stun stars when stunned
-  if (pose.state === 'stun') {
-    const t = options.time || 0;
-    for (let i = 0; i < 2; i++) {
-      const a = t * 5.2 + i * Math.PI;
-      const sx = Math.round(x + Math.cos(a) * 11 * scale);
-      const sy = Math.round(drawY - 46 * scale + Math.sin(a) * 3 * scale);
-      ctx.fillStyle = OUTLINE;
-      ctx.fillRect(sx - 2, sy - 2, 5, 5);
-      ctx.fillStyle = i === 0 ? '#fde047' : '#ffffff';
-      ctx.fillRect(sx - 1, sy - 1, 3, 3);
-    }
-  }
-
-  ctx.restore();
 }
 
 /**
@@ -2284,54 +1460,35 @@ export function drawHeroThumb(canvas, classId) {
   if (!ctx) return;
 
   const id = classId === 'hero' ? 'warrior' : (classId || 'warrior');
-  const hasMultiFrameStrip = Boolean(HERO_REF_SPECS[id]?.frames > 1 && HERO_REF_SPRITE_URLS[id]);
-  if (HERO_VISUAL_CONFIG.useProceduralRig128 && !hasMultiFrameStrip) {
-    drawProceduralHeroThumb(canvas, id);
-    return;
-  }
-
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.imageSmoothingEnabled = false;
 
-  if (HERO_VISUAL_CONFIG.useReferenceSprites && HERO_REF_SPRITE_URLS[id]) {
-    const refEntry = getLoadedHeroRefSprite(id);
-    if (refEntry) {
-      const img = refEntry.img;
-      const spec = HERO_REF_SPECS[id];
-      const { frameW, frameH } = resolveSpriteFrameLayout(refEntry, spec);
-      const pad = 4;
-      const availW = Math.max(12, canvas.width - pad * 2);
-      const availH = Math.max(12, canvas.height - pad * 2);
-      const fit = Math.min(availW / frameW, availH / frameH);
-      const dw = Math.max(1, Math.round(frameW * fit));
-      const dh = Math.max(1, Math.round(frameH * fit));
-      const dx = Math.floor((canvas.width - dw) / 2);
-      const dy = Math.floor((canvas.height - dh) / 2);
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      if (spec?.baseFlip) {
-        ctx.translate(canvas.width, 0);
-        ctx.scale(-1, 1);
-      }
-      ctx.drawImage(img, 0, 0, frameW, frameH, dx, dy, dw, dh);
-      ctx.restore();
-      return;
+  warmHeroRefSprites();
+  const refEntry = getLoadedHeroRefSprite(id);
+  if (refEntry) {
+    const img = refEntry.img;
+    const spec = HERO_REF_SPECS[id];
+    const { frameW, frameH } = resolveSpriteFrameLayout(refEntry, spec);
+    const pad = 4;
+    const availW = Math.max(12, canvas.width - pad * 2);
+    const availH = Math.max(12, canvas.height - pad * 2);
+    const fit = Math.min(availW / frameW, availH / frameH);
+    const dw = Math.max(1, Math.round(frameW * fit));
+    const dh = Math.max(1, Math.round(frameH * fit));
+    const dx = Math.floor((canvas.width - dw) / 2);
+    const dy = Math.floor((canvas.height - dh) / 2);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (spec?.baseFlip) {
+      ctx.translate(canvas.width, 0);
+      ctx.scale(-1, 1);
     }
-    queueHeroThumbCallback(id, () => {
-      drawHeroThumb(canvas, classId);
-    });
+    ctx.drawImage(img, 0, 0, frameW, frameH, dx, dy, dw, dh);
+    ctx.restore();
+    return;
   }
 
-  drawHeroArticulated(
-    ctx,
-    id,
-    { state: 'idle', time: 0 },
-    null,
-    {
-      x: Math.round(canvas.width / 2),
-      y: Math.round(canvas.height * 0.88),
-      sizePx: Math.max(18, Math.round(canvas.height * 0.72)),
-      drawShadow: false,
-    }
-  );
+  queueHeroThumbCallback(id, () => {
+    drawHeroThumb(canvas, classId);
+  });
 }

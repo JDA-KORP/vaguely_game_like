@@ -4,13 +4,16 @@
  */
 
 export const STATUS_DEFAULTS = Object.freeze({
-  bleed: 2.6,
+  bleed: 4.0,
   slow: 2.8,
   stun: 1.0,
   disorient: 3.5,
   taunt: 4.0,
   defDown: 4.5,
   defUp: 5.0,
+  bloodlust: 6.0,
+  marked: 5.5,
+  hex: 5.5,
   immunityBubble: 3.2,
   divineBlessing: 8.0,
 });
@@ -117,6 +120,10 @@ export function applyStatus(entity, statusType, duration) {
       if (!entity.activeBuffs) entity.activeBuffs = {};
       entity.activeBuffs.divineBlessing = Math.max(entity.activeBuffs.divineBlessing || 0, dur);
       break;
+    case 'bloodlust':
+      if (!entity.activeBuffs) entity.activeBuffs = {};
+      entity.activeBuffs.bloodlust = Math.max(entity.activeBuffs.bloodlust || 0, dur);
+      break;
     case 'immunityBubble':
     case 'bubble':
       entity.bubbleTimer = Math.max(entity.bubbleTimer || 0, dur);
@@ -132,6 +139,14 @@ export function applyStatus(entity, statusType, duration) {
       break;
     case 'weaken':
       entity.weakenTimer = Math.max(entity.weakenTimer || 0, dur);
+      break;
+    case 'marked':
+    case 'huntersMark':
+      entity.markedTimer = Math.max(entity.markedTimer || 0, dur);
+      break;
+    case 'hex':
+    case 'hexed':
+      entity.hexedTimer = Math.max(entity.hexedTimer || 0, dur);
       break;
     default:
       break;
@@ -164,12 +179,17 @@ export function tickStatuses(entity, dt, baseDotAtk = 10) {
   entity.weakenTimer = Math.max(0, (entity.weakenTimer || 0) - dt);
   entity.tauntTimer = Math.max(0, (entity.tauntTimer || 0) - dt);
   entity.bubbleTimer = Math.max(0, (entity.bubbleTimer || 0) - dt);
+  entity.markedTimer = Math.max(0, (entity.markedTimer || 0) - dt);
+  entity.hexedTimer = Math.max(0, (entity.hexedTimer || 0) - dt);
 
   if (entity.activeBuffs && entity.activeBuffs.ironWard > 0) {
     entity.activeBuffs.ironWard = Math.max(0, entity.activeBuffs.ironWard - dt);
   }
   if (entity.activeBuffs && entity.activeBuffs.divineBlessing > 0) {
     entity.activeBuffs.divineBlessing = Math.max(0, entity.activeBuffs.divineBlessing - dt);
+  }
+  if (entity.activeBuffs && entity.activeBuffs.bloodlust > 0) {
+    entity.activeBuffs.bloodlust = Math.max(0, entity.activeBuffs.bloodlust - dt);
   }
 
   if (entity.burnTimer > 0 || entity.poisonTimer > 0 || entity.bleedTimer > 0) {
@@ -239,23 +259,24 @@ export function computeHeroCombatStats({
   const pace = (activeBuffs?.pace || 0) > 0;
   const ironWard = (activeBuffs?.ironWard || 0) > 0;
   const aegis = (activeBuffs?.aegis || 0) > 0;
+  const bloodlust = (activeBuffs?.bloodlust || 0) > 0;
   const groupHpMult = classId === 'cleric' && inGroup ? 1.10 : 1.0;
   const allStatsPct = (activeBuffs?.divineBlessing || 0) > 0 ? 0.10 : 0;
   const allMult = 1 + allStatsPct;
 
   const finalMaxHp = Math.max(60, Math.round(maxHp * groupHpMult * allMult));
-  const finalAtk = Math.max(6, Math.round(atk * (rally ? 1.3 : 1.0) * allMult));
+  const finalAtk = Math.max(6, Math.round(atk * (rally ? 1.25 : 1.0) * allMult));
   const finalDef = Math.max(
     0,
-    Math.round(def * (rally ? 1.35 : 1.0) * (ironWard ? 1.35 : 1.0) * (aegis ? 1.35 : 1.0) * allMult)
+    Math.round(def * (rally ? 1.20 : 1.0) * (ironWard ? 1.35 : 1.0) * (aegis ? 1.35 : 1.0) * allMult)
   );
   const finalInt = Math.max(0, Math.round(int * allMult));
   const baseSpeed = Math.max(2.6, Math.min(6.4, 4.0 * (1 + speedPct / 100)));
-  const finalSpeed = +(baseSpeed * (pace ? 1.28 : 1.0) * allMult).toFixed(2);
+  const finalSpeed = +(baseSpeed * (pace ? 1.28 : 1.0) * (bloodlust ? 1.18 : 1.0) * allMult).toFixed(2);
   const finalAttackSpeed = +(
-    Math.max(0.5, 1.0 + attackSpeedPct / 100) * (pace ? 1.35 : 1.0) * allMult
+    Math.max(0.5, 1.0 + attackSpeedPct / 100) * (pace ? 1.35 : 1.0) * (bloodlust ? 1.30 : 1.0) * allMult
   ).toFixed(3);
-  const finalCrit = +Math.max(0.05, Math.min(0.75, (critPct / 100) * allMult)).toFixed(4);
+  const finalCrit = +Math.max(0.05, Math.min(0.75, ((critPct / 100) + (bloodlust ? 0.20 : 0)) * allMult)).toFixed(4);
   const finalCritDmg = +Math.max(1.5, 1.7 + critDmgPct / 100).toFixed(3);
   const finalRageGainMult = +Math.max(0.5, 1.0 + rageGainPct / 100).toFixed(3);
   const finalRageEfficiency = +Math.max(0, Math.min(0.45, rageEfficiencyPct / 100)).toFixed(3);
