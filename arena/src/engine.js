@@ -59,10 +59,28 @@ import {
   getWarriorSkillsForLoadout,
   getRangerSkillsForLoadout,
   getWitchSkillsForLoadout,
+  getClericSkillsForLoadout,
+  getAssassinSkillsForLoadout,
+  getNecromancerSkillsForLoadout,
+  getPaladinSkillsForLoadout,
 } from './skills.js';
 import { WARRIOR_LOADOUT_PRESETS, resolveWarriorLoadout } from './data/warriorBuild.js';
 import { RANGER_BUILD_PRESETS, resolveRangerLoadout } from './data/rangerBuild.js';
 import { WITCH_BUILD_PRESETS, resolveWitchLoadout } from './data/witchBuild.js';
+import { CLERIC_BUILD_PRESETS, resolveClericLoadout } from './data/clericBuild.js';
+import { ASSASSIN_BUILD_PRESETS, resolveAssassinLoadout } from './data/assassinBuild.js';
+import { NECROMANCER_BUILD_PRESETS, resolveNecromancerLoadout } from './data/necromancerBuild.js';
+import { PALADIN_BUILD_PRESETS, resolvePaladinLoadout } from './data/paladinBuild.js';
+import {
+  getClassSkillTree,
+  getTotalSkillPoints,
+  getSpentSkillPoints,
+  investNode,
+  refundNode,
+  buildPresetRanks,
+  getSkillRankModifiers,
+  computeSkillTreeBonuses,
+} from './data/skillTree.js';
 import { getCompanionDefForClass } from './data/companions.js';
 import { HERO_RADIUS_M } from './data/worldScale.js';
 import { TILE_W, TILE_H, HERO_RENDER_PX_SCALED, RENDER_SCALE } from './render/renderScale.js';
@@ -177,6 +195,7 @@ export class ArenaEngine {
     this._drawables = [];
 
     this.paused = false;
+    this.modalOpen = false;
     this.gameOver = false;
     this.time = 0;
     this.rafId = null;
@@ -220,6 +239,23 @@ export class ArenaEngine {
     CLASS_DEFS.ranger.skills = getRangerSkillsForLoadout(this.rangerLoadout);
     this.witchLoadout = resolveWitchLoadout(WITCH_BUILD_PRESETS.hybrid);
     CLASS_DEFS.witch.skills = getWitchSkillsForLoadout(this.witchLoadout);
+    this.clericLoadout = resolveClericLoadout(CLERIC_BUILD_PRESETS.hybrid);
+    CLASS_DEFS.cleric.skills = getClericSkillsForLoadout(this.clericLoadout);
+    this.assassinLoadout = resolveAssassinLoadout(ASSASSIN_BUILD_PRESETS.hybrid);
+    CLASS_DEFS.assassin.skills = getAssassinSkillsForLoadout(this.assassinLoadout);
+    this.necromancerLoadout = resolveNecromancerLoadout(NECROMANCER_BUILD_PRESETS.hybrid);
+    CLASS_DEFS.necromancer.skills = getNecromancerSkillsForLoadout(this.necromancerLoadout);
+    this.paladinLoadout = resolvePaladinLoadout(PALADIN_BUILD_PRESETS.hybrid);
+    CLASS_DEFS.paladin.skills = getPaladinSkillsForLoadout(this.paladinLoadout);
+    this.skillTreeRanks = {};
+    for (const cid of Object.keys(CLASS_DEFS)) {
+      this.skillTreeRanks[cid] = buildPresetRanks(
+        cid,
+        'hybrid',
+        getTotalSkillPoints({ level: 1, progressionMode: this.progressionMode })
+      );
+    }
+    this.skillTreeBonuses = computeSkillTreeBonuses(this.classId, this.skillTreeRanks[this.classId] || {});
     this.partnerUnlocked = false;
     this.debugPartnerUnlock = false;
     this.enemies = [];
@@ -445,6 +481,240 @@ export class ArenaEngine {
     const label = typeof presetId === 'string' ? presetId.toUpperCase() : 'CUSTOM';
     this.callbacks.onBanner?.(`WITCH BUILD: ${label}`);
     return out;
+  }
+
+  getClericLoadout() {
+    return [...this.clericLoadout];
+  }
+
+  setClericLoadout(skillIds) {
+    this.clericLoadout = resolveClericLoadout(skillIds);
+    CLASS_DEFS.cleric.skills = getClericSkillsForLoadout(this.clericLoadout);
+    if (this.player && this.classId === 'cleric') {
+      this.player.skillCds = [0, 0, 0, 0];
+    }
+    this._requestHudUpdate();
+    return [...this.clericLoadout];
+  }
+
+  applyClericPreset(presetId) {
+    const resolved = resolveClericLoadout(presetId);
+    const out = this.setClericLoadout(resolved);
+    const label = typeof presetId === 'string' ? presetId.toUpperCase() : 'CUSTOM';
+    this.callbacks.onBanner?.(`CLERIC BUILD: ${label}`);
+    return out;
+  }
+
+  getAssassinLoadout() {
+    return [...this.assassinLoadout];
+  }
+
+  setAssassinLoadout(skillIds) {
+    this.assassinLoadout = resolveAssassinLoadout(skillIds);
+    CLASS_DEFS.assassin.skills = getAssassinSkillsForLoadout(this.assassinLoadout);
+    if (this.player && this.classId === 'assassin') {
+      this.player.skillCds = [0, 0, 0, 0];
+    }
+    this._requestHudUpdate();
+    return [...this.assassinLoadout];
+  }
+
+  applyAssassinPreset(presetId) {
+    const resolved = resolveAssassinLoadout(presetId);
+    const out = this.setAssassinLoadout(resolved);
+    const label = typeof presetId === 'string' ? presetId.toUpperCase() : 'CUSTOM';
+    this.callbacks.onBanner?.(`ASSASSIN BUILD: ${label}`);
+    return out;
+  }
+
+  getNecromancerLoadout() {
+    return [...this.necromancerLoadout];
+  }
+
+  setNecromancerLoadout(skillIds) {
+    this.necromancerLoadout = resolveNecromancerLoadout(skillIds);
+    CLASS_DEFS.necromancer.skills = getNecromancerSkillsForLoadout(this.necromancerLoadout);
+    if (this.player && this.classId === 'necromancer') {
+      this.player.skillCds = [0, 0, 0, 0];
+    }
+    this._requestHudUpdate();
+    return [...this.necromancerLoadout];
+  }
+
+  applyNecromancerPreset(presetId) {
+    const resolved = resolveNecromancerLoadout(presetId);
+    const out = this.setNecromancerLoadout(resolved);
+    const label = typeof presetId === 'string' ? presetId.toUpperCase() : 'CUSTOM';
+    this.callbacks.onBanner?.(`NECROMANCER BUILD: ${label}`);
+    return out;
+  }
+
+  getPaladinLoadout() {
+    return [...this.paladinLoadout];
+  }
+
+  setPaladinLoadout(skillIds) {
+    this.paladinLoadout = resolvePaladinLoadout(skillIds);
+    CLASS_DEFS.paladin.skills = getPaladinSkillsForLoadout(this.paladinLoadout);
+    if (this.player && this.classId === 'paladin') {
+      this.player.skillCds = [0, 0, 0, 0];
+    }
+    this._requestHudUpdate();
+    return [...this.paladinLoadout];
+  }
+
+  applyPaladinPreset(presetId) {
+    const resolved = resolvePaladinLoadout(presetId);
+    const out = this.setPaladinLoadout(resolved);
+    const label = typeof presetId === 'string' ? presetId.toUpperCase() : 'CUSTOM';
+    this.callbacks.onBanner?.(`PALADIN BUILD: ${label}`);
+    return out;
+  }
+
+  // --- Skill Tree & Ranks API ---
+
+  getClassLoadout(classId = this.classId) {
+    const map = {
+      warrior: () => this.getWarriorLoadout(),
+      ranger: () => this.getRangerLoadout(),
+      witch: () => this.getWitchLoadout(),
+      cleric: () => this.getClericLoadout(),
+      assassin: () => this.getAssassinLoadout(),
+      necromancer: () => this.getNecromancerLoadout(),
+      paladin: () => this.getPaladinLoadout(),
+    };
+    return map[classId] ? map[classId]() : [];
+  }
+
+  setClassLoadout(classId = this.classId, skillIds = []) {
+    const map = {
+      warrior: (ids) => this.setWarriorLoadout(ids),
+      ranger: (ids) => this.setRangerLoadout(ids),
+      witch: (ids) => this.setWitchLoadout(ids),
+      cleric: (ids) => this.setClericLoadout(ids),
+      assassin: (ids) => this.setAssassinLoadout(ids),
+      necromancer: (ids) => this.setNecromancerLoadout(ids),
+      paladin: (ids) => this.setPaladinLoadout(ids),
+    };
+    return map[classId] ? map[classId](skillIds) : [];
+  }
+
+  getSkillRank(skillId, classId = this.classId) {
+    const ranks = this.skillTreeRanks?.[classId] || {};
+    return Math.max(0, Number(ranks[skillId]) || 0);
+  }
+
+  getAvailableSkillPoints(classId = this.classId) {
+    const total = getTotalSkillPoints({
+      level: this.player?.level || 1,
+      progressionMode: this.progressionMode,
+    });
+    const spent = getSpentSkillPoints(this.skillTreeRanks?.[classId] || {});
+    return Math.max(0, total - spent);
+  }
+
+  getSkillTreeSnapshot(classId = this.classId) {
+    const tree = getClassSkillTree(classId);
+    const ranks = { ...(this.skillTreeRanks?.[classId] || {}) };
+    const level = this.player?.level || 1;
+    const totalPoints = getTotalSkillPoints({ level, progressionMode: this.progressionMode });
+    const spentPoints = getSpentSkillPoints(ranks);
+    const availablePoints = Math.max(0, totalPoints - spentPoints);
+    const bonuses = computeSkillTreeBonuses(classId, ranks);
+    const loadout = this.getClassLoadout(classId);
+    return {
+      classId,
+      tree,
+      ranks,
+      totalPoints,
+      spentPoints,
+      availablePoints,
+      bonuses,
+      loadout,
+      progressionMode: this.progressionMode,
+      level,
+    };
+  }
+
+  investSkillNode(nodeId) {
+    const tree = getClassSkillTree(this.classId);
+    if (!tree) return { ok: false, reason: 'No skill tree' };
+    const curRanks = this.skillTreeRanks[this.classId] || {};
+    const avail = this.getAvailableSkillPoints(this.classId);
+    const res = investNode(tree, curRanks, nodeId, avail);
+    if (!res.ok) return res;
+    this.skillTreeRanks[this.classId] = res.ranks;
+    this.recomputePlayerStats(false);
+    this._requestHudUpdate();
+    return { ok: true, ranks: res.ranks };
+  }
+
+  refundSkillNode(nodeId) {
+    const tree = getClassSkillTree(this.classId);
+    if (!tree) return { ok: false, reason: 'No skill tree' };
+    const curRanks = this.skillTreeRanks[this.classId] || {};
+    const res = refundNode(tree, curRanks, nodeId);
+    if (!res.ok) return res;
+    this.skillTreeRanks[this.classId] = res.ranks;
+    this.recomputePlayerStats(false);
+    this._requestHudUpdate();
+    return { ok: true, ranks: res.ranks };
+  }
+
+  respecSkillTree() {
+    this.skillTreeRanks[this.classId] = {};
+    this.recomputePlayerStats(false);
+    this.callbacks.onBanner?.(`${CLASS_DEFS[this.classId]?.name?.toUpperCase() || 'CLASS'} TREE RESET`);
+    this._requestHudUpdate();
+    return this.getSkillTreeSnapshot(this.classId);
+  }
+
+  applySkillTreePreset(presetId) {
+    const tree = getClassSkillTree(this.classId);
+    if (!tree) return null;
+    const preset = tree.presets.find((p) => p.id === presetId) || tree.presets[0];
+    if (!preset) return null;
+    const budget = getTotalSkillPoints({
+      level: this.player?.level || 1,
+      progressionMode: this.progressionMode,
+    });
+    this.skillTreeRanks[this.classId] = buildPresetRanks(this.classId, preset.id, budget);
+    this.setClassLoadout(this.classId, preset.skills);
+    this.recomputePlayerStats(false);
+    this.callbacks.onBanner?.(`${tree.title.toUpperCase()} BUILD: ${preset.label.toUpperCase()}`);
+    this._requestHudUpdate();
+    return this.getSkillTreeSnapshot(this.classId);
+  }
+
+  equipSkillToSlot(skillId, slotIndex) {
+    const idx = Math.max(0, Math.min(3, Math.floor(slotIndex)));
+    const tree = getClassSkillTree(this.classId);
+    const node = tree?.nodeMap?.[skillId];
+    if (!node || node.kind !== 'active') return { ok: false, reason: 'Not an active skill' };
+    if (this.progressionMode && this.getSkillRank(skillId) < 1) {
+      return { ok: false, reason: 'Invest at least 1 rank first' };
+    }
+    const next = this.getClassLoadout(this.classId);
+    const existingIdx = next.indexOf(skillId);
+    if (existingIdx === idx) return { ok: true, loadout: next };
+    if (existingIdx !== -1) {
+      const displaced = next[idx];
+      next[idx] = skillId;
+      next[existingIdx] = displaced;
+    } else {
+      next[idx] = skillId;
+    }
+    const updated = this.setClassLoadout(this.classId, next);
+    return { ok: true, loadout: updated };
+  }
+
+  setModalOpen(open) {
+    this.modalOpen = Boolean(open);
+    if (this.modalOpen) {
+      this.keys.clear();
+      this.mouseDown = false;
+      this.rightMouseDown = false;
+    }
   }
 
   _syncPlayerResourceFields() {
@@ -714,6 +984,20 @@ export class ArenaEngine {
     if (this.progressionState) {
       this.progressionState.mode = this.progressionMode ? 'live' : 'sandbox';
     }
+    // Keep skill tree allocations valid for the active mode's point budget
+    const budget = getTotalSkillPoints({
+      level: this.player?.level || 1,
+      progressionMode: this.progressionMode,
+    });
+    for (const cid of Object.keys(CLASS_DEFS)) {
+      const spent = getSpentSkillPoints(this.skillTreeRanks?.[cid] || {});
+      if (spent > budget || (!this.progressionMode && spent === 0)) {
+        this.skillTreeRanks[cid] = buildPresetRanks(cid, 'hybrid', this.progressionMode ? Math.min(1, budget) : budget);
+      }
+    }
+    if (this.player) {
+      this.recomputePlayerStats(false);
+    }
     this._requestHudUpdate();
   }
 
@@ -731,6 +1015,11 @@ export class ArenaEngine {
 
   isSkillUnlocked(slotIndex) {
     if (!this.progressionMode) return true;
+    const cls = CLASS_DEFS[this.classId];
+    const skill = cls?.skills?.[slotIndex];
+    if (skill && this.skillTreeRanks?.[this.classId]) {
+      return this.getSkillRank(skill.id) >= 1;
+    }
     const req = SKILL_UNLOCK_LEVELS[slotIndex] || 1;
     return (this.player?.level || 1) >= req;
   }
@@ -846,6 +1135,12 @@ export class ArenaEngine {
       multiSlashQueue: null,
     };
     initHeroAnimState(this.player);
+
+    if (this.progressionMode) {
+      for (const cid of Object.keys(CLASS_DEFS)) {
+        this.skillTreeRanks[cid] = buildPresetRanks(cid, 'hybrid', 1);
+      }
+    }
 
     this.partner = null;
     this.recomputePlayerStats(true);
@@ -1836,20 +2131,24 @@ export class ArenaEngine {
       classId: this.classId,
       inGroup: Boolean(this.partnerUnlocked && this.partner),
     });
+    const treeBonuses = computeSkillTreeBonuses(this.classId, this.skillTreeRanks?.[this.classId] || {});
+    this.skillTreeBonuses = treeBonuses;
+
     const hpRatio = p.maxHp > 0 ? p.hp / p.maxHp : 1;
-    p.maxHp = stats.maxHp;
+    p.maxHp = Math.max(20, Math.round(stats.maxHp * (1 + treeBonuses.maxHpPct)));
     p.hp = healFull ? p.maxHp : Math.min(p.maxHp, Math.max(1, Math.round(p.maxHp * hpRatio)));
-    p.atk = stats.atk;
-    p.def = stats.def;
-    p.int = stats.int;
-    p.speed = stats.speed;
-    p.attackSpeed = stats.attackSpeed;
-    p.crit = stats.crit;
-    p.critDmg = stats.critDmg;
-    p.rageGainMult = stats.rageGainMult;
+    p.atk = Math.max(2, Math.round(stats.atk * (1 + treeBonuses.atkPct)));
+    p.def = Math.max(0, Math.round(stats.def * (1 + treeBonuses.defPct)));
+    p.int = Math.max(1, Math.round((stats.int ?? 8) * (1 + treeBonuses.intPct)));
+    p.speed = +(stats.speed * (1 + treeBonuses.speedPct)).toFixed(2);
+    p.attackSpeed = +((stats.attackSpeed || 1.0) * (1 + treeBonuses.atkSpeedPct)).toFixed(3);
+    p.crit = +Math.max(0.05, Math.min(0.85, (stats.crit || 0.1) + treeBonuses.critAdd)).toFixed(4);
+    p.critDmg = +((stats.critDmg || 1.7) + treeBonuses.critDmgAdd).toFixed(3);
+    p.rageGainMult = +((stats.rageGainMult || 1.0) * (1 + treeBonuses.rageGainPct)).toFixed(3);
     p.rageEfficiency = stats.rageEfficiency;
-    p.rageCostMult = stats.rageCostMult;
-    p.dodge = stats.dodge;
+    p.rageCostMult = +Math.max(0.45, (stats.rageCostMult || 1.0) * (1 + treeBonuses.resourceCostPct)).toFixed(3);
+    p.skillCdrPct = treeBonuses.cdrPct || 0;
+    p.dodge = +Math.max(0, Math.min(0.65, (stats.dodge || 0) + treeBonuses.dodgeAdd)).toFixed(4);
     p.procs = procs;
     p.auras = auras;
 
@@ -1866,7 +2165,7 @@ export class ArenaEngine {
     const ironWard = p.activeBuffs.ironWard > 0;
     const aegis = p.activeBuffs.aegis > 0;
     const bloodlust = p.activeBuffs.bloodlust > 0;
-    const blessingMult = p.activeBuffs.divineBlessing > 0 ? 1.10 : 1.0;
+    const blessingMult = p.activeBuffs.divineBlessing > 0 ? 1.15 : 1.0;
     return {
       atk: Math.round(p.atk * (rally ? 1.25 : 1.0) * (beastCommand ? 1.18 : 1.0) * blessingMult),
       def: Math.round(p.def * (rally ? 1.20 : 1.0) * (ironWard ? 1.35 : 1.0) * (aegis ? 1.35 : 1.0) * blessingMult),
@@ -1914,17 +2213,19 @@ export class ArenaEngine {
         speed: this.player.speed,
       };
       const scaled = computeCompanionStats(this.partnerDef, heroStats, this.player.activeBuffs);
-      const prevMaxHp = this.partner.maxHp || scaled.maxHp;
-      this.partner.maxHp = scaled.maxHp;
+      const compMult = 1 + (this.skillTreeBonuses?.companionPowerPct || 0);
+      const scaledMaxHp = Math.max(20, Math.round(scaled.maxHp * compMult));
+      const prevMaxHp = this.partner.maxHp || scaledMaxHp;
+      this.partner.maxHp = scaledMaxHp;
       if (healFull) {
-        this.partner.hp = scaled.maxHp;
+        this.partner.hp = scaledMaxHp;
       } else if (this.partner.hp <= 0 || this.partner.reviveTimer > 0) {
         this.partner.hp = 0;
       } else {
         const ratio = prevMaxHp > 0 ? this.partner.hp / prevMaxHp : 1;
-        this.partner.hp = Math.min(scaled.maxHp, Math.max(1, Math.round(scaled.maxHp * ratio)));
+        this.partner.hp = Math.min(scaledMaxHp, Math.max(1, Math.round(scaledMaxHp * ratio)));
       }
-      this.partner.atk = scaled.atk;
+      this.partner.atk = Math.max(4, Math.round(scaled.atk * compMult));
       this.partner.def = scaled.def;
       this.partner.crit = scaled.crit;
       this.partner.critDmg = scaled.critDmg;
@@ -2199,6 +2500,9 @@ export class ArenaEngine {
     p.dashRageOnHit = dash.rageGainOnHit || 0;
     p.dashBashRadius = dash.bashRadius || 1.1;
     p.dashRamHit.clear();
+    if (this.classId === 'assassin' && p.stealthTimer > 0) {
+      p.stealthTimer = Math.max(p.stealthTimer, 1.2);
+    }
     this._spawnParticles(p.x, p.y, dash.color, 10);
     this.ghosts.push({ x: p.x, y: p.y, flip: p.flip, life: 0.22, maxLife: 0.22, spriteKey: this.classId, color: dash.color });
   }
@@ -2211,7 +2515,7 @@ export class ArenaEngine {
     if (!skill) return;
 
     if (!this.isSkillUnlocked(slotIndex)) {
-      this._addFloatText(p.x, p.y - 0.8, `LOCKED (LVL ${skill.unlockLevel})`, '#94a3b8');
+      this._addFloatText(p.x, p.y - 0.8, 'LOCKED — OPEN SKILL TREE [K]', '#94a3b8');
       return;
     }
 
@@ -2253,7 +2557,13 @@ export class ArenaEngine {
       this._addFloatText(p.x, p.y - 0.9, `${resOutcome.momentumSpent}x MOMENTUM!`, '#f59e0b');
     }
 
-    p.skillCds[slotIndex] = skill.cooldown / (eff.atkSpeedMult || 1.0);
+    const skillRank = this.getSkillRank(skill.id);
+    const rankMod = getSkillRankModifiers(skillRank);
+    const cdrScale = Math.max(0.45, 1 - (p.skillCdrPct || 0));
+    p.skillCds[slotIndex] = Math.max(
+      0.35,
+      (skill.cooldown * rankMod.cooldownMult * cdrScale) / (eff.atkSpeedMult || 1.0)
+    );
     const dir = this._getAimDirection();
     p.facingX = dir.x;
     p.facingY = dir.y;
@@ -2267,11 +2577,23 @@ export class ArenaEngine {
     this._applyCasterMotion(skill.motion, dir, { ...skill, atkSpeedMult: eff.atkSpeedMult });
 
     for (const prim of skill.primitives) {
-      const pClone = resOutcome.extraProjectiles > 0 && prim.type === 'projectile_volley'
-        ? { ...prim, count: (prim.count || 1) + resOutcome.extraProjectiles }
-        : resOutcome.extraHits > 0 && prim.type === 'multi_slash'
-        ? { ...prim, hits: (prim.hits || 4) + resOutcome.extraHits }
-        : prim;
+      let pClone =
+        resOutcome.extraProjectiles > 0 && prim.type === 'projectile_volley'
+          ? { ...prim, count: (prim.count || 1) + resOutcome.extraProjectiles }
+          : resOutcome.extraHits > 0 && prim.type === 'multi_slash'
+            ? { ...prim, hits: (prim.hits || 4) + resOutcome.extraHits }
+            : { ...prim };
+      if (rankMod.powerMult !== 1) {
+        if (typeof pClone.dmgMult === 'number') {
+          pClone.dmgMult = +(pClone.dmgMult * rankMod.powerMult).toFixed(3);
+        }
+        if (typeof pClone.healPct === 'number') {
+          pClone.healPct = +(pClone.healPct * rankMod.powerMult).toFixed(3);
+        }
+        if (typeof pClone.shieldPct === 'number') {
+          pClone.shieldPct = +(pClone.shieldPct * rankMod.powerMult).toFixed(3);
+        }
+      }
       this._executePrimitive(pClone, dir, eff, slotIndex);
     }
     this._applyDurabilityWear('skill');
@@ -2283,7 +2605,15 @@ export class ArenaEngine {
       motion === 'lunge_forward' ||
       motion === 'spin_360' ||
       motion === 'cast_raise' ||
-      motion === 'backstep'
+      motion === 'backstep' ||
+      motion === 'overhead_slam' ||
+      motion === 'shield_thrust' ||
+      motion === 'bow_draw' ||
+      motion === 'war_cry' ||
+      motion === 'channel_hover' ||
+      motion === 'ground_plant' ||
+      motion === 'flurry_cross' ||
+      motion === 'throw_cast'
     ) {
       if (motion === 'backstep') {
         p.vx -= dir.x * 5.0;
@@ -2291,33 +2621,73 @@ export class ArenaEngine {
       }
       startHeroActionMotion(p, motion, dir, { atkSpeedMult: cfg?.atkSpeedMult || 1 });
     } else if (motion === 'blink_teleport') {
-      this.ghosts.push({ x: p.x, y: p.y, flip: p.flip, life: 0.28, maxLife: 0.28, spriteKey: this.classId });
-      this._spawnParticles(p.x, p.y, cfg.color || '#c084fc', 10);
+      const startX = p.x;
+      const startY = p.y;
+      this.ghosts.push({ x: startX, y: startY, flip: p.flip, life: 0.32, maxLife: 0.32, spriteKey: this.classId, color: '#a855f7' });
+      this._spawnRing(startX, startY, 1.35, '#a855f7', 0.24);
+      this.earthSpikes.push({
+        x: startX,
+        y: startY,
+        scale: 0.92,
+        life: 0.30,
+        maxLife: 0.30,
+        spriteKey: 'shadow_step_rune',
+        floatCrest: true,
+        glowColor: 'rgba(168, 85, 247, 0.38)',
+      });
+      this._spawnParticles(startX, startY, cfg.color || '#c084fc', 12);
 
       let targetX = p.x + dir.x * (cfg.blinkDist || 3.5);
       let targetY = p.y + dir.y * (cfg.blinkDist || 3.5);
 
       if (cfg.blinkBehindTarget) {
-        const nearest = this._findNearestEnemy(p.x, p.y, 8.5);
-        if (nearest) {
-          const dx = nearest.x - p.x;
-          const dy = nearest.y - p.y;
+        const locked = this.getLockedTarget();
+        const aimWorld = this._getAimWorldPoint(4.2, dir);
+        const blinkTarget =
+          (locked && locked.hp > 0 && Math.hypot(locked.x - p.x, locked.y - p.y) <= 9.0 ? locked : null) ||
+          this._findNearestEnemy(aimWorld.x, aimWorld.y, 4.5) ||
+          this._findNearestEnemy(p.x, p.y, 8.5);
+        if (blinkTarget) {
+          const dx = blinkTarget.x - p.x;
+          const dy = blinkTarget.y - p.y;
           const d = Math.hypot(dx, dy) || 1;
-          targetX = nearest.x + (dx / d) * 0.95;
-          targetY = nearest.y + (dy / d) * 0.95;
+          targetX = blinkTarget.x + (dx / d) * 0.95;
+          targetY = blinkTarget.y + (dy / d) * 0.95;
           p.facingX = -(dx / d);
           p.facingY = -(dy / d);
           const blinkFacing = resolveHeroFacing(p.facingX, p.facingY);
           p.flip = blinkFacing.flip;
           p.facingDir = blinkFacing.dir;
         }
+        startHeroActionMotion(p, 'flurry_cross', { x: p.facingX, y: p.facingY }, { atkSpeedMult: cfg?.atkSpeedMult || 1 });
       }
 
       // Ray-march toward target so blink/teleport respects wall & pillar collision boxes
       const landed = this._stepTeleportSafe(p.x, p.y, targetX, targetY);
       p.x = landed.x;
       p.y = landed.y;
-      this._spawnParticles(p.x, p.y, cfg.color || '#c084fc', 10);
+      this.tethers.push({
+        x1: startX,
+        y1: startY,
+        x2: p.x,
+        y2: p.y,
+        color: '#f43f5e',
+        style: 'arcane_pact',
+        life: 0.28,
+        maxLife: 0.28,
+      });
+      this._spawnRing(p.x, p.y, 1.55, '#f43f5e', 0.26);
+      this.earthSpikes.push({
+        x: p.x,
+        y: p.y,
+        scale: 1.0,
+        life: 0.32,
+        maxLife: 0.32,
+        spriteKey: 'shadow_step_rune',
+        floatCrest: true,
+        glowColor: 'rgba(244, 63, 94, 0.42)',
+      });
+      this._spawnParticles(p.x, p.y, cfg.color || '#c084fc', 14);
     }
   }
 
@@ -2334,7 +2704,7 @@ export class ArenaEngine {
           ? 0.30
           : slashStyle === 'savage_execute'
           ? 0.28
-          : slashStyle === 'earthshatter'
+          : slashStyle === 'earthshatter' || slashStyle === 'solar_hammer'
           ? 0.26
           : 0.21;
       this.slashes.push({
@@ -2352,7 +2722,7 @@ export class ArenaEngine {
         maxLife: slashLife,
       });
 
-      // Style-specific cast sparks for Warrior melee weight
+      // Style-specific cast sparks for Warrior melee weight & Cleric radiant arcs
       if (slashStyle === 'steel_cleave') {
         for (let k = 0; k < 5; k++) {
           const a = aimAngle + (Math.random() - 0.5) * prim.angleSpan;
@@ -2368,34 +2738,90 @@ export class ArenaEngine {
             life: 0.22 + Math.random() * 0.12,
           });
         }
+      } else if (slashStyle === 'twin_fang' || slashStyle === 'shadow_cross') {
+        const sparkCount = slashStyle === 'shadow_cross' ? 16 : 6;
+        if (slashStyle === 'shadow_cross') {
+          this._spawnRing(p.x + dir.x * 0.65, p.y + dir.y * 0.65, prim.radius * 0.68, '#f43f5e', 0.24);
+          this._spawnRing(p.x + dir.x * 0.65, p.y + dir.y * 0.65, prim.radius * 0.38, '#a855f7', 0.16);
+        }
+        for (let k = 0; k < sparkCount; k++) {
+          const a = aimAngle + (Math.random() - 0.5) * prim.angleSpan;
+          const dist = 0.65 + Math.random() * 1.25;
+          this.particles.push({
+            x: p.x + Math.cos(a) * dist,
+            y: p.y + Math.sin(a) * dist,
+            z: 0.35 + Math.random() * 0.28,
+            vx: Math.cos(a) * 3.4,
+            vy: Math.sin(a) * 3.4,
+            vz: 2.0 + Math.random() * 1.6,
+            color: k % 4 === 0 ? '#ffffff' : k % 3 === 0 ? '#f43f5e' : k % 2 === 0 ? '#fb7185' : '#a855f7',
+            life: 0.24 + Math.random() * 0.14,
+          });
+        }
+      } else if (slashStyle === 'solar_mace' || slashStyle === 'solar_hammer') {
+        const sparkCount = slashStyle === 'solar_hammer' ? 16 : 6;
+        if (slashStyle === 'solar_hammer') {
+          const apexX = p.x + dir.x * 0.95;
+          const apexY = p.y + dir.y * 0.95;
+          this._spawnRing(apexX, apexY, prim.radius * 0.78, '#fde047', 0.28);
+          this._spawnRing(apexX, apexY, prim.radius * 0.44, '#ffffff', 0.18);
+          this.earthSpikes.push({
+            x: apexX,
+            y: apexY,
+            scale: 0.72,
+            life: 0.28,
+            maxLife: 0.28,
+            spriteKey: 'celestial_flare_pillar',
+          });
+        }
+        for (let k = 0; k < sparkCount; k++) {
+          const a = aimAngle + (Math.random() - 0.5) * prim.angleSpan;
+          const dist = 0.75 + Math.random() * (slashStyle === 'solar_hammer' ? 1.65 : 0.95);
+          this.particles.push({
+            x: p.x + Math.cos(a) * dist,
+            y: p.y + Math.sin(a) * dist,
+            z: 0.35 + Math.random() * 0.32,
+            vx: Math.cos(a) * (slashStyle === 'solar_hammer' ? 3.5 : 2.1),
+            vy: Math.sin(a) * (slashStyle === 'solar_hammer' ? 3.5 : 2.1),
+            vz: 2.2 + Math.random() * 1.9,
+            color: k % 4 === 0 ? '#ffffff' : k % 3 === 0 ? '#bae6fd' : k % 2 === 0 ? '#fef08a' : '#f59e0b',
+            life: 0.24 + Math.random() * 0.16,
+          });
+        }
       } else if (slashStyle === 'savage_execute') {
-        for (let k = 0; k < 14; k++) {
-          const a = aimAngle + (Math.random() - 0.5) * prim.angleSpan * 1.1;
-          const spd = 2.6 + Math.random() * 4.0;
+        const apexX = p.x + dir.x * 1.05;
+        const apexY = p.y + dir.y * 1.05;
+        this._spawnRing(apexX, apexY, prim.radius * 0.64, '#e11d48', 0.24);
+        this._spawnRing(apexX, apexY, prim.radius * 0.34, '#fff1f2', 0.16);
+        for (let k = 0; k < 18; k++) {
+          const a = aimAngle + (Math.random() - 0.5) * prim.angleSpan * 1.15;
+          const spd = 2.8 + Math.random() * 4.4;
           this.particles.push({
             x: p.x + Math.cos(a) * 0.9,
             y: p.y + Math.sin(a) * 0.9,
             z: 0.35 + Math.random() * 0.35,
             vx: Math.cos(a) * spd,
             vy: Math.sin(a) * spd,
-            vz: 2.6 + Math.random() * 2.8,
-            color: k % 3 === 0 ? '#fff1f2' : k % 2 === 0 ? '#f43f5e' : '#9f1239',
+            vz: 2.8 + Math.random() * 3.0,
+            color: k % 4 === 0 ? '#ffffff' : k % 3 === 0 ? '#fda4af' : k % 2 === 0 ? '#f43f5e' : '#9f1239',
             life: 0.34 + Math.random() * 0.2,
           });
         }
       } else if (slashStyle === 'whirlwind') {
-        this._spawnRing(p.x, p.y, prim.radius * 0.95, '#ff9f43', 0.24);
-        for (let k = 0; k < 12; k++) {
-          const a = (k / 12) * Math.PI * 2;
+        this._spawnRing(p.x, p.y, prim.radius * 0.98, '#ff9f43', 0.28);
+        this._spawnRing(p.x, p.y, prim.radius * 0.68, '#f43f5e', 0.22);
+        this._spawnRing(p.x, p.y, prim.radius * 0.40, '#fff7ed', 0.16);
+        for (let k = 0; k < 18; k++) {
+          const a = (k / 18) * Math.PI * 2;
           this.particles.push({
-            x: p.x + Math.cos(a) * (prim.radius * 0.65),
-            y: p.y + Math.sin(a) * (prim.radius * 0.65),
+            x: p.x + Math.cos(a) * (prim.radius * 0.68),
+            y: p.y + Math.sin(a) * (prim.radius * 0.68),
             z: 0.35,
-            vx: -Math.sin(a) * 4.2,
-            vy: Math.cos(a) * 4.2,
-            vz: 1.6 + Math.random() * 1.6,
-            color: k % 2 === 0 ? '#ff9f43' : '#f43f5e',
-            life: 0.28 + Math.random() * 0.14,
+            vx: -Math.sin(a) * 4.8,
+            vy: Math.cos(a) * 4.8,
+            vz: 1.8 + Math.random() * 1.8,
+            color: k % 3 === 0 ? '#ffffff' : k % 2 === 0 ? '#ff9f43' : '#f43f5e',
+            life: 0.30 + Math.random() * 0.16,
           });
         }
       }
@@ -2493,10 +2919,13 @@ export class ArenaEngine {
 
       const rawBase =
         baseAtk * prim.dmgMult +
+        (eff.int || 0) * (prim.intScale || 0) +
         (eff.def || 0) * (prim.defScale || 0) +
         (p.shield || 0) * (prim.shieldScale || 0);
       const procs = prim.proc ? [...p.procs, prim.proc] : p.procs;
+      const wasStealthed = (p.stealthTimer || 0) > 0;
       let killedCount = 0;
+      let ambushMomGranted = false;
 
       for (const { e, dist, dx, dy } of resolvedHits) {
         const kbDirX = dist > 0.001 ? dx / dist : dir.x;
@@ -2504,19 +2933,34 @@ export class ArenaEngine {
         let hitMult = scaleMult;
         let triggeredExecute = false;
         let triggeredBleed = false;
+        let triggeredAmbush = false;
+        const wasBurning = (e.burnTimer || 0) > 0;
+        const hadAilment = (e.bleedTimer || 0) > 0 || (e.poisonTimer || 0) > 0;
         if (prim.executeBonus && e.maxHp > 0 && e.hp / e.maxHp <= 0.35) {
           hitMult *= 1 + prim.executeBonus;
           triggeredExecute = true;
         }
-        if (prim.bleedBonus && (e.bleedTimer || 0) > 0) {
+        if (prim.stealthBonus && wasStealthed) {
+          hitMult *= 1 + prim.stealthBonus;
+          triggeredAmbush = true;
+        } else if (prim.bleedBonus && (e.bleedTimer || 0) > 0) {
           hitMult *= 1 + prim.bleedBonus;
           triggeredBleed = true;
         }
+        if ((triggeredAmbush || triggeredBleed) && prim.stealthBonusMom && !ambushMomGranted && p.resourceState) {
+          ambushMomGranted = true;
+          const gained = applySkillResource(p.resourceState, { momentumGain: prim.stealthBonusMom }).gained;
+          if (gained > 0) {
+            this._syncPlayerResourceFields();
+            this._addFloatText(p.x, p.y - 1.05, `+${Math.round(gained)} MOM`, '#f59e0b');
+          }
+        }
         const wasAlive = e.hp > 0;
+        const isForceCrit = Boolean(prim.forceCrit || (prim.stealthForceCrit && wasStealthed));
         this._dealDamageToEnemy(
           e,
           Math.round(rawBase * hitMult),
-          prim.forceCrit ? 1.0 : eff.crit,
+          isForceCrit ? 1.0 : eff.crit,
           procs,
           kbDirX,
           kbDirY,
@@ -2525,11 +2969,55 @@ export class ArenaEngine {
         );
         if (triggeredExecute) {
           this._addFloatText(e.x, e.y - 1.15, 'EXECUTE!', '#f43f5e');
+          this._spawnRing(e.x, e.y, 1.35, '#e11d48', 0.26);
+          this._spawnRing(e.x, e.y, 0.72, '#fff1f2', 0.18);
+          this._spawnParticles(e.x, e.y, '#f43f5e', 10);
+        } else if (triggeredAmbush) {
+          this._addFloatText(e.x, e.y - 1.15, 'AMBUSH!', '#fde047');
+          this._spawnRing(e.x, e.y, 1.25, '#f43f5e', 0.24);
+          this.earthSpikes.push({
+            x: e.x,
+            y: e.y,
+            scale: 0.92,
+            life: 0.34,
+            maxLife: 0.34,
+            spriteKey: 'shadow_veil_crest',
+            floatCrest: true,
+            glowColor: 'rgba(244, 63, 94, 0.42)',
+          });
+          this._spawnParticles(e.x, e.y, '#fb7185', 8);
         } else if (triggeredBleed) {
           this._addFloatText(e.x, e.y - 1.15, 'REND!', '#fb7185');
+          this._spawnRing(e.x, e.y, 1.05, '#fb7185', 0.22);
+          this._spawnParticles(e.x, e.y, '#fb7185', 7);
         }
         if (wasAlive && e.hp <= 0) {
           killedCount++;
+        }
+        if (prim.shred && e.hp > 0) {
+          applyStatus(e, 'shred', prim.shred);
+          this._addFloatText(e.x, e.y - 0.95, 'SHRED', '#f59e0b');
+        } else if (prim.shredIfAilment && hadAilment && e.hp > 0) {
+          applyStatus(e, 'shred', prim.shredIfAilment);
+          this._addFloatText(e.x, e.y - 0.95, 'SHRED', '#f59e0b');
+        }
+        if (prim.stunIfBurning && wasBurning && e.hp > 0) {
+          const stunRes = applyStunWithDR(e, prim.stunIfBurning, this.time);
+          if (stunRes.applied) {
+            this._addFloatText(e.x, e.y - 1.2, 'STUNNED!', '#fde047');
+            this._spawnRing(e.x, e.y, 1.15, '#fef08a', 0.26);
+            this.earthSpikes.push({
+              x: e.x,
+              y: e.y,
+              scale: 0.92,
+              life: 0.30,
+              maxLife: 0.30,
+              spriteKey: 'retribution_burst_cross',
+              floatCrest: true,
+              glowColor: 'rgba(254, 240, 138, 0.45)',
+            });
+            this._spawnParticles(e.x, e.y, '#fef08a', 9);
+          }
         }
         if (prim.pullStrength && e.hp > 0 && dist > 1.05) {
           const pullStep = Math.min(prim.pullStrength, Math.max(0, dist - 1.05));
@@ -2553,6 +3041,31 @@ export class ArenaEngine {
         }
       }
 
+      if (prim.shieldOnHitPct > 0 && resolvedHits.length > 0) {
+        const shieldGain = Math.max(4, Math.round(p.maxHp * prim.shieldOnHitPct));
+        const shieldCap = Math.round(p.maxHp * 0.65);
+        p.shield = Math.min(shieldCap, (p.shield || 0) + shieldGain);
+        this._spawnParticles(p.x, p.y, '#fde047', 6);
+        this._addFloatText(p.x, p.y - 0.95, `+${shieldGain} SHD`, '#fde047');
+      }
+
+      if (prim.grantStealth > 0) {
+        p.stealthTimer = Math.max(p.stealthTimer || 0, prim.grantStealth);
+        this._spawnRing(p.x, p.y, 1.65, '#a855f7', 0.28);
+        this.earthSpikes.push({
+          x: p.x,
+          y: p.y,
+          scale: 1.0,
+          life: 0.46,
+          maxLife: 0.46,
+          spriteKey: 'shadow_veil_crest',
+          floatCrest: true,
+          glowColor: 'rgba(168, 85, 247, 0.42)',
+        });
+        this._spawnParticles(p.x, p.y, '#a855f7', 12);
+        this._addFloatText(p.x, p.y - 0.95, 'STEALTH', '#c084fc');
+      }
+
       // Savage Execute kill refund (Rage + Cooldown reduction)
       if (killedCount > 0 && (prim.killRageRefund || prim.killCdRefundPct)) {
         if (prim.killRageRefund && p.resourceState) {
@@ -2567,7 +3080,18 @@ export class ArenaEngine {
           p.skillCds[slotIndex] = +(p.skillCds[slotIndex] * (1 - prim.killCdRefundPct)).toFixed(2);
         }
         this._addFloatText(p.x, p.y - 1.05, `REAP! +${prim.killRageRefund || 0} RAGE`, '#f43f5e');
-        this._spawnRing(p.x, p.y, 1.8, '#f43f5e', 0.28);
+        this._spawnRing(p.x, p.y, 2.1, '#f43f5e', 0.32);
+        this._spawnRing(p.x, p.y, 1.15, '#fff1f2', 0.20);
+        this.earthSpikes.push({
+          x: p.x,
+          y: p.y,
+          scale: 1.05,
+          life: 0.46,
+          maxLife: 0.46,
+          spriteKey: 'bloodlust_fang_crest',
+          floatCrest: true,
+          glowColor: 'rgba(244, 63, 94, 0.44)',
+        });
       }
 
       this._damageObstaclesInRadius(p.x, p.y, prim.radius + 0.55, Math.round(rawBase), dir, prim.angleSpan);
@@ -2578,35 +3102,79 @@ export class ArenaEngine {
       const isArrow = prim.icon === 'arrow';
       const arrowStyle = isArrow ? resolveArrowStyleForEquipment(this.equipment) : null;
       if (prim.vfxStyle === 'bow_fan') {
+        this._spawnRing(p.x + Math.cos(baseAngle) * 0.55, p.y + Math.sin(baseAngle) * 0.55, 1.35, '#4ade80', 0.22);
         this.slashes.push({
-          x: p.x + Math.cos(baseAngle) * 0.45,
-          y: p.y + Math.sin(baseAngle) * 0.45,
+          x: p.x + Math.cos(baseAngle) * 0.55,
+          y: p.y + Math.sin(baseAngle) * 0.55,
           angle: baseAngle,
           span: 1.05,
-          radius: 1.9,
+          radius: 1.95,
           color: '#86efac',
           slashStyle: 'bow_fan',
-          life: 0.22,
-          maxLife: 0.22,
+          life: 0.24,
+          maxLife: 0.24,
         });
-        for (let k = 0; k < 7; k++) {
-          const a = baseAngle + Math.PI + (Math.random() - 0.5) * 1.1;
+        for (let k = 0; k < 10; k++) {
+          const a = baseAngle + Math.PI + (Math.random() - 0.5) * 1.15;
           this.particles.push({
             x: p.x,
             y: p.y,
-            z: 0.2,
-            vx: Math.cos(a) * (1.5 + Math.random() * 1.8),
-            vy: Math.sin(a) * (1.5 + Math.random() * 1.8),
-            vz: 1.1 + Math.random() * 0.8,
-            color: k % 2 === 0 ? '#bbf7d0' : '#d6d3d1',
-            life: 0.28,
+            z: 0.35 + (k % 3) * 0.65,
+            vx: Math.cos(a) * (1.8 + Math.random() * 2.0),
+            vy: Math.sin(a) * (1.8 + Math.random() * 2.0),
+            vz: 1.1 + Math.random() * 0.9,
+            color: k % 3 === 0 ? '#fde047' : k % 2 === 0 ? '#86efac' : '#d6d3d1',
+            life: 0.30,
           });
         }
       } else if (prim.isSnipe) {
-        this._spawnRing(p.x + Math.cos(baseAngle) * 0.65, p.y + Math.sin(baseAngle) * 0.65, 1.15, '#fde047', 0.22);
-        this._spawnParticles(p.x + Math.cos(baseAngle) * 0.55, p.y + Math.sin(baseAngle) * 0.55, '#4ade80', 8);
-        this.cam.shake = Math.max(this.cam.shake, 4);
+        const mzX = p.x + Math.cos(baseAngle) * 0.72;
+        const mzY = p.y + Math.sin(baseAngle) * 0.72;
+        this._spawnRing(mzX, mzY, 1.35, '#fde047', 0.24);
+        this._spawnRing(mzX, mzY, 0.75, '#ffffff', 0.16);
+        for (let k = 0; k < 12; k++) {
+          const spreadA = baseAngle + (Math.random() - 0.5) * 0.65;
+          this.particles.push({
+            x: mzX,
+            y: mzY,
+            z: 2.75 + (Math.random() - 0.5) * 0.35,
+            vx: Math.cos(spreadA) * (3.2 + Math.random() * 3.5),
+            vy: Math.sin(spreadA) * (3.2 + Math.random() * 3.5),
+            vz: (Math.random() - 0.5) * 1.0,
+            color: k % 3 === 0 ? '#ffffff' : k % 2 === 0 ? '#fde047' : '#4ade80',
+            life: 0.24 + Math.random() * 0.10,
+          });
+        }
+        this.cam.shake = Math.max(this.cam.shake, 4.5);
+      } else if (prim.icon === 'dagger_venom' && spread >= Math.PI * 1.9) {
+        // Razor Spray 360-degree emerald blade spin burst
+        this._spawnRing(p.x, p.y, 2.35, '#4ade80', 0.28);
+        this._spawnRing(p.x, p.y, 1.35, '#dcfce7', 0.20);
+        for (let k = 0; k < 14; k++) {
+          const a = (k / 14) * Math.PI * 2;
+          this.particles.push({
+            x: p.x + Math.cos(a) * 0.55,
+            y: p.y + Math.sin(a) * 0.55,
+            z: 2.55,
+            vx: Math.cos(a) * 3.8,
+            vy: Math.sin(a) * 3.8,
+            vz: 1.6 + Math.random() * 1.2,
+            color: k % 3 === 0 ? '#ffffff' : k % 2 === 0 ? '#4ade80' : '#16a34a',
+            life: 0.26 + Math.random() * 0.12,
+          });
+        }
       }
+      const iconName = prim.icon || 'bolt';
+      const launchLead = isArrow
+        ? 0.64
+        : (iconName === 'axe' || iconName === 'axe_rending' || iconName === 'dagger' || iconName === 'dagger_venom' || iconName === 'avenging_shield')
+          ? 0.54
+          : 0.58;
+      const launchZPx = isArrow
+        ? 50
+        : (iconName === 'axe' || iconName === 'axe_rending' || iconName === 'dagger' || iconName === 'dagger_venom' || iconName === 'avenging_shield')
+          ? 48
+          : 50;
       for (let i = 0; i < count; i++) {
         const frac = count === 1 ? 0 : i / (count - 1) - 0.5;
         const a = spread >= Math.PI * 1.9 ? (i / count) * Math.PI * 2 : baseAngle + frac * spread;
@@ -2618,12 +3186,19 @@ export class ArenaEngine {
             : null;
         this._spawnProjectile({
           owner: 'player',
-          x: p.x + Math.cos(a) * 0.45,
-          y: p.y + Math.sin(a) * 0.45,
+          x: p.x + Math.cos(a) * launchLead,
+          y: p.y + Math.sin(a) * launchLead,
+          originX: p.x,
+          originY: p.y,
+          zPx: launchZPx,
           vx,
           vy,
-          dmg: Math.round(baseAtk * prim.dmgMult + (eff.int || 0) * (prim.intScale || 0)),
-          icon: prim.icon || 'bolt',
+          dmg: Math.round(
+            baseAtk * prim.dmgMult +
+            (eff.int || 0) * (prim.intScale || 0) +
+            (eff.def || 0) * (prim.defScale || 0)
+          ),
+          icon: iconName,
           arrowSpriteKey: arrowStyle ? arrowStyle.key : null,
           color: prim.isSnipe ? '#fde047' : (arrowStyle ? arrowStyle.color : (prim.color || '#4cc2ff')),
           trailColor: prim.isSnipe ? '#4ade80' : (arrowStyle ? arrowStyle.trailColor : (prim.trailColor || prim.color)),
@@ -2637,6 +3212,18 @@ export class ArenaEngine {
           hexManaRefund: prim.hexManaRefund || 0,
           conductBonus: prim.conductBonus || 0,
           conductExtraBounce: prim.conductExtraBounce || 0,
+          burnBonus: prim.burnBonus || 0,
+          poisonBonus: prim.poisonBonus || 0,
+          slowOnHit: prim.slowOnHit || 0,
+          piercePoisoned: Boolean(prim.piercePoisoned),
+          poisonPierceMom: prim.poisonPierceMom || 0,
+          soulMark: prim.soulMark || 0,
+          shredBonus: prim.shredBonus || 0,
+          spawnCorpseOnKillOrBossCrit: Boolean(prim.spawnCorpseOnKillOrBossCrit),
+          tauntDuration: prim.tauntDuration || 0,
+          shredDuration: prim.shredDuration || 0,
+          shieldOnHitPct: prim.shieldOnHitPct || 0,
+          stunOrShredBonus: prim.stunOrShredBonus || 0,
           isSnipe: Boolean(prim.isSnipe),
           kb: prim.kb ?? 2.2,
           chainBounce: prim.chainBounce || 0,
@@ -2670,7 +3257,11 @@ export class ArenaEngine {
         tickRate: prim.tickRate || 0.5,
         tickTimer: 0.05,
         color: prim.color,
-        dmg: Math.round(baseAtk * (prim.dmgMult || 0.5) + (eff.int || 0) * (prim.intScale || 0)),
+        dmg: Math.round(
+          baseAtk * (prim.dmgMult || 0.5) +
+          (eff.int || 0) * (prim.intScale || 0) +
+          (eff.def || 0) * (prim.defScale || 0)
+        ),
         kb: prim.kb || 0,
         slow: Boolean(prim.slow),
         weaken: Boolean(prim.weaken),
@@ -2686,119 +3277,256 @@ export class ArenaEngine {
         singleTrigger: Boolean(prim.singleTrigger),
         detonateAtEnd: Boolean(prim.detonateAtEnd),
         healPerTickPct: prim.healPerTickPct || 0,
+        healMinionsPct: prim.healMinionsPct || 0,
+        burnDuration: prim.burnDuration || 0,
+        poisonDuration: prim.poisonDuration || 0,
+        manaOnHitInside: prim.manaOnHitInside || 0,
         stealthDodge: Boolean(prim.stealthDodge),
+        stealthLinger: prim.stealthLinger || 0,
       });
+      if (prim.zoneType === 'snare') {
+        this._spawnRing(zx, zy, prim.radius, '#2dd4bf', 0.34);
+        this._spawnRing(zx, zy, prim.radius * 0.55, '#4ade80', 0.24);
+        for (let k = 0; k < 4; k++) {
+          const a = (k / 4) * Math.PI * 2 + 0.45;
+          this.earthSpikes.push({
+            x: zx + Math.cos(a) * (prim.radius * 0.62),
+            y: zy + Math.sin(a) * (prim.radius * 0.62),
+            scale: 0.92,
+            life: 0.68,
+            maxLife: 0.68,
+            spriteKey: 'briar_thorn_spire',
+          });
+        }
+        this._spawnParticles(zx, zy, '#5eead4', 10);
+      } else if (prim.zoneType === 'trap') {
+        this._spawnRing(zx, zy, prim.radius, '#f97316', 0.26);
+        this._spawnParticles(zx, zy, '#fbbf24', 6);
+      } else if (prim.zoneType === 'barrage') {
+        this._spawnRing(zx, zy, prim.radius, '#4ade80', 0.34);
+        this._spawnRing(zx, zy, prim.radius * 0.42, '#fde047', 0.26);
+        this.earthSpikes.push({
+          x: zx,
+          y: zy,
+          scale: 1.05,
+          life: 0.46,
+          maxLife: 0.46,
+          spriteKey: 'hunters_mark_sigil',
+          floatCrest: true,
+          glowColor: 'rgba(74, 222, 128, 0.38)',
+        });
+      }
       this._addFloatText(zx, zy - 0.6, prim.label || 'ZONE', prim.color);
     } else if (prim.type === 'aura_ring') {
       if (prim.vfxStyle === 'warcry') {
-        this._spawnRing(p.x, p.y, prim.radius, '#f5c542', 0.42);
-        this._spawnRing(p.x, p.y, prim.radius * 0.65, '#fef08a', 0.28);
-        for (let k = 0; k < 14; k++) {
-          const a = (k / 14) * Math.PI * 2;
+        this._spawnRing(p.x, p.y, prim.radius, '#f59e0b', 0.44);
+        this._spawnRing(p.x, p.y, prim.radius * 0.68, '#fde047', 0.32);
+        this._spawnRing(p.x, p.y, prim.radius * 0.38, '#ffffff', 0.20);
+        this.earthSpikes.push({
+          x: p.x,
+          y: p.y,
+          scale: 1.15,
+          life: 0.62,
+          maxLife: 0.62,
+          spriteKey: 'warcry_horn_crest',
+          floatCrest: true,
+          glowColor: 'rgba(245, 197, 66, 0.40)',
+        });
+        for (let k = 0; k < 18; k++) {
+          const a = (k / 18) * Math.PI * 2;
           this.particles.push({
-            x: p.x + Math.cos(a) * 0.7,
-            y: p.y + Math.sin(a) * 0.7,
+            x: p.x + Math.cos(a) * 0.72,
+            y: p.y + Math.sin(a) * 0.72,
             z: 0.25,
-            vx: Math.cos(a) * 3.4,
-            vy: Math.sin(a) * 3.4,
-            vz: 3.2 + Math.random() * 2.0,
-            color: k % 2 === 0 ? '#fef08a' : '#f59e0b',
+            vx: Math.cos(a) * 3.8,
+            vy: Math.sin(a) * 3.8,
+            vz: 3.4 + Math.random() * 2.2,
+            color: k % 3 === 0 ? '#ffffff' : k % 2 === 0 ? '#fef08a' : '#f59e0b',
             life: 0.42 + Math.random() * 0.16,
           });
         }
+        if (this.partnerUnlocked && this.partner && this.partner.reviveTimer <= 0) {
+          this.earthSpikes.push({
+            x: this.partner.x,
+            y: this.partner.y,
+            scale: 0.86,
+            life: 0.50,
+            maxLife: 0.50,
+            spriteKey: 'warcry_horn_crest',
+            floatCrest: true,
+            glowColor: 'rgba(245, 197, 66, 0.34)',
+          });
+          this._spawnRing(this.partner.x, this.partner.y, 1.45, '#fde047', 0.30);
+        }
       } else if (prim.vfxStyle === 'iron_bastion') {
-        this._spawnRing(p.x, p.y, 2.4, '#60a5fa', 0.34);
-        this._spawnRing(p.x, p.y, 1.5, '#e0f2fe', 0.24);
-        for (let k = 0; k < 12; k++) {
-          const a = (k / 12) * Math.PI * 2;
+        this._spawnRing(p.x, p.y, 2.7, '#3b82f6', 0.38);
+        this._spawnRing(p.x, p.y, 1.75, '#93c5fd', 0.28);
+        this._spawnRing(p.x, p.y, 1.1, '#ffffff', 0.20);
+        for (let k = 0; k < 16; k++) {
+          const a = (k / 16) * Math.PI * 2;
           this.particles.push({
             x: p.x + Math.cos(a) * 0.9,
             y: p.y + Math.sin(a) * 0.9,
             z: 0.4,
-            vx: Math.cos(a) * 1.6,
-            vy: Math.sin(a) * 1.6,
-            vz: 2.2 + Math.random() * 1.4,
-            color: k % 2 === 0 ? '#93c5fd' : '#f8fafc',
-            life: 0.36 + Math.random() * 0.14,
+            vx: Math.cos(a) * 2.0,
+            vy: Math.sin(a) * 2.0,
+            vz: 2.4 + Math.random() * 1.5,
+            color: k % 3 === 0 ? '#ffffff' : k % 2 === 0 ? '#93c5fd' : '#64748b',
+            life: 0.38 + Math.random() * 0.14,
           });
         }
       } else if (prim.vfxStyle === 'titan_grasp') {
-        this._spawnRing(p.x, p.y, prim.radius, '#f59e0b', 0.38, true);
-        this._spawnRing(p.x, p.y, prim.radius * 0.62, '#fde047', 0.26, true);
-        this._spawnParticles(p.x, p.y, '#f59e0b', 14);
+        this._spawnRing(p.x, p.y, prim.radius, '#f59e0b', 0.42, true);
+        this._spawnRing(p.x, p.y, prim.radius * 0.65, '#fde047', 0.30, true);
+        this._spawnRing(p.x, p.y, prim.radius * 0.36, '#ffffff', 0.20);
+        this.earthSpikes.push({
+          x: p.x,
+          y: p.y,
+          scale: 1.25,
+          life: 0.48,
+          maxLife: 0.48,
+          spriteKey: 'seismic_anvil_ring',
+        });
+        for (let k = 0; k < 6; k++) {
+          const ang = (k / 6) * Math.PI * 2 + 0.3;
+          const dist = prim.radius * 0.68;
+          this.earthSpikes.push({
+            x: p.x + Math.cos(ang) * dist,
+            y: p.y + Math.sin(ang) * dist,
+            scale: 0.85,
+            life: 0.46,
+            maxLife: 0.46,
+          });
+        }
+        this._spawnParticles(p.x, p.y, '#f59e0b', 18);
       } else if (prim.vfxStyle === 'bloodlust') {
-        this._spawnRing(p.x, p.y, 2.5, '#f43f5e', 0.36);
-        this._spawnRing(p.x, p.y, 1.4, '#fda4af', 0.24);
-        for (let k = 0; k < 16; k++) {
-          const a = (k / 16) * Math.PI * 2;
+        this._spawnRing(p.x, p.y, 2.8, '#e11d48', 0.40);
+        this._spawnRing(p.x, p.y, 1.7, '#fb7185', 0.28);
+        this._spawnRing(p.x, p.y, 1.0, '#fff1f2', 0.18);
+        this.earthSpikes.push({
+          x: p.x,
+          y: p.y,
+          scale: 1.15,
+          life: 0.62,
+          maxLife: 0.62,
+          spriteKey: 'bloodlust_fang_crest',
+          floatCrest: true,
+          glowColor: 'rgba(244, 63, 94, 0.46)',
+        });
+        for (let k = 0; k < 20; k++) {
+          const a = (k / 20) * Math.PI * 2;
           this.particles.push({
             x: p.x + Math.cos(a) * 0.65,
             y: p.y + Math.sin(a) * 0.65,
             z: 0.2,
-            vx: Math.cos(a) * 2.2,
-            vy: Math.sin(a) * 2.2,
-            vz: 3.4 + Math.random() * 2.2,
-            color: k % 3 === 0 ? '#fda4af' : '#e11d48',
-            life: 0.42 + Math.random() * 0.18,
+            vx: Math.cos(a) * 2.5,
+            vy: Math.sin(a) * 2.5,
+            vz: 3.6 + Math.random() * 2.4,
+            color: k % 4 === 0 ? '#ffffff' : k % 3 === 0 ? '#fda4af' : '#e11d48',
+            life: 0.44 + Math.random() * 0.18,
           });
         }
       } else if (prim.vfxStyle === 'beast_command') {
-        this._spawnRing(p.x, p.y, 2.8, '#34d399', 0.38);
-        this._spawnRing(p.x, p.y, 1.6, '#a7f3d0', 0.24);
-        for (let k = 0; k < 14; k++) {
-          const a = (k / 14) * Math.PI * 2;
+        this._spawnRing(p.x, p.y, 3.0, '#34d399', 0.42);
+        this._spawnRing(p.x, p.y, 2.0, '#fde047', 0.30);
+        this._spawnRing(p.x, p.y, 1.15, '#ffffff', 0.20);
+        this.earthSpikes.push({
+          x: p.x,
+          y: p.y,
+          scale: 1.12,
+          life: 0.62,
+          maxLife: 0.62,
+          spriteKey: 'wild_hunt_crest',
+          floatCrest: true,
+          glowColor: 'rgba(52, 211, 153, 0.42)',
+        });
+        for (let k = 0; k < 18; k++) {
+          const a = (k / 18) * Math.PI * 2;
           this.particles.push({
-            x: p.x + Math.cos(a) * 0.65,
-            y: p.y + Math.sin(a) * 0.65,
-            z: 0.3,
-            vx: Math.cos(a) * 2.1,
-            vy: Math.sin(a) * 2.1,
-            vz: 2.8 + Math.random() * 1.6,
-            color: k % 2 === 0 ? '#34d399' : '#fef08a',
-            life: 0.42 + Math.random() * 0.14,
+            x: p.x + Math.cos(a) * 0.68,
+            y: p.y + Math.sin(a) * 0.68,
+            z: 0.35,
+            vx: Math.cos(a) * 2.3,
+            vy: Math.sin(a) * 2.3,
+            vz: 2.9 + Math.random() * 1.7,
+            color: k % 3 === 0 ? '#ffffff' : k % 2 === 0 ? '#34d399' : '#fef08a',
+            life: 0.44 + Math.random() * 0.14,
           });
         }
         if (this.partnerUnlocked && this.partner && this.partner.reviveTimer <= 0) {
+          this.earthSpikes.push({
+            x: this.partner.x,
+            y: this.partner.y,
+            scale: 1.02,
+            life: 0.56,
+            maxLife: 0.56,
+            spriteKey: 'wild_hunt_crest',
+            floatCrest: true,
+            glowColor: 'rgba(253, 224, 71, 0.44)',
+          });
           this.tethers.push({
             x1: p.x,
             y1: p.y,
             x2: this.partner.x,
             y2: this.partner.y,
             color: '#34d399',
-            life: 0.38,
-            maxLife: 0.38,
+            tetherStyle: 'soul_siphon',
+            life: 0.46,
+            maxLife: 0.46,
           });
         }
       } else if (prim.vfxStyle === 'hunting_pace') {
-        this._spawnRing(p.x, p.y, 2.3, '#4ade80', 0.32);
-        this._spawnRing(p.x, p.y, 1.35, '#fef08a', 0.22);
-        for (let k = 0; k < 14; k++) {
-          const a = (k / 14) * Math.PI * 2;
+        this._spawnRing(p.x, p.y, 2.55, '#4ade80', 0.36);
+        this._spawnRing(p.x, p.y, 1.55, '#fde047', 0.26);
+        this._spawnRing(p.x, p.y, 0.95, '#ffffff', 0.18);
+        this.earthSpikes.push({
+          x: p.x,
+          y: p.y,
+          scale: 1.04,
+          life: 0.54,
+          maxLife: 0.54,
+          spriteKey: 'wild_hunt_crest',
+          floatCrest: true,
+          glowColor: 'rgba(74, 222, 128, 0.40)',
+        });
+        for (let k = 0; k < 18; k++) {
+          const a = (k / 18) * Math.PI * 2;
           this.particles.push({
-            x: p.x + Math.cos(a) * 0.7,
-            y: p.y + Math.sin(a) * 0.7,
-            z: 0.35 + Math.random() * 0.3,
-            vx: Math.cos(a) * 3.1,
-            vy: Math.sin(a) * 3.1,
-            vz: 1.6 + Math.random() * 1.1,
-            color: k % 3 === 0 ? '#fef08a' : '#86efac',
-            life: 0.34 + Math.random() * 0.14,
+            x: p.x + Math.cos(a) * 0.72,
+            y: p.y + Math.sin(a) * 0.72,
+            z: 0.4 + Math.random() * 0.4,
+            vx: Math.cos(a) * 3.4,
+            vy: Math.sin(a) * 3.4,
+            vz: 1.8 + Math.random() * 1.2,
+            color: k % 4 === 0 ? '#ffffff' : k % 3 === 0 ? '#fef08a' : '#4ade80',
+            life: 0.36 + Math.random() * 0.14,
           });
         }
       } else if (prim.vfxStyle === 'familiars_pact') {
-        this._spawnRing(p.x, p.y, 2.6, '#c084fc', 0.38);
-        this._spawnRing(p.x, p.y, 1.45, '#f0abfc', 0.24);
-        for (let k = 0; k < 14; k++) {
-          const a = (k / 14) * Math.PI * 2;
+        this._spawnRing(p.x, p.y, 2.8, '#c084fc', 0.42);
+        this._spawnRing(p.x, p.y, 1.85, '#e879f9', 0.30);
+        this._spawnRing(p.x, p.y, 1.15, '#ffffff', 0.20);
+        this.earthSpikes.push({
+          x: p.x,
+          y: p.y,
+          scale: 1.12,
+          life: 0.62,
+          maxLife: 0.62,
+          spriteKey: 'occult_cat_crest',
+          floatCrest: true,
+          glowColor: 'rgba(192, 132, 252, 0.42)',
+        });
+        for (let k = 0; k < 18; k++) {
+          const a = (k / 18) * Math.PI * 2;
           this.particles.push({
-            x: p.x + Math.cos(a) * 0.7,
-            y: p.y + Math.sin(a) * 0.7,
+            x: p.x + Math.cos(a) * 0.72,
+            y: p.y + Math.sin(a) * 0.72,
             z: 0.35,
-            vx: Math.cos(a) * 2.2,
-            vy: Math.sin(a) * 2.2,
-            vz: 2.6 + Math.random() * 1.5,
-            color: k % 2 === 0 ? '#e879f9' : '#c084fc',
-            life: 0.40 + Math.random() * 0.14,
+            vx: Math.cos(a) * 2.4,
+            vy: Math.sin(a) * 2.4,
+            vz: 2.8 + Math.random() * 1.6,
+            color: k % 3 === 0 ? '#ffffff' : k % 2 === 0 ? '#e879f9' : '#a855f7',
+            life: 0.42 + Math.random() * 0.16,
           });
         }
         if (this.partnerUnlocked && this.partner && this.partner.reviveTimer <= 0) {
@@ -2808,29 +3536,250 @@ export class ArenaEngine {
             x2: this.partner.x,
             y2: this.partner.y,
             color: '#e879f9',
-            life: 0.42,
-            maxLife: 0.42,
+            style: 'arcane_pact',
+            life: 0.48,
+            maxLife: 0.48,
           });
+          this.earthSpikes.push({
+            x: this.partner.x,
+            y: this.partner.y,
+            scale: 0.94,
+            life: 0.54,
+            maxLife: 0.54,
+            spriteKey: 'occult_cat_crest',
+            floatCrest: true,
+            glowColor: 'rgba(232, 121, 249, 0.40)',
+          });
+          this._spawnRing(this.partner.x, this.partner.y, 1.5, '#e879f9', 0.32);
         }
       } else if (prim.vfxStyle === 'ice_burst') {
-        this._spawnRing(p.x, p.y, prim.radius, '#67e8f9', 0.42);
-        this._spawnRing(p.x, p.y, prim.radius * 0.58, '#ecfeff', 0.28);
+        this._spawnRing(p.x, p.y, prim.radius, '#38bdf8', 0.44);
+        this._spawnRing(p.x, p.y, prim.radius * 0.68, '#67e8f9', 0.34);
+        this._spawnRing(p.x, p.y, prim.radius * 0.42, '#ffffff', 0.24);
         for (let k = 0; k < 8; k++) {
           const ang = (k / 8) * Math.PI * 2 + 0.2;
           const dist = prim.radius * (0.58 + (k % 2) * 0.26);
           this.earthSpikes.push({
             x: p.x + Math.cos(ang) * dist,
             y: p.y + Math.sin(ang) * dist,
-            scale: k % 2 === 0 ? 1.15 : 0.85,
-            life: 0.58,
-            maxLife: 0.58,
+            scale: k % 2 === 0 ? 1.18 : 0.88,
+            life: 0.60,
+            maxLife: 0.60,
             spriteKey: 'ice_spike',
+          });
+        }
+        for (let k = 0; k < 20; k++) {
+          const a = (k / 20) * Math.PI * 2;
+          const spd = 2.6 + Math.random() * 3.4;
+          this.particles.push({
+            x: p.x + Math.cos(a) * 0.6,
+            y: p.y + Math.sin(a) * 0.6,
+            z: 0.3 + Math.random() * 0.35,
+            vx: Math.cos(a) * spd,
+            vy: Math.sin(a) * spd,
+            vz: 2.2 + Math.random() * 1.8,
+            color: k % 3 === 0 ? '#ffffff' : k % 2 === 0 ? '#a5f3fc' : '#38bdf8',
+            life: 0.34 + Math.random() * 0.16,
+          });
+        }
+      } else if (prim.vfxStyle === 'divine_blessing') {
+        this.lightnings.push({
+          x1: p.x,
+          y1: p.y,
+          x2: p.x,
+          y2: p.y,
+          skyBeam: true,
+          color: '#fef08a',
+          width: 18,
+          life: 0.38,
+          maxLife: 0.38,
+        });
+        this.earthSpikes.push({
+          x: p.x,
+          y: p.y,
+          scale: 1.18,
+          life: 0.62,
+          maxLife: 0.62,
+          spriteKey: 'sanctum_halo_crest',
+          floatCrest: true,
+          glowColor: 'rgba(186, 230, 253, 0.38)',
+        });
+        this._spawnRing(p.x, p.y, 2.7, '#fef08a', 0.40);
+        this._spawnRing(p.x, p.y, 1.55, '#bae6fd', 0.28);
+        for (let k = 0; k < 18; k++) {
+          const a = (k / 18) * Math.PI * 2;
+          this.particles.push({
+            x: p.x + Math.cos(a) * 0.65,
+            y: p.y + Math.sin(a) * 0.65,
+            z: 0.35,
+            vx: Math.cos(a) * 1.9,
+            vy: Math.sin(a) * 1.9,
+            vz: 3.0 + Math.random() * 1.8,
+            color: k % 4 === 0 ? '#ffffff' : k % 3 === 0 ? '#bae6fd' : k % 2 === 0 ? '#fef08a' : '#f59e0b',
+            life: 0.44 + Math.random() * 0.16,
+          });
+        }
+        if (this.partnerUnlocked && this.partner && this.partner.reviveTimer <= 0) {
+          this.tethers.push({
+            x1: p.x,
+            y1: p.y,
+            x2: this.partner.x,
+            y2: this.partner.y,
+            color: '#fef08a',
+            style: 'holy_ricochet',
+            life: 0.48,
+            maxLife: 0.48,
+          });
+          this.earthSpikes.push({
+            x: this.partner.x,
+            y: this.partner.y,
+            scale: 0.92,
+            life: 0.54,
+            maxLife: 0.54,
+            spriteKey: 'sanctum_halo_crest',
+            floatCrest: true,
+            glowColor: 'rgba(254, 240, 138, 0.36)',
+          });
+          this._spawnRing(this.partner.x, this.partner.y, 1.45, '#fef08a', 0.32);
+        }
+      } else if (prim.vfxStyle === 'sanctuary_aegis') {
+        this._spawnRing(p.x, p.y, prim.radius, '#fef08a', 0.44);
+        this._spawnRing(p.x, p.y, prim.radius * 0.68, '#bae6fd', 0.34);
+        this._spawnRing(p.x, p.y, prim.radius * 0.42, '#ffffff', 0.24);
+        // 4 cardinal cathedral flare pillars erupting around the Sanctuary Aegis blast
+        for (let k = 0; k < 4; k++) {
+          const ang = (k / 4) * Math.PI * 2 + Math.PI * 0.25;
+          const dist = Math.min(2.05, prim.radius * 0.56);
+          this.earthSpikes.push({
+            x: p.x + Math.cos(ang) * dist,
+            y: p.y + Math.sin(ang) * dist,
+            scale: 0.88,
+            life: 0.44,
+            maxLife: 0.44,
+            spriteKey: 'celestial_flare_pillar',
+          });
+        }
+        for (let k = 0; k < 22; k++) {
+          const a = (k / 22) * Math.PI * 2;
+          this.particles.push({
+            x: p.x + Math.cos(a) * 0.75,
+            y: p.y + Math.sin(a) * 0.75,
+            z: 0.4,
+            vx: Math.cos(a) * 4.1,
+            vy: Math.sin(a) * 4.1,
+            vz: 2.4 + Math.random() * 1.5,
+            color: k % 4 === 0 ? '#ffffff' : k % 3 === 0 ? '#bae6fd' : k % 2 === 0 ? '#fef08a' : '#f59e0b',
+            life: 0.38 + Math.random() * 0.16,
+          });
+        }
+        if (this.partnerUnlocked && this.partner && this.partner.reviveTimer <= 0) {
+          this.tethers.push({
+            x1: p.x,
+            y1: p.y,
+            x2: this.partner.x,
+            y2: this.partner.y,
+            color: '#fef08a',
+            style: 'holy_ricochet',
+            life: 0.44,
+            maxLife: 0.44,
+          });
+          this._spawnRing(this.partner.x, this.partner.y, 1.35, '#bae6fd', 0.28);
+        }
+      } else if (prim.vfxStyle === 'oath_of_light') {
+        this.lightnings.push({
+          x1: p.x,
+          y1: p.y,
+          x2: p.x,
+          y2: p.y,
+          skyBeam: true,
+          color: '#fde047',
+          width: 18,
+          life: 0.38,
+          maxLife: 0.38,
+        });
+        this.earthSpikes.push({
+          x: p.x,
+          y: p.y,
+          scale: 1.45,
+          spriteKey: 'radiant_wing_crest',
+          floatCrest: true,
+          glowColor: 'rgba(253, 224, 71, 0.28)',
+          life: 0.72,
+          maxLife: 0.72,
+        });
+        this._spawnRing(p.x, p.y, prim.radius, '#fbbf24', 0.42);
+        this._spawnRing(p.x, p.y, 1.85, '#fef9c3', 0.28);
+        for (let k = 0; k < 18; k++) {
+          const a = (k / 18) * Math.PI * 2;
+          this.particles.push({
+            x: p.x + Math.cos(a) * 0.7,
+            y: p.y + Math.sin(a) * 0.7,
+            z: 0.35,
+            vx: Math.cos(a) * 2.5,
+            vy: Math.sin(a) * 2.5,
+            vz: 2.6 + Math.random() * 1.4,
+            color: k % 3 === 0 ? '#ffffff' : k % 2 === 0 ? '#fde047' : '#f59e0b',
+            life: 0.42 + Math.random() * 0.14,
+          });
+        }
+      } else if (prim.vfxStyle === 'bastion_of_justice') {
+        this._spawnRing(p.x, p.y, prim.radius, '#fbbf24', 0.48);
+        this._spawnRing(p.x, p.y, prim.radius * 0.58, '#ffffff', 0.32);
+        this.earthSpikes.push({
+          x: p.x,
+          y: p.y,
+          scale: 1.55,
+          spriteKey: 'radiant_wing_crest',
+          floatCrest: true,
+          glowColor: 'rgba(251, 191, 36, 0.30)',
+          life: 0.78,
+          maxLife: 0.78,
+        });
+        for (let k = 0; k < 4; k++) {
+          const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+          this.earthSpikes.push({
+            x: p.x + Math.cos(a) * 1.55,
+            y: p.y + Math.sin(a) * 1.55,
+            scale: 1.05,
+            spriteKey: 'bastion_pillar_ward',
+            life: 0.62,
+            maxLife: 0.62,
+          });
+        }
+        for (let k = 0; k < 22; k++) {
+          const a = (k / 22) * Math.PI * 2;
+          this.particles.push({
+            x: p.x + Math.cos(a) * 0.85,
+            y: p.y + Math.sin(a) * 0.85,
+            z: 0.4,
+            vx: Math.cos(a) * 3.8,
+            vy: Math.sin(a) * 3.8,
+            vz: 2.4 + Math.random() * 1.4,
+            color: k % 3 === 0 ? '#ffffff' : k % 2 === 0 ? '#fde047' : '#d97706',
+            life: 0.42 + Math.random() * 0.16,
           });
         }
       } else {
         this._spawnRing(p.x, p.y, prim.radius, prim.color, 0.45);
       }
       if (prim.shake) this.cam.shake = Math.max(this.cam.shake, prim.shake);
+
+      if (prim.bonusManaPerEnemy > 0 && p.resourceState) {
+        let nearbyCount = 0;
+        for (const e of this.enemies) {
+          if (Math.hypot(e.x - p.x, e.y - p.y) <= (prim.radius || 4.0) + 1.5) {
+            nearbyCount++;
+          }
+        }
+        const bonusMp = Math.min(6, nearbyCount) * prim.bonusManaPerEnemy;
+        if (bonusMp > 0) {
+          const gained = applySkillResource(p.resourceState, { manaGain: bonusMp }).gained;
+          if (gained > 0) {
+            this._syncPlayerResourceFields();
+            this._addFloatText(p.x, p.y - 1.15, `+${Math.round(gained)} BONUS MP`, '#fde047');
+          }
+        }
+      }
 
       // Taunt nearby enemies onto the Warrior (e.g. Rallying Roar)
       if (prim.tauntRadius) {
@@ -2845,6 +3794,12 @@ export class ArenaEngine {
         }
       }
 
+      if (prim.bubbleDuration) {
+        applyStatus(p, 'immunityBubble', prim.bubbleDuration);
+        this._addFloatText(p.x, p.y - 1.0, prim.label || 'IMMUNITY!', '#fef08a');
+      }
+
+      let commandedPartner = false;
       if (prim.buffType) {
         p.activeBuffs[prim.buffType] = prim.duration;
         if (prim.healPct) {
@@ -2861,11 +3816,17 @@ export class ArenaEngine {
         }
 
         if (prim.applyToPartner && this.partnerUnlocked && this.partner && this.partner.reviveTimer <= 0) {
-          if (prim.buffType === 'beastCommand' || prim.buffType === 'rally' || prim.buffType === 'pace') {
+          if (
+            prim.buffType === 'beastCommand' ||
+            prim.buffType === 'rally' ||
+            prim.buffType === 'pace' ||
+            prim.buffType === 'divineBlessing'
+          ) {
             this._syncPartnerStats(false);
           }
           this._spawnRing(this.partner.x, this.partner.y, 1.5, prim.color, 0.4);
           if (prim.commandPetSignature) {
+            commandedPartner = true;
             const aimWorld = this._getAimWorldPoint(3.5, dir);
             const cmdTarget =
               this.getLockedTarget() ||
@@ -2900,32 +3861,68 @@ export class ArenaEngine {
         }
       }
 
+      if (prim.commandPetSignature && !commandedPartner && this.partnerUnlocked && this.partner && this.partner.reviveTimer <= 0) {
+        const aimWorld = this._getAimWorldPoint(3.5, dir);
+        const cmdTarget =
+          this.getLockedTarget() ||
+          this._findNearestEnemy(aimWorld.x, aimWorld.y, 5.2) ||
+          this._findNearestEnemy(p.x, p.y, 10.5);
+        this.partner.forceSignature = true;
+        this.partner.signatureCd = 0;
+        if (cmdTarget) {
+          this.partner.commandTarget = cmdTarget;
+        }
+        this._spawnRing(this.partner.x, this.partner.y, 1.5, prim.color || '#fef08a', 0.36);
+      }
+
       if (prim.orbitType) {
+        if (prim.shieldPct && !prim.buffType) {
+          const shieldAmt = Math.round(p.maxHp * prim.shieldPct);
+          p.shield = Math.max(p.shield || 0, shieldAmt);
+          this._spawnParticles(p.x, p.y, '#5eead4', 10);
+        }
         p.orbitBuff = {
           type: prim.orbitType,
           count: prim.orbitCount || 3,
           radius: prim.radius,
           duration: prim.duration,
           maxDuration: prim.duration,
-          dmg: Math.round(baseAtk * (prim.dmgMult || 0.75)),
+          dmg: Math.round(
+            baseAtk * (prim.dmgMult || 0.75) +
+            (eff.int || 0) * (prim.intScale || 0) +
+            (eff.def || 0) * (prim.defScale || 0)
+          ),
+          burnDuration: prim.orbitBurn || 0,
+          burnBonus: prim.orbitBurnBonus || 0,
+          healVsShredPct: prim.orbitHealVsShredPct || 0,
           kb: prim.kb || 2.5,
           color: prim.color,
           hitTick: 0,
         };
-        this._addFloatText(p.x, p.y - 0.85, prim.label, prim.color);
+        const orbitLabel = prim.shieldPct && !prim.buffType
+          ? `${prim.label} (+${Math.round(p.maxHp * prim.shieldPct)} SHD)`
+          : prim.label;
+        this._addFloatText(p.x, p.y - 0.85, orbitLabel, prim.color);
       }
 
       if (prim.dmgMult && !prim.orbitType) {
         this._spawnParticles(p.x, p.y, prim.color, 14);
-        const ringDmg = Math.round(baseAtk * prim.dmgMult + (eff.int || 0) * (prim.intScale || 0));
+        const ringDmg = Math.round(
+          baseAtk * prim.dmgMult +
+          (eff.int || 0) * (prim.intScale || 0) +
+          (eff.def || 0) * (prim.defScale || 0)
+        );
         if (prim.proc?.type === 'chill') {
           // Ice Burst: radial jagged cyan icicle shard sprites
           for (let k = 0; k < 8; k++) {
             const a = (k / 8) * Math.PI * 2;
             this._spawnProjectile({
               owner: 'player',
-              x: p.x + Math.cos(a) * 0.4,
-              y: p.y + Math.sin(a) * 0.4,
+              x: p.x + Math.cos(a) * 0.50,
+              y: p.y + Math.sin(a) * 0.50,
+              originX: p.x,
+              originY: p.y,
+              zPx: 46,
               vx: Math.cos(a) * 9.6,
               vy: Math.sin(a) * 9.6,
               dmg: Math.round(baseAtk * 0.45 + (eff.int || 0) * (prim.intScale || 0) * 0.3),
@@ -2960,7 +3957,18 @@ export class ArenaEngine {
               const stunRes = applyStunWithDR(e, prim.freezeIfChilledOrHexed, this.time);
               if (stunRes.applied) {
                 this._addFloatText(e.x, e.y - 1.15, 'FROZEN!', '#cffafe');
-                this._spawnParticles(e.x, e.y, '#a5f3fc', 8);
+                this._spawnRing(e.x, e.y, 1.15, '#a5f3fc', 0.30);
+                this.earthSpikes.push({
+                  x: e.x,
+                  y: e.y,
+                  scale: 0.96,
+                  life: 0.38,
+                  maxLife: 0.38,
+                  spriteKey: 'frost_crystal_crown',
+                  floatCrest: true,
+                  glowColor: 'rgba(103, 232, 249, 0.46)',
+                });
+                this._spawnParticles(e.x, e.y, '#a5f3fc', 10);
               }
             }
             if (prim.pullStrength && e.hp > 0 && dist > 1.05) {
@@ -2995,14 +4003,97 @@ export class ArenaEngine {
         critDmg: eff.critDmg ?? p.critDmg ?? 1.7,
         isCritRoll: Math.random(),
       });
+      const overheal = prim.overhealToShield ? Math.max(0, p.hp + heal - p.maxHp) : 0;
       p.hp = Math.min(p.maxHp, p.hp + heal);
-      this._spawnRing(p.x, p.y, prim.radius || 3.2, prim.color || '#fde047', 0.4);
-      this._addFloatText(p.x, p.y - 0.85, `+${heal} HP${isCrit ? '!' : ''}`, prim.color || '#fde047');
+      if (overheal > 0) {
+        const shieldCap = Math.round(p.maxHp * 0.45);
+        p.shield = Math.min(shieldCap, (p.shield || 0) + overheal);
+      }
+      this.lightnings.push({
+        x1: p.x,
+        y1: p.y,
+        x2: p.x,
+        y2: p.y,
+        skyBeam: true,
+        color: '#fef08a',
+        width: 12,
+        life: 0.28,
+        maxLife: 0.28,
+      });
+      this.earthSpikes.push({
+        x: p.x,
+        y: p.y,
+        scale: 1.05,
+        life: 0.54,
+        maxLife: 0.54,
+        spriteKey: 'mend_cross_mote',
+        floatCrest: true,
+        glowColor: overheal > 0 ? 'rgba(134, 239, 172, 0.44)' : 'rgba(254, 240, 138, 0.38)',
+      });
+      this._spawnRing(p.x, p.y, prim.pulseRadius || prim.radius || 3.2, prim.color || '#fde047', 0.42);
+      this._spawnRing(p.x, p.y, (prim.pulseRadius || prim.radius || 3.2) * 0.52, overheal > 0 ? '#86efac' : '#ffffff', 0.28);
+      const mendParticles = overheal > 0 ? 16 : 12;
+      for (let k = 0; k < mendParticles; k++) {
+        const a = (k / mendParticles) * Math.PI * 2;
+        this.particles.push({
+          x: p.x + Math.cos(a) * 0.58,
+          y: p.y + Math.sin(a) * 0.58,
+          z: 0.3,
+          vx: Math.cos(a) * 1.55,
+          vy: Math.sin(a) * 1.55,
+          vz: 2.8 + Math.random() * 1.6,
+          color: k % 3 === 0 ? '#ffffff' : k % 2 === 0 ? '#86efac' : '#fde047',
+          life: 0.38 + Math.random() * 0.16,
+        });
+      }
+      const healLabel =
+        overheal > 0
+          ? `+${heal} HP (+${overheal} SHD)${isCrit ? '!' : ''}`
+          : `+${heal} HP${isCrit ? '!' : ''}`;
+      this._addFloatText(p.x, p.y - 0.85, healLabel, prim.color || '#fde047');
 
       if (prim.applyToPartner && this.partnerUnlocked && this.partner && this.partner.reviveTimer <= 0) {
+        const pOver = prim.overhealToShield ? Math.max(0, this.partner.hp + heal - this.partner.maxHp) : 0;
         this.partner.hp = Math.min(this.partner.maxHp, this.partner.hp + heal);
-        this._spawnRing(this.partner.x, this.partner.y, 1.5, prim.color || '#fde047', 0.4);
+        if (pOver > 0) {
+          this.partner.shield = Math.min(Math.round(this.partner.maxHp * 0.4), (this.partner.shield || 0) + pOver);
+        }
+        this.tethers.push({
+          x1: p.x,
+          y1: p.y,
+          x2: this.partner.x,
+          y2: this.partner.y,
+          color: '#fef08a',
+          style: 'holy_ricochet',
+          life: 0.42,
+          maxLife: 0.42,
+        });
+        this.earthSpikes.push({
+          x: this.partner.x,
+          y: this.partner.y,
+          scale: 0.85,
+          life: 0.48,
+          maxLife: 0.48,
+          spriteKey: 'mend_cross_mote',
+          floatCrest: true,
+          glowColor: 'rgba(134, 239, 172, 0.38)',
+        });
+        this._spawnRing(this.partner.x, this.partner.y, 1.55, prim.color || '#fde047', 0.4);
         this._addFloatText(this.partner.x, this.partner.y - 0.7, `+${heal} HP${isCrit ? '!' : ''}`, prim.color || '#fde047');
+      }
+
+      if (prim.pulseRadius && prim.pulseDmgMult) {
+        const pulseDmg = Math.round(baseAtk * prim.pulseDmgMult + (eff.int || 0) * (prim.pulseIntScale || 0));
+        for (let i = this.enemies.length - 1; i >= 0; i--) {
+          const e = this.enemies[i];
+          const dx = e.x - p.x;
+          const dy = e.y - p.y;
+          const dist = Math.hypot(dx, dy) || 0.01;
+          if (dist <= prim.pulseRadius + getEnemyHitRadius(e)) {
+            this._dealDamageToEnemy(e, pulseDmg, eff.crit, p.procs, dx / dist, dy / dist, prim.pulseKb ?? 4.2, true);
+          }
+        }
+        this._damageObstaclesInRadius(p.x, p.y, prim.pulseRadius + 0.3, pulseDmg);
       }
     } else if (prim.type === 'single_target_buff') {
       let target = p;
@@ -3019,38 +4110,151 @@ export class ArenaEngine {
       this._addFloatText(target.x, target.y - 0.85, prim.label || '+10% ALL STATS', prim.color || '#f5c542');
     } else if (prim.type === 'summon_or_detonate') {
       if (prim.mode === 'summon_skeleton') {
-        const corpse = this._findNearestCorpse(p.x, p.y, prim.range);
-        if (!corpse) return;
-        this.corpses.splice(this.corpses.indexOf(corpse), 1);
+        const aimWorld = this._getAimWorldPoint(2.6, dir);
+        const corpse =
+          this._findNearestCorpse(aimWorld.x, aimWorld.y, Math.min(prim.range || 7.5, 4.5)) ||
+          this._findNearestCorpse(p.x, p.y, prim.range || 7.5);
+        const maxRegular = prim.maxMinions || 5;
 
-        // Cap active skeletons at 4
-        if (this.minions.length >= (prim.maxMinions || 4)) {
-          this.minions.shift();
+        if (corpse) {
+          const cx = corpse.x;
+          const cy = corpse.y;
+          this.corpses.splice(this.corpses.indexOf(corpse), 1);
+
+          const count = prim.raiseCountWithCorpse || 2;
+          const roles = count >= 2 ? ['vanguard', 'archer'] : ['vanguard'];
+          for (let rIdx = 0; rIdx < roles.length; rIdx++) {
+            const ang = rIdx === 0 ? 0 : Math.PI;
+            const ox = count >= 2 ? Math.cos(ang) * 0.55 : 0;
+            const oy = count >= 2 ? Math.sin(ang) * 0.55 : 0;
+            const sk = this._spawnSkeletonMinion(cx + ox, cy + oy, roles[rIdx], eff, { maxMinions: maxRegular });
+            this._spawnRing(sk.x, sk.y, 1.35, prim.color || '#2dd4bf', 0.36);
+            this._spawnRing(sk.x, sk.y, 0.72, '#e2e8f0', 0.24);
+            this._spawnParticles(sk.x, sk.y, rIdx === 0 ? '#e2e8f0' : '#5eead4', 10);
+            this.earthSpikes.push({
+              x: sk.x + (rIdx === 0 ? -0.22 : 0.22),
+              y: sk.y + 0.14,
+              scale: 0.92,
+              spriteKey: 'bone_grave_spike',
+              life: 0.44,
+              maxLife: 0.44,
+            });
+            this.tethers.push({ x1: p.x, y1: p.y, x2: sk.x, y2: sk.y, color: '#2dd4bf', style: 'soul_siphon', life: 0.38, maxLife: 0.38 });
+          }
+          this._addFloatText(cx, cy - 0.8, count >= 2 ? 'LEGION RAISED!' : 'SKELETON RAISED', '#5eead4');
+        } else if (prim.allowGraveFallback) {
+          const tx = p.x + dir.x * 2.2;
+          const ty = p.y + dir.y * 2.2;
+          const sk = this._spawnSkeletonMinion(tx, ty, 'vanguard', eff, { maxMinions: maxRegular });
+          this._spawnRing(sk.x, sk.y, 1.4, '#2dd4bf', 0.38);
+          this._spawnRing(sk.x, sk.y, 0.75, '#e2e8f0', 0.24);
+          this._spawnParticles(sk.x, sk.y, '#94a3b8', 12);
+          this._spawnParticles(sk.x, sk.y, '#2dd4bf', 8);
+          this.earthSpikes.push({
+            x: sk.x,
+            y: sk.y + 0.16,
+            scale: 1.0,
+            spriteKey: 'bone_grave_spike',
+            life: 0.46,
+            maxLife: 0.46,
+          });
+          this.tethers.push({ x1: p.x, y1: p.y, x2: sk.x, y2: sk.y, color: '#2dd4bf', style: 'soul_siphon', life: 0.38, maxLife: 0.38 });
+          this._addFloatText(sk.x, sk.y - 0.8, 'GRAVE RISEN!', '#2dd4bf');
+        } else {
+          return;
         }
-        const safe = this._resolveObstacles(corpse.x, corpse.y, 0.32);
-        this.minions.push({
-          x: safe.x,
-          y: safe.y,
-          hp: Math.round(p.maxHp * 0.65),
-          maxHp: Math.round(p.maxHp * 0.65),
-          atk: Math.round(baseAtk * 0.8),
-          speed: 3.7,
-          attackCd: 0.25,
-          lungeTimer: 0,
-          lungeX: 0,
-          lungeY: 0,
-          walkPhase: 0,
-          flip: false,
-          hitFlash: 0,
-          life: 24,
+      } else if (prim.mode === 'summon_colossus') {
+        const aimWorld = this._getAimWorldPoint(3.0, dir);
+        const corpse =
+          this._findNearestCorpse(aimWorld.x, aimWorld.y, Math.min(prim.range || 6.5, 4.5)) ||
+          this._findNearestCorpse(p.x, p.y, prim.range || 6.5);
+        let sx = p.x + dir.x * 2.4;
+        let sy = p.y + dir.y * 2.4;
+        let empowered = false;
+        if (corpse) {
+          sx = corpse.x;
+          sy = corpse.y;
+          this.corpses.splice(this.corpses.indexOf(corpse), 1);
+          empowered = true;
+        } else {
+          const dx = aimWorld.x - p.x;
+          const dy = aimWorld.y - p.y;
+          const dist = Math.hypot(dx, dy);
+          const cap = Math.min(dist, prim.range || 6.5);
+          if (dist > 0.2) {
+            sx = p.x + (dx / dist) * cap;
+            sy = p.y + (dy / dist) * cap;
+          }
+        }
+        const col = this._spawnSkeletonMinion(sx, sy, 'colossus', eff, {
+          duration: prim.duration || 22,
+          empowered,
         });
-        this._spawnRing(safe.x, safe.y, 1.3, prim.color, 0.35);
-        this._spawnParticles(safe.x, safe.y, '#e2e8f0', 12);
-        this.tethers.push({ x1: p.x, y1: p.y, x2: safe.x, y2: safe.y, color: prim.color, life: 0.32, maxLife: 0.32 });
-        this._addFloatText(safe.x, safe.y - 0.7, 'SKELETON RAISED', prim.color);
+        this._spawnRing(col.x, col.y, empowered ? 3.2 : 2.4, '#2dd4bf', 0.48);
+        this._spawnRing(col.x, col.y, 1.5, '#e2e8f0', 0.30);
+        this._spawnParticles(col.x, col.y, '#5eead4', 20);
+        this._spawnParticles(col.x, col.y, '#e2e8f0', 14);
+        for (let k = 0; k < 4; k++) {
+          const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+          const rSp = empowered ? 1.15 : 0.9;
+          this.earthSpikes.push({
+            x: col.x + Math.cos(a) * rSp,
+            y: col.y + Math.sin(a) * rSp,
+            scale: empowered ? 1.25 : 1.05,
+            spriteKey: 'bone_grave_spike',
+            life: 0.62,
+            maxLife: 0.62,
+          });
+        }
+        this.tethers.push({ x1: p.x, y1: p.y, x2: col.x, y2: col.y, color: '#5eead4', style: 'soul_siphon', life: 0.48, maxLife: 0.48 });
+        this.cam.shake = Math.max(this.cam.shake, empowered ? 6.5 : 4.5);
+
+        // Landing shockwave taunts & damages nearby foes (stronger if corpse-empowered)
+        const slamR = empowered ? 3.2 : 2.3;
+        const slamDmg = Math.round((baseAtk * (empowered ? 1.35 : 0.75)) + (eff.int || 0) * (empowered ? 0.85 : 0.45));
+        for (let i = this.enemies.length - 1; i >= 0; i--) {
+          const e = this.enemies[i];
+          const dx = e.x - col.x;
+          const dy = e.y - col.y;
+          const d = Math.hypot(dx, dy) || 0.01;
+          if (d <= slamR + getEnemyHitRadius(e)) {
+            this._dealDamageToEnemy(e, slamDmg, eff.crit, [], dx / d, dy / d, 3.2, true);
+            if (e.hp > 0) {
+              e.tauntTarget = 'minion';
+              applyStatus(e, 'taunt', 4.0);
+              applyStatus(e, 'shred', 4.5);
+            }
+          }
+        }
+        this._addFloatText(col.x, col.y - 1.15, empowered ? 'EMPOWERED COLOSSUS!' : 'BONE COLOSSUS!', '#5eead4');
       } else if (prim.mode === 'marrow_detonate') {
-        const corpse = this._findNearestCorpse(p.x, p.y, prim.range);
-        const minion = !corpse ? this._findNearestMinion(p.x, p.y, prim.range) : null;
+        const aimWorld = this._getAimWorldPoint(3.8, dir);
+        const maxRange = prim.range || 8.8;
+        let corpse = null;
+        let bestAimD = Infinity;
+        for (const c of this.corpses) {
+          if (Math.hypot(c.x - p.x, c.y - p.y) > maxRange) continue;
+          const ad = Math.hypot(c.x - aimWorld.x, c.y - aimWorld.y);
+          if (ad < bestAimD) {
+            bestAimD = ad;
+            corpse = c;
+          }
+        }
+        if (!corpse) corpse = this._findNearestCorpse(p.x, p.y, maxRange);
+
+        let minion = null;
+        if (!corpse) {
+          // Prefer sacrificing a regular skeleton before the Bone Colossus
+          let bestM = Infinity;
+          for (const m of this.minions) {
+            if (Math.hypot(m.x - p.x, m.y - p.y) > maxRange) continue;
+            const score = Math.hypot(m.x - aimWorld.x, m.y - aimWorld.y) + (m.isColossus ? 100 : 0);
+            if (score < bestM) {
+              bestM = score;
+              minion = m;
+            }
+          }
+        }
         const target = corpse || minion;
         if (!target) return;
 
@@ -3059,26 +4263,111 @@ export class ArenaEngine {
         if (corpse) this.corpses.splice(this.corpses.indexOf(corpse), 1);
         else if (minion) this.minions.splice(this.minions.indexOf(minion), 1);
 
-        // Crimson/blood spray burst + skull/bone shrapnel
-        this._triggerExplosion(tx, ty, prim.radius, Math.round(baseAtk * prim.dmgMult), prim.kb, '#dc2626', prim.shake);
-        this._addFloatText(tx, ty - 0.9, 'MARROW DETONATION!', '#f87171');
+        const blastDmg = Math.round(baseAtk * (prim.dmgMult || 2.65) + (eff.int || 0) * (prim.intScale || 1.45));
+        this.tethers.push({ x1: p.x, y1: p.y, x2: tx, y2: ty, color: '#ef4444', style: 'blood_chain', life: 0.32, maxLife: 0.32 });
+        this._triggerExplosion(tx, ty, prim.radius, blastDmg, prim.kb, '#dc2626', prim.shake, {
+          shredBonus: prim.shredBonus || 0,
+        });
+        this._spawnParticles(tx, ty, '#e2e8f0', 12);
+        for (let k = 0; k < 3; k++) {
+          const a = (k / 3) * Math.PI * 2 + 0.35;
+          this.earthSpikes.push({
+            x: tx + Math.cos(a) * 0.72,
+            y: ty + Math.sin(a) * 0.72,
+            scale: k === 0 ? 1.15 : 0.92,
+            spriteKey: 'marrow_spike',
+            life: 0.52,
+            maxLife: 0.52,
+          });
+        }
+        this._addFloatText(tx, ty - 0.95, 'MARROW DETONATION!', '#f87171');
+
+        // Chain-detonate 1 nearby corpse for 75% blast damage
+        let chainsLeft = prim.chainCorpseCount || 0;
+        let lastX = tx;
+        let lastY = ty;
+        while (chainsLeft > 0) {
+          const chainCorpse = this._findNearestCorpse(lastX, lastY, 4.6);
+          if (!chainCorpse) break;
+          const cx = chainCorpse.x;
+          const cy = chainCorpse.y;
+          this.corpses.splice(this.corpses.indexOf(chainCorpse), 1);
+          this.tethers.push({ x1: lastX, y1: lastY, x2: cx, y2: cy, color: '#f87171', style: 'blood_chain', life: 0.34, maxLife: 0.34 });
+          this._triggerExplosion(cx, cy, prim.radius * 0.85, Math.round(blastDmg * 0.75), prim.kb * 0.8, '#dc2626', 6, {
+            shredBonus: prim.shredBonus || 0,
+          });
+          this._spawnParticles(cx, cy, '#f1f5f9', 8);
+          for (let k = 0; k < 2; k++) {
+            const a = k * Math.PI + 0.5;
+            this.earthSpikes.push({
+              x: cx + Math.cos(a) * 0.58,
+              y: cy + Math.sin(a) * 0.58,
+              scale: 0.95,
+              spriteKey: 'marrow_spike',
+              life: 0.46,
+              maxLife: 0.46,
+            });
+          }
+          this._addFloatText(cx, cy - 0.95, 'CHAIN MARROW!', '#fca5a5');
+          lastX = cx;
+          lastY = cy;
+          chainsLeft--;
+        }
+
+        // Raise a Bone Vanguard from the detonation if running low on skeletons
+        if (prim.raiseIfUnderMinions > 0 && this.minions.filter((m) => !m.isColossus).length < prim.raiseIfUnderMinions) {
+          const sk = this._spawnSkeletonMinion(tx, ty, 'vanguard', eff, { maxMinions: 5 });
+          this._spawnRing(sk.x, sk.y, 1.25, '#2dd4bf', 0.34);
+          this.earthSpikes.push({
+            x: sk.x,
+            y: sk.y + 0.14,
+            scale: 0.9,
+            spriteKey: 'bone_grave_spike',
+            life: 0.42,
+            maxLife: 0.42,
+          });
+          this._addFloatText(sk.x, sk.y - 0.65, 'RISEN!', '#5eead4');
+        }
       } else if (prim.mode === 'detonate') {
         const cx = p.x + dir.x * (prim.offsetForward || 1.2);
         const cy = p.y + dir.y * (prim.offsetForward || 1.2);
         this._spawnRing(cx, cy, prim.radius, prim.color, 0.36);
         this._spawnParticles(cx, cy, prim.color, prim.particles || 12);
         if (prim.vfxStyle === 'earth_eruption') {
-          this._spawnRing(cx, cy, prim.radius * 0.58, '#fef08a', 0.26);
+          this._spawnRing(cx, cy, prim.radius * 0.64, '#fef08a', 0.30);
+          this._spawnRing(cx, cy, prim.radius * 0.36, '#ffffff', 0.20);
+          this.earthSpikes.push({
+            x: cx,
+            y: cy,
+            scale: 1.32,
+            life: 0.64,
+            maxLife: 0.64,
+            spriteKey: 'seismic_anvil_ring',
+          });
           const aimAng = Math.atan2(dir.y, dir.x);
-          for (let k = 0; k < 5; k++) {
-            const ang = aimAng + ((k / 4) - 0.5) * 1.45;
-            const dist = k === 2 ? 0.35 : 0.95 + (k % 2) * 0.65;
+          for (let k = 0; k < 6; k++) {
+            const ang = aimAng + ((k / 5) - 0.5) * 1.65;
+            const dist = k === 2 || k === 3 ? 0.65 : 1.15 + (k % 2) * 0.65;
             this.earthSpikes.push({
               x: cx + Math.cos(ang) * dist,
               y: cy + Math.sin(ang) * dist,
-              scale: k === 2 ? 1.2 : 0.85 + Math.random() * 0.25,
-              life: 0.62,
-              maxLife: 0.62,
+              scale: k === 2 || k === 3 ? 1.22 : 0.88 + Math.random() * 0.25,
+              life: 0.64,
+              maxLife: 0.64,
+            });
+          }
+          for (let k = 0; k < 14; k++) {
+            const a = Math.random() * Math.PI * 2;
+            const spd = 2.0 + Math.random() * 3.4;
+            this.particles.push({
+              x: cx,
+              y: cy,
+              z: 0.25,
+              vx: Math.cos(a) * spd,
+              vy: Math.sin(a) * spd,
+              vz: 3.4 + Math.random() * 2.6,
+              color: k % 3 === 0 ? '#fde047' : k % 2 === 0 ? '#f59e0b' : '#78716c',
+              life: 0.44 + Math.random() * 0.2,
             });
           }
         }
@@ -3102,6 +4391,12 @@ export class ArenaEngine {
         timer: 0,
         radius: prim.radius,
         dmg: Math.round(baseAtk * prim.dmgMult),
+        crit: eff.crit,
+        bleedOrStealthBonus: prim.bleedOrStealthBonus || 0,
+        applyBleed: prim.applyBleed || 0,
+        killMomentumRefund: prim.killMomentumRefund || 0,
+        slashStyle: prim.slashStyle || 'shadow_cross',
+        wasStealthed: (p.stealthTimer || 0) > 0,
         color: prim.color,
       };
     } else if (prim.type === 'pack_hunt') {
@@ -3118,58 +4413,105 @@ export class ArenaEngine {
       const petKey = this.partnerDef?.petKey || 'wolf';
       const radius = prim.radius || 3.2;
 
+      if (this.partnerUnlocked && this.partner && this.partner.reviveTimer <= 0) {
+        this.tethers.push({
+          x1: this.partner.x,
+          y1: this.partner.y,
+          x2: tx,
+          y2: ty,
+          color: petKey === 'falcon' ? '#38bdf8' : petKey === 'bear' ? '#f59e0b' : '#34d399',
+          tetherStyle: 'soul_siphon',
+          life: 0.36,
+          maxLife: 0.36,
+        });
+      }
+
       if (petKey === 'falcon') {
-        this._spawnRing(tx, ty, radius, '#38bdf8', 0.44);
-        this._spawnRing(tx, ty, radius * 0.6, '#34d399', 0.30);
-        for (let k = 0; k < 3; k++) {
-          const ang = (k / 3) * Math.PI * 2 + 0.35;
+        this._spawnRing(tx, ty, radius, '#38bdf8', 0.46);
+        this._spawnRing(tx, ty, radius * 0.65, '#34d399', 0.32);
+        this._spawnRing(tx, ty, radius * 0.32, '#ffffff', 0.20);
+        this.earthSpikes.push({
+          x: tx,
+          y: ty,
+          scale: 1.15,
+          life: 0.50,
+          maxLife: 0.50,
+          spriteKey: 'primal_fang_crest',
+          floatCrest: true,
+          glowColor: 'rgba(56, 189, 248, 0.46)',
+        });
+        for (let k = 0; k < 4; k++) {
+          const ang = (k / 4) * Math.PI * 2 + 0.35;
           this.slashes.push({
-            x: tx + Math.cos(ang) * 0.55,
-            y: ty + Math.sin(ang) * 0.55,
+            x: tx + Math.cos(ang) * 0.6,
+            y: ty + Math.sin(ang) * 0.6,
+            angle: ang,
+            span: 1.55,
+            radius: radius * 0.88,
+            color: '#38bdf8',
+            slashStyle: 'pack_claw',
+            life: 0.32 + k * 0.04,
+            maxLife: 0.32 + k * 0.04,
+          });
+        }
+        this._spawnParticles(tx, ty, '#7dd3fc', 20);
+        this._addFloatText(tx, ty - 0.9, 'TALON STORM!', '#38bdf8');
+      } else if (petKey === 'bear') {
+        this._spawnRing(tx, ty, radius, '#f59e0b', 0.48);
+        this._spawnRing(tx, ty, radius * 0.62, '#34d399', 0.32);
+        this._spawnRing(tx, ty, radius * 0.32, '#fef08a', 0.22);
+        this.earthSpikes.push({
+          x: tx,
+          y: ty,
+          scale: 1.18,
+          life: 0.52,
+          maxLife: 0.52,
+          spriteKey: 'primal_fang_crest',
+          floatCrest: true,
+          glowColor: 'rgba(245, 158, 11, 0.48)',
+        });
+        for (let k = 0; k < 5; k++) {
+          const ang = (k / 5) * Math.PI * 2 + 0.4;
+          this.earthSpikes.push({
+            x: tx + Math.cos(ang) * (0.85 + (k % 2) * 0.65),
+            y: ty + Math.sin(ang) * (0.85 + (k % 2) * 0.65),
+            scale: k === 0 ? 1.28 : 1.0,
+            life: 0.66,
+            maxLife: 0.66,
+            spriteKey: k % 2 === 0 ? 'earth_spike' : 'briar_thorn_spire',
+          });
+        }
+        this._spawnParticles(tx, ty, '#fbbf24', 20);
+        this._addFloatText(tx, ty - 0.9, 'PRIMAL MAUL!', '#fbbf24');
+      } else {
+        this._spawnRing(tx, ty, radius, '#34d399', 0.46);
+        this._spawnRing(tx, ty, radius * 0.65, '#fb7185', 0.32);
+        this._spawnRing(tx, ty, radius * 0.34, '#ffffff', 0.20);
+        this.earthSpikes.push({
+          x: tx,
+          y: ty,
+          scale: 1.16,
+          life: 0.52,
+          maxLife: 0.52,
+          spriteKey: 'primal_fang_crest',
+          floatCrest: true,
+          glowColor: 'rgba(52, 211, 153, 0.48)',
+        });
+        for (let k = 0; k < 4; k++) {
+          const ang = (k / 4) * Math.PI * 2 + 0.25;
+          this.slashes.push({
+            x: tx + Math.cos(ang) * 0.62,
+            y: ty + Math.sin(ang) * 0.62,
             angle: ang,
             span: 1.5,
-            radius: radius * 0.85,
-            color: '#38bdf8',
+            radius: radius * 0.92,
+            color: k % 2 === 0 ? '#34d399' : '#fb7185',
             slashStyle: 'pack_claw',
             life: 0.30 + k * 0.04,
             maxLife: 0.30 + k * 0.04,
           });
         }
-        this._spawnParticles(tx, ty, '#7dd3fc', 16);
-        this._addFloatText(tx, ty - 0.9, 'TALON STORM!', '#38bdf8');
-      } else if (petKey === 'bear') {
-        this._spawnRing(tx, ty, radius, '#f59e0b', 0.46);
-        this._spawnRing(tx, ty, radius * 0.58, '#34d399', 0.30);
-        for (let k = 0; k < 4; k++) {
-          const ang = (k / 4) * Math.PI * 2 + 0.4;
-          this.earthSpikes.push({
-            x: tx + Math.cos(ang) * (0.75 + (k % 2) * 0.55),
-            y: ty + Math.sin(ang) * (0.75 + (k % 2) * 0.55),
-            scale: k === 0 ? 1.25 : 0.95,
-            life: 0.62,
-            maxLife: 0.62,
-          });
-        }
-        this._spawnParticles(tx, ty, '#f59e0b', 16);
-        this._addFloatText(tx, ty - 0.9, 'PRIMAL MAUL!', '#fbbf24');
-      } else {
-        this._spawnRing(tx, ty, radius, '#34d399', 0.44);
-        this._spawnRing(tx, ty, radius * 0.62, '#fb7185', 0.30);
-        for (let k = 0; k < 3; k++) {
-          const ang = (k / 3) * Math.PI * 2 + 0.25;
-          this.slashes.push({
-            x: tx + Math.cos(ang) * 0.6,
-            y: ty + Math.sin(ang) * 0.6,
-            angle: ang,
-            span: 1.45,
-            radius: radius * 0.88,
-            color: '#34d399',
-            slashStyle: 'pack_claw',
-            life: 0.28 + k * 0.05,
-            maxLife: 0.28 + k * 0.05,
-          });
-        }
-        this._spawnParticles(tx, ty, '#34d399', 16);
+        this._spawnParticles(tx, ty, '#34d399', 20);
         this._addFloatText(tx, ty - 0.9, 'PACK LUNGE!', '#34d399');
       }
 
@@ -3201,7 +4543,601 @@ export class ArenaEngine {
         }
       }
       this._damageObstaclesInRadius(tx, ty, radius + 0.35, basePackDmg);
+    } else if (prim.type === 'celestial_beam') {
+      const aimWorld = this._getAimWorldPoint(3.6, dir);
+      const dxA = aimWorld.x - p.x;
+      const dyA = aimWorld.y - p.y;
+      const dA = Math.hypot(dxA, dyA);
+      const maxRange = prim.maxRange || 6.0;
+      const rawTx = dA > maxRange ? p.x + (dxA / dA) * maxRange : aimWorld.x;
+      const rawTy = dA > maxRange ? p.y + (dyA / dA) * maxRange : aimWorld.y;
+      const safe = this._resolveObstacles(rawTx, rawTy, 0.35);
+      const tx = safe.x;
+      const ty = safe.y;
+      const radius = prim.radius || 2.85;
+
+      this.lightnings.push({
+        x1: tx,
+        y1: ty,
+        x2: tx,
+        y2: ty,
+        skyBeam: true,
+        color: prim.color || '#fde047',
+        width: 34,
+        life: 0.48,
+        maxLife: 0.48,
+      });
+      this.lightnings.push({
+        x1: tx,
+        y1: ty,
+        x2: tx,
+        y2: ty,
+        skyBeam: true,
+        color: '#ffffff',
+        width: 14,
+        life: 0.34,
+        maxLife: 0.34,
+      });
+      this._spawnRing(tx, ty, radius, '#fde047', 0.46);
+      this._spawnRing(tx, ty, radius * 0.68, '#bae6fd', 0.34);
+      this._spawnRing(tx, ty, radius * 0.42, '#ffffff', 0.24);
+      // 4 cathedral flare pillars erupting in a solar cross around the Celestial Beam
+      for (let k = 0; k < 4; k++) {
+        const ang = (k / 4) * Math.PI * 2;
+        const dist = radius * 0.52;
+        this.earthSpikes.push({
+          x: tx + Math.cos(ang) * dist,
+          y: ty + Math.sin(ang) * dist,
+          scale: 0.96,
+          life: 0.48,
+          maxLife: 0.48,
+          spriteKey: 'celestial_flare_pillar',
+        });
+      }
+      for (let k = 0; k < 26; k++) {
+        const a = (k / 26) * Math.PI * 2;
+        const spd = 2.6 + Math.random() * 4.2;
+        this.particles.push({
+          x: tx + Math.cos(a) * 0.45,
+          y: ty + Math.sin(a) * 0.45,
+          z: 0.25 + Math.random() * 0.65,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          vz: 3.5 + Math.random() * 3.0,
+          color: k % 4 === 0 ? '#ffffff' : k % 3 === 0 ? '#bae6fd' : k % 2 === 0 ? '#fef08a' : '#f59e0b',
+          life: 0.38 + Math.random() * 0.20,
+        });
+      }
+      if (prim.shake) this.cam.shake = Math.max(this.cam.shake, prim.shake);
+
+      const baseBeamDmg = Math.round(baseAtk * (prim.dmgMult || 2.15) + (eff.int || 0) * (prim.intScale || 1.25));
+      let totalDealt = 0;
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const e = this.enemies[i];
+        const edx = e.x - tx;
+        const edy = e.y - ty;
+        const dist = Math.hypot(edx, edy) || 0.01;
+        if (dist <= radius + getEnemyHitRadius(e)) {
+          const wasBurning = (e.burnTimer || 0) > 0;
+          const hitDmg = wasBurning && prim.burnBonus ? Math.round(baseBeamDmg * (1 + prim.burnBonus)) : baseBeamDmg;
+          const hpBefore = Math.max(0, e.hp);
+          this._dealDamageToEnemy(e, hitDmg, eff.crit, p.procs, edx / dist, edy / dist, prim.kb ?? 4.2, true);
+          totalDealt += Math.max(0, hpBefore - Math.max(0, e.hp));
+          if (wasBurning && prim.burnBonus) {
+            this._addFloatText(e.x, e.y - 1.2, 'SMITE!', '#fde047');
+            this.earthSpikes.push({
+              x: e.x,
+              y: e.y,
+              scale: 0.95,
+              life: 0.32,
+              maxLife: 0.32,
+              spriteKey: 'retribution_burst_cross',
+              floatCrest: true,
+              glowColor: 'rgba(254, 240, 138, 0.5)',
+            });
+          }
+          if (prim.burnDuration && e.hp > 0) {
+            applyStatus(e, 'burn', prim.burnDuration);
+          }
+        }
+      }
+      if (totalDealt > 0 && prim.healPctOfDmg > 0) {
+        const selfHeal = Math.max(4, Math.round(totalDealt * prim.healPctOfDmg));
+        p.hp = Math.min(p.maxHp, p.hp + selfHeal);
+        this._addFloatText(p.x, p.y - 0.95, `+${selfHeal} HP`, '#fde047');
+        this.tethers.push({
+          x1: tx,
+          y1: ty,
+          x2: p.x,
+          y2: p.y,
+          color: '#fef08a',
+          style: 'holy_ricochet',
+          life: 0.42,
+          maxLife: 0.42,
+        });
+        this.earthSpikes.push({
+          x: p.x,
+          y: p.y,
+          scale: 0.85,
+          life: 0.44,
+          maxLife: 0.44,
+          spriteKey: 'mend_cross_mote',
+          floatCrest: true,
+          glowColor: 'rgba(134, 239, 172, 0.38)',
+        });
+        if (this.partnerUnlocked && this.partner && this.partner.reviveTimer <= 0) {
+          const pHeal = Math.max(2, Math.round(selfHeal * 0.75));
+          this.partner.hp = Math.min(this.partner.maxHp, this.partner.hp + pHeal);
+          this.tethers.push({
+            x1: tx,
+            y1: ty,
+            x2: this.partner.x,
+            y2: this.partner.y,
+            color: '#fef08a',
+            style: 'holy_ricochet',
+            life: 0.38,
+            maxLife: 0.38,
+          });
+        }
+      }
+      this._damageObstaclesInRadius(tx, ty, radius + 0.35, baseBeamDmg);
+    } else if (prim.type === 'venom_rupture') {
+      const aimWorld = this._getAimWorldPoint(3.5, dir);
+      const dxA = aimWorld.x - p.x;
+      const dyA = aimWorld.y - p.y;
+      const dA = Math.hypot(dxA, dyA);
+      const maxRange = prim.maxRange || 5.6;
+      const rawTx = dA > maxRange ? p.x + (dxA / dA) * maxRange : aimWorld.x;
+      const rawTy = dA > maxRange ? p.y + (dyA / dA) * maxRange : aimWorld.y;
+      const safe = this._resolveObstacles(rawTx, rawTy, 0.35);
+      const tx = safe.x;
+      const ty = safe.y;
+      const radius = prim.radius || 3.3;
+
+      this._spawnRing(tx, ty, radius, '#4ade80', 0.46);
+      this._spawnRing(tx, ty, radius * 0.66, '#86efac', 0.34);
+      this._spawnRing(tx, ty, radius * 0.38, '#ffffff', 0.22);
+      // 4 cardinal blackened-steel Venom Fang Spires erupting around Venom Rupture
+      for (let k = 0; k < 4; k++) {
+        const ang = (k / 4) * Math.PI * 2 + Math.PI * 0.25;
+        const dist = radius * 0.48;
+        this.earthSpikes.push({
+          x: tx + Math.cos(ang) * dist,
+          y: ty + Math.sin(ang) * dist,
+          scale: 0.96,
+          life: 0.50,
+          maxLife: 0.50,
+          spriteKey: 'venom_fang_spire',
+        });
+      }
+      for (let k = 0; k < 28; k++) {
+        const a = (k / 28) * Math.PI * 2;
+        const spd = 2.6 + Math.random() * 4.5;
+        this.particles.push({
+          x: tx + Math.cos(a) * 0.4,
+          y: ty + Math.sin(a) * 0.4,
+          z: 0.25 + Math.random() * 0.55,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          vz: 2.8 + Math.random() * 2.6,
+          color: k % 4 === 0 ? '#ffffff' : k % 3 === 0 ? '#dcfce7' : k % 2 === 0 ? '#4ade80' : '#15803d',
+          life: 0.38 + Math.random() * 0.20,
+        });
+      }
+      if (prim.shake) this.cam.shake = Math.max(this.cam.shake, prim.shake);
+
+      const baseRuptureDmg = Math.round(baseAtk * (prim.dmgMult || 1.75));
+      let totalDealt = 0;
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const e = this.enemies[i];
+        const edx = e.x - tx;
+        const edy = e.y - ty;
+        const dist = Math.hypot(edx, edy) || 0.01;
+        if (dist <= radius + getEnemyHitRadius(e)) {
+          const wasPoisoned = (e.poisonTimer || 0) > 0;
+          const wasBleeding = (e.bleedTimer || 0) > 0;
+          const bonusMult =
+            1 +
+            (wasPoisoned ? prim.poisonBonus || 0 : 0) +
+            (wasBleeding ? prim.bleedBonus || 0 : 0);
+          const hitDmg = Math.round(baseRuptureDmg * bonusMult);
+          const hpBefore = Math.max(0, e.hp);
+          this._dealDamageToEnemy(e, hitDmg, eff.crit, p.procs, edx / dist, edy / dist, prim.kb ?? 3.6, true);
+          totalDealt += Math.max(0, hpBefore - Math.max(0, e.hp));
+          if (wasPoisoned || wasBleeding) {
+            this._addFloatText(e.x, e.y - 1.2, 'RUPTURE!', '#4ade80');
+            this.earthSpikes.push({
+              x: e.x,
+              y: e.y,
+              scale: 0.94,
+              life: 0.34,
+              maxLife: 0.34,
+              spriteKey: 'venom_burst_sigil',
+              floatCrest: true,
+              glowColor: 'rgba(74, 222, 128, 0.46)',
+            });
+          }
+          if (prim.spreadPoison > 0 && e.hp > 0) {
+            applyStatus(e, 'poison', prim.spreadPoison);
+          }
+        } else if (prim.spreadPoison > 0 && dist <= radius * 1.45 + getEnemyHitRadius(e) && e.hp > 0) {
+          applyStatus(e, 'poison', prim.spreadPoison);
+          this._spawnParticles(e.x, e.y, '#4ade80', 4);
+        }
+      }
+      if (totalDealt > 0 && prim.healPctOfDmg > 0) {
+        const selfHeal = Math.max(4, Math.round(totalDealt * prim.healPctOfDmg));
+        p.hp = Math.min(p.maxHp, p.hp + selfHeal);
+        this._addFloatText(p.x, p.y - 0.95, `+${selfHeal} HP`, '#4ade80');
+        this.tethers.push({
+          x1: tx,
+          y1: ty,
+          x2: p.x,
+          y2: p.y,
+          color: '#4ade80',
+          style: 'soul_siphon',
+          life: 0.38,
+          maxLife: 0.38,
+        });
+        this._spawnParticles(p.x, p.y, '#86efac', 7);
+      }
+      this._damageObstaclesInRadius(tx, ty, radius + 0.35, baseRuptureDmg);
+    } else if (prim.type === 'soul_harvest') {
+      const radius = prim.radius || 3.5;
+      const harvestDmg = Math.round(baseAtk * (prim.dmgMult || 1.05) + (eff.int || 0) * (prim.intScale || 0.75));
+      const baseAng = Math.atan2(dir.y, dir.x);
+      // Twin opposing spectral scythe arcs for full 360-degree reap feel
+      for (let pass = 0; pass < 2; pass++) {
+        this.slashes.push({
+          x: p.x,
+          y: p.y,
+          angle: baseAng + pass * Math.PI,
+          span: 2.8,
+          radius: radius * 0.92,
+          slashStyle: 'soul_scythe',
+          flip: pass === 1,
+          color: '#2dd4bf',
+          colorEnd: '#e2e8f0',
+          life: 0.28,
+          maxLife: 0.28,
+        });
+      }
+      this._spawnRing(p.x, p.y, radius, '#2dd4bf', 0.40);
+      this._spawnRing(p.x, p.y, radius * 0.56, '#ccfbf1', 0.24);
+      this._spawnParticles(p.x, p.y, '#5eead4', 16);
+
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const e = this.enemies[i];
+        const dx = e.x - p.x;
+        const dy = e.y - p.y;
+        const dist = Math.hypot(dx, dy) || 0.01;
+        if (dist <= radius + getEnemyHitRadius(e)) {
+          this._dealDamageToEnemy(e, harvestDmg, eff.crit, p.procs, dx / dist, dy / dist, prim.kb ?? 3.6, true);
+        }
+      }
+      this._damageObstaclesInRadius(p.x, p.y, radius + 0.3, harvestDmg);
+
+      // Heal & refresh all active skeletons + siphon soul tethers for bonus Mana
+      let bonusEntities = 0;
+      for (const sk of this.minions) {
+        const healAmt = Math.max(4, Math.round(sk.maxHp * (prim.minionHealPct || 0.35)));
+        sk.hp = Math.min(sk.maxHp, sk.hp + healAmt);
+        this._spawnRing(sk.x, sk.y, sk.isColossus ? 1.45 : 1.0, '#5eead4', 0.36);
+        this._spawnParticles(sk.x, sk.y, '#ccfbf1', 6);
+        this._addFloatText(sk.x, sk.y - 0.75, `+${healAmt} HP`, '#5eead4');
+        this.tethers.push({ x1: sk.x, y1: sk.y, x2: p.x, y2: p.y, color: '#2dd4bf', style: 'soul_siphon', life: 0.42, maxLife: 0.42 });
+        bonusEntities++;
+      }
+      for (const c of this.corpses) {
+        if (Math.hypot(c.x - p.x, c.y - p.y) <= 7.5) {
+          this.tethers.push({ x1: c.x, y1: c.y, x2: p.x, y2: p.y, color: '#5eead4', style: 'soul_siphon', life: 0.38, maxLife: 0.38 });
+          bonusEntities++;
+        }
+      }
+      const cappedStacks = Math.min(6, bonusEntities);
+      const extraMana = cappedStacks * (prim.bonusManaPerEntity || 4);
+      if (extraMana > 0 && p.resourceState) {
+        const gained = applySkillResource(p.resourceState, { manaGain: extraMana }).gained;
+        this._syncPlayerResourceFields();
+        this._addFloatText(p.x, p.y - 1.05, `+${Math.round(26 + gained)} MP HARVEST`, '#5eead4');
+      } else {
+        this._addFloatText(p.x, p.y - 1.0, prim.label || '+26 MP · HARVEST', '#5eead4');
+      }
+    } else if (prim.type === 'death_command') {
+      const aimWorld = this._getAimWorldPoint(3.6, dir);
+      const dxA = aimWorld.x - p.x;
+      const dyA = aimWorld.y - p.y;
+      const distA = Math.hypot(dxA, dyA);
+      const maxRange = prim.maxRange || 6.2;
+      const rawX = distA > maxRange ? p.x + (dxA / distA) * maxRange : aimWorld.x;
+      const rawY = distA > maxRange ? p.y + (dyA / distA) * maxRange : aimWorld.y;
+      const safeTarget = this._resolveObstacles(rawX, rawY, 0.35);
+      const tx = safeTarget.x;
+      const ty = safeTarget.y;
+      const radius = prim.radius || 3.0;
+
+      this._spawnRing(tx, ty, radius, '#2dd4bf', 0.46);
+      this._spawnRing(tx, ty, radius * 0.55, '#ccfbf1', 0.30);
+      this._spawnParticles(tx, ty, '#5eead4', 20);
+      this.earthSpikes.push({
+        x: tx,
+        y: ty,
+        scale: 1.35,
+        spriteKey: 'death_brand_mark',
+        floatCrest: true,
+        life: 0.85,
+        maxLife: 0.85,
+      });
+      for (let k = 0; k < 3; k++) {
+        const a = (k / 3) * Math.PI * 2 + 0.25;
+        this.earthSpikes.push({
+          x: tx + Math.cos(a) * 0.95,
+          y: ty + Math.sin(a) * 0.95,
+          scale: 0.82,
+          spriteKey: 'bone_grave_spike',
+          life: 0.45,
+          maxLife: 0.45,
+        });
+      }
+      this.tethers.push({ x1: p.x, y1: p.y, x2: tx, y2: ty, color: '#5eead4', style: 'soul_siphon', life: 0.38, maxLife: 0.38 });
+
+      const cmdDmg = Math.round(baseAtk * (prim.dmgMult || 0.85) + (eff.int || 0) * (prim.intScale || 0.65));
+      let focusEnemy = null;
+      let bestFocusD = Infinity;
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const e = this.enemies[i];
+        const edx = e.x - tx;
+        const edy = e.y - ty;
+        const ed = Math.hypot(edx, edy) || 0.01;
+        if (ed <= radius + getEnemyHitRadius(e)) {
+          this._dealDamageToEnemy(e, cmdDmg, eff.crit, p.procs, edx / ed, edy / ed, 1.8, true);
+          if (e.hp > 0) {
+            applyStatus(e, 'shred', prim.shredDuration || 5.0);
+            e.soulMarkedTimer = Math.max(e.soulMarkedTimer || 0, prim.frenzyDuration || 6.0);
+            if (ed < bestFocusD) {
+              bestFocusD = ed;
+              focusEnemy = e;
+            }
+          }
+        }
+      }
+      if (!focusEnemy) {
+        focusEnemy = this._findNearestEnemy(tx, ty, 5.5);
+      }
+      this._damageObstaclesInRadius(tx, ty, radius + 0.25, cmdDmg);
+
+      const frenzyDur = prim.frenzyDuration || 6.0;
+      for (let mIdx = 0; mIdx < this.minions.length; mIdx++) {
+        const sk = this.minions[mIdx];
+        sk.frenzyTimer = Math.max(sk.frenzyTimer || 0, frenzyDur);
+        if (focusEnemy) sk.commandTarget = focusEnemy;
+
+        // Surge melee skeletons right onto the branded area (archers reposition to crisp firing range)
+        const dToBrand = Math.hypot(sk.x - tx, sk.y - ty);
+        if (!sk.isRanged && dToBrand > 1.8) {
+          this.ghosts.push({
+            x: sk.x,
+            y: sk.y,
+            flip: sk.flip,
+            life: 0.24,
+            maxLife: 0.24,
+            spriteKey: sk.spriteKey || 'skeleton',
+          });
+          const ang = (mIdx / Math.max(1, this.minions.length)) * Math.PI * 2;
+          const surgeSpot = this._resolveObstacles(
+            tx + Math.cos(ang) * (sk.isColossus ? 0.65 : 1.05),
+            ty + Math.sin(ang) * (sk.isColossus ? 0.65 : 1.05),
+            0.34
+          );
+          this.tethers.push({ x1: sk.x, y1: sk.y, x2: surgeSpot.x, y2: surgeSpot.y, color: '#2dd4bf', style: 'soul_siphon', life: 0.34, maxLife: 0.34 });
+          sk.x = surgeSpot.x;
+          sk.y = surgeSpot.y;
+        }
+        this._spawnRing(sk.x, sk.y, sk.isColossus ? 1.45 : 1.0, '#5eead4', 0.36);
+        this._spawnParticles(sk.x, sk.y, '#ccfbf1', 5);
+      }
+      this._addFloatText(tx, ty - 1.0, prim.label || 'GRAVE FRENZY!', '#5eead4');
+    } else if (prim.type === 'heavenly_verdict') {
+      const aimWorld = this._getAimWorldPoint(3.4, dir);
+      const dxA = aimWorld.x - p.x;
+      const dyA = aimWorld.y - p.y;
+      const distA = Math.hypot(dxA, dyA);
+      const maxRange = prim.maxRange || 6.2;
+      const rawX = distA > maxRange ? p.x + (dxA / distA) * maxRange : aimWorld.x;
+      const rawY = distA > maxRange ? p.y + (dyA / distA) * maxRange : aimWorld.y;
+      const safe = this._resolveObstacles(rawX, rawY, 0.4);
+      const tx = safe.x;
+      const ty = safe.y;
+      const radius = prim.radius || 4.1;
+
+      // Colossal descending Golden Greatsword + celestial sky-beam + 4 cardinal Bastion spires + shockwave
+      this.lightnings.push({
+        x1: tx,
+        y1: ty,
+        x2: tx,
+        y2: ty,
+        skyBeam: true,
+        color: '#fde047',
+        width: 28,
+        life: 0.48,
+        maxLife: 0.48,
+      });
+      this.earthSpikes.push({
+        x: tx,
+        y: ty,
+        scale: 1.62,
+        life: 1.02,
+        maxLife: 1.02,
+        spriteKey: 'verdict_sword',
+        dropFromSky: true,
+      });
+      for (let k = 0; k < 4; k++) {
+        const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+        this.earthSpikes.push({
+          x: tx + Math.cos(a) * 1.75,
+          y: ty + Math.sin(a) * 1.75,
+          scale: 1.0,
+          spriteKey: 'bastion_pillar_ward',
+          life: 0.68,
+          maxLife: 0.68,
+        });
+      }
+      this._spawnRing(tx, ty, radius, '#fbbf24', 0.50);
+      this._spawnRing(tx, ty, radius * 0.58, '#ffffff', 0.32);
+      for (let k = 0; k < 26; k++) {
+        const a = (k / 26) * Math.PI * 2;
+        const spd = 2.6 + Math.random() * 4.4;
+        this.particles.push({
+          x: tx,
+          y: ty,
+          z: 0.4,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          vz: 3.0 + Math.random() * 2.8,
+          color: k % 3 === 0 ? '#ffffff' : k % 2 === 0 ? '#fde047' : '#f59e0b',
+          life: 0.48 + Math.random() * 0.22,
+        });
+      }
+      this.cam.shake = Math.max(this.cam.shake, prim.shake || 8);
+
+      const baseVerdictDmg = Math.round(
+        baseAtk * (prim.dmgMult || 2.25) +
+        (eff.def || 0) * (prim.defScale || 0.85) +
+        (eff.int || 0) * (prim.intScale || 0.85)
+      );
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const e = this.enemies[i];
+        const edx = e.x - tx;
+        const edy = e.y - ty;
+        const dist = Math.hypot(edx, edy) || 0.01;
+        if (dist <= radius + getEnemyHitRadius(e)) {
+          const wasBurning = (e.burnTimer || 0) > 0;
+          const hitDmg = wasBurning && prim.burnDetonateBonus > 0
+            ? Math.round(baseVerdictDmg * (1 + prim.burnDetonateBonus))
+            : baseVerdictDmg;
+          this._dealDamageToEnemy(e, hitDmg, eff.crit + 0.15, p.procs, edx / dist, edy / dist, prim.kb ?? 7.4, true);
+          if (wasBurning && prim.burnDetonateBonus > 0) {
+            this._addFloatText(e.x, e.y - 1.25, 'VERDICT!', '#fef08a');
+            this._spawnParticles(e.x, e.y, '#ff7b29', 10);
+            this.earthSpikes.push({
+              x: e.x,
+              y: e.y,
+              scale: 1.05,
+              spriteKey: 'retribution_burst_cross',
+              floatCrest: true,
+              glowColor: 'rgba(251, 146, 60, 0.34)',
+              life: 0.46,
+              maxLife: 0.46,
+            });
+          }
+          if (e.hp > 0) {
+            if (prim.burnDuration > 0) applyStatus(e, 'burn', prim.burnDuration);
+            if (prim.stun > 0) {
+              const stunRes = applyStunWithDR(e, prim.stun, this.time);
+              if (stunRes.reason === 'STUN') {
+                this._addFloatText(e.x, e.y - 0.95, 'STUN', '#fde047');
+              } else if (stunRes.reason === 'DR') {
+                this._addFloatText(e.x, e.y - 0.95, 'DR', '#fbbf24');
+              }
+            }
+          }
+        }
+      }
+      this._damageObstaclesInRadius(tx, ty, radius + 0.45, baseVerdictDmg);
+      this._addFloatText(tx, ty - 1.1, prim.label || 'HEAVENLY VERDICT!', '#fde047');
     }
+  }
+
+  _spawnSkeletonMinion(x, y, role, eff, opts = {}) {
+    const p = this.player;
+    const isColossus = role === 'colossus';
+    const isArcher = role === 'archer';
+
+    if (isColossus) {
+      // Max 1 active Bone Colossus alongside regular skeleton legion
+      for (let i = this.minions.length - 1; i >= 0; i--) {
+        if (this.minions[i].isColossus) {
+          this.minions.splice(i, 1);
+        }
+      }
+    } else {
+      const cap = (opts.maxMinions || 5) + (this.skillTreeBonuses?.maxSkeletonsAdd || 0);
+      let regularCount = this.minions.filter((m) => !m.isColossus).length;
+      while (regularCount >= cap) {
+        const oldestIdx = this.minions.findIndex((m) => !m.isColossus);
+        if (oldestIdx === -1) break;
+        this.minions.splice(oldestIdx, 1);
+        regularCount--;
+      }
+    }
+
+    const bodyRadius = isColossus ? 0.62 : 0.44;
+    let spawnX = x;
+    let spawnY = y;
+    for (let attempt = 0; attempt < 6; attempt++) {
+      let overlaps = false;
+      for (const m of this.minions) {
+        const minD = bodyRadius + (m.radius || (m.isColossus ? 0.62 : 0.44));
+        const dx = spawnX - m.x;
+        const dy = spawnY - m.y;
+        const d = Math.hypot(dx, dy);
+        if (d < minD) {
+          overlaps = true;
+          const ang = d > 0.01 ? Math.atan2(dy, dx) : (this.minions.length + attempt) * 2.39996;
+          spawnX = m.x + Math.cos(ang) * (minD + 0.08);
+          spawnY = m.y + Math.sin(ang) * (minD + 0.08);
+        }
+      }
+      if (!overlaps) break;
+    }
+
+    const safe = this._resolveObstacles(spawnX, spawnY, isColossus ? 0.45 : 0.32);
+    const minionMult = 1 + (this.skillTreeBonuses?.minionPowerPct || 0);
+    const maxHp = Math.round(
+      (isColossus
+        ? p.maxHp * 2.2 + (eff.int || 0) * 8
+        : isArcher
+          ? p.maxHp * 0.55 + (eff.int || 0) * 2.5
+          : p.maxHp * 0.72 + (eff.int || 0) * 3.5) * minionMult
+    );
+    const atk = Math.round(
+      (isColossus
+        ? eff.atk * 1.45 + (eff.int || 0) * 0.9
+        : isArcher
+          ? eff.atk * 0.78 + (eff.int || 0) * 0.55
+          : eff.atk * 0.85 + (eff.int || 0) * 0.45) * minionMult
+    );
+
+    const minion = {
+      x: safe.x,
+      y: safe.y,
+      role,
+      spriteKey: isColossus ? 'skeleton_colossus' : isArcher ? 'skeleton_archer' : 'skeleton',
+      scale: isColossus ? 1.45 : isArcher ? 0.96 : 1.0,
+      radius: bodyRadius,
+      isRanged: isArcher,
+      isColossus,
+      hp: maxHp,
+      maxHp,
+      shield: isColossus && opts.empowered ? Math.round(p.maxHp * 0.65) : 0,
+      atk,
+      crit: eff.crit || 0.12,
+      speed: isColossus ? 3.35 : isArcher ? 3.7 : 3.9,
+      attackCd: 0.25,
+      lungeTimer: 0,
+      lungeDur: 0.18,
+      lungeX: 0,
+      lungeY: 0,
+      walkPhase: 0,
+      isMoving: false,
+      flip: false,
+      hitFlash: 0,
+      frenzyTimer: 0,
+      commandTarget: null,
+      life: Infinity,
+    };
+    this.minions.push(minion);
+    return minion;
   }
 
   _triggerExplosion(cx, cy, radius, dmg, kb, color, shake = 6, opts = {}) {
@@ -3241,20 +5177,33 @@ export class ArenaEngine {
         });
       }
     } else if (color === '#e879f9') {
-      // Spiritual Rupture: implosion-to-detonation violet/white shockwave + rising spirit embers
-      this._spawnRing(cx, cy, radius * 0.6, '#ffffff', 0.32);
-      for (let s = 0; s < 20; s++) {
-        const a = (s / 20) * Math.PI * 2;
-        const spd = 2.2 + Math.random() * 3.8;
+      // Spiritual Rupture: implosion-to-detonation violet/white shockwave + 4 amethyst crystal rift spires
+      this._spawnRing(cx, cy, radius * 0.72, '#c084fc', 0.38);
+      this._spawnRing(cx, cy, radius * 0.46, '#ffffff', 0.26);
+      for (let k = 0; k < 4; k++) {
+        const ang = (k / 4) * Math.PI * 2 + Math.PI * 0.25;
+        const dist = radius * 0.48;
+        this.earthSpikes.push({
+          x: cx + Math.cos(ang) * dist,
+          y: cy + Math.sin(ang) * dist,
+          scale: 0.95,
+          life: 0.52,
+          maxLife: 0.52,
+          spriteKey: 'void_shatter_spire',
+        });
+      }
+      for (let s = 0; s < 26; s++) {
+        const a = (s / 26) * Math.PI * 2;
+        const spd = 2.4 + Math.random() * 4.2;
         this.particles.push({
           x: cx,
           y: cy,
           z: 0.3,
           vx: Math.cos(a) * spd,
           vy: Math.sin(a) * spd,
-          vz: 3.2 + Math.random() * 3.0,
-          color: s % 2 === 0 ? '#e879f9' : '#f3e8ff',
-          life: 0.5 + Math.random() * 0.25,
+          vz: 3.4 + Math.random() * 3.2,
+          color: s % 3 === 0 ? '#ffffff' : s % 2 === 0 ? '#e879f9' : '#a855f7',
+          life: 0.52 + Math.random() * 0.25,
         });
       }
     }
@@ -3271,10 +5220,18 @@ export class ArenaEngine {
         }
       }
     }
-    const finalDmg =
+    const baseFinalDmg =
       opts.hexOrChillBonus && anyPrepped ? Math.round(dmg * (1 + opts.hexOrChillBonus)) : dmg;
     if (opts.hexOrChillBonus && anyPrepped) {
       this._addFloatText(cx, cy - 1.0, 'RUPTURE!', '#f0abfc');
+      this.earthSpikes.push({
+        x: cx,
+        y: cy,
+        scale: 1.15,
+        life: 0.42,
+        maxLife: 0.42,
+        spriteKey: 'void_shatter_spire',
+      });
     }
 
     for (let i = this.enemies.length - 1; i >= 0; i--) {
@@ -3283,13 +5240,20 @@ export class ArenaEngine {
       const dy = e.y - cy;
       const dist = Math.hypot(dx, dy) || 0.01;
       if (dist <= radius + getEnemyHitRadius(e)) {
-        this._dealDamageToEnemy(e, finalDmg, this.player.crit + 0.15, this.player.procs, dx / dist, dy / dist, kb, true);
+        const isShredded = (e.shredTimer || 0) > 0 || (e.defDownTimer || 0) > 0;
+        const targetDmg = opts.shredBonus && isShredded
+          ? Math.round(baseFinalDmg * (1 + opts.shredBonus))
+          : baseFinalDmg;
+        this._dealDamageToEnemy(e, targetDmg, this.player.crit + 0.15, this.player.procs, dx / dist, dy / dist, kb, true);
+        if (opts.shredBonus && isShredded) {
+          this._addFloatText(e.x, e.y - 1.2, 'SHATTER!', '#fca5a5');
+        }
         if (opts.spreadHex && anyPrepped && e.hp > 0) {
           applyStatus(e, 'hex', opts.spreadHex);
         }
       }
     }
-    this._damageObstaclesInRadius(cx, cy, radius + 0.45, finalDmg);
+    this._damageObstaclesInRadius(cx, cy, radius + 0.45, baseFinalDmg);
   }
 
   // --- Update Loop ---
@@ -3416,7 +5380,54 @@ export class ArenaEngine {
         color: Math.random() < 0.5 ? '#e879f9' : '#c084fc',
         life: 0.32,
       });
+    } else if (p.activeBuffs.divineBlessing > 0 && Math.random() < dt * 8) {
+      this.particles.push({
+        x: p.x + (Math.random() - 0.5) * 0.55,
+        y: p.y + (Math.random() - 0.5) * 0.55,
+        z: 0.75 + Math.random() * 0.55,
+        vx: (Math.random() - 0.5) * 0.25,
+        vy: (Math.random() - 0.5) * 0.25,
+        vz: 1.5 + Math.random() * 0.9,
+        color: Math.random() < 0.35 ? '#ffffff' : '#fde047',
+        life: 0.34,
+      });
+      if (this.partner && this.partnerUnlocked && this.partner.reviveTimer <= 0) {
+        this.particles.push({
+          x: this.partner.x + (Math.random() - 0.5) * 0.4,
+          y: this.partner.y + (Math.random() - 0.5) * 0.4,
+          z: 0.6 + Math.random() * 0.4,
+          vx: 0,
+          vy: 0,
+          vz: 1.4 + Math.random() * 0.7,
+          color: '#fde047',
+          life: 0.28,
+        });
+      }
+    } else if (p.stealthTimer > 0 && Math.random() < dt * 8) {
+      this.particles.push({
+        x: p.x + (Math.random() - 0.5) * 0.5,
+        y: p.y + (Math.random() - 0.5) * 0.5,
+        z: 0.45 + Math.random() * 0.45,
+        vx: (Math.random() - 0.5) * 0.35,
+        vy: (Math.random() - 0.5) * 0.35,
+        vz: 1.2 + Math.random() * 0.7,
+        color: Math.random() < 0.5 ? '#a855f7' : '#94a3b8',
+        life: 0.32,
+      });
+    } else if (p.activeBuffs.bastionRetribution > 0 && Math.random() < dt * 9) {
+      this.particles.push({
+        x: p.x + (Math.random() - 0.5) * 0.6,
+        y: p.y + (Math.random() - 0.5) * 0.6,
+        z: 0.65 + Math.random() * 0.55,
+        vx: (Math.random() - 0.5) * 0.3,
+        vy: (Math.random() - 0.5) * 0.3,
+        vz: 1.7 + Math.random() * 0.9,
+        color: Math.random() < 0.4 ? '#ffffff' : '#fbbf24',
+        life: 0.34,
+      });
     }
+
+    p.consecrateManaCd = Math.max(0, (p.consecrateManaCd || 0) - dt);
 
     // Passive resource regeneration / Rage decay
     if (p.resourceState) {
@@ -3440,7 +5451,7 @@ export class ArenaEngine {
       this._syncPartnerStats(false);
     }
 
-    // Orbiting buffs (Ossuary Ward / Holy Pillars)
+    // Orbiting buffs (Ossuary Ward / Holy Pillars / Blessed Hammers)
     if (p.orbitBuff) {
       p.orbitBuff.duration -= dt;
       p.orbitBuff.hitTick -= dt;
@@ -3453,23 +5464,52 @@ export class ArenaEngine {
           const dist = Math.hypot(dx, dy) || 0.01;
           const enemyR = getEnemyHitRadius(e);
           if (Math.abs(dist - p.orbitBuff.radius) <= 0.6 + enemyR || dist <= p.orbitBuff.radius + enemyR) {
-            this._dealDamageToEnemy(e, p.orbitBuff.dmg, p.crit, [], dx / dist, dy / dist, p.orbitBuff.kb, true);
+            const wasShredded = (e.shredTimer || 0) > 0 || (e.defDownTimer || 0) > 0;
+            const wasBurning = (e.burnTimer || 0) > 0;
+            const hitDmg = p.orbitBuff.burnBonus > 0 && wasBurning
+              ? Math.round(p.orbitBuff.dmg * (1 + p.orbitBuff.burnBonus))
+              : p.orbitBuff.dmg;
+            this._dealDamageToEnemy(e, hitDmg, p.crit, [], dx / dist, dy / dist, p.orbitBuff.kb, true);
+            if (p.orbitBuff.burnBonus > 0 && wasBurning) {
+              this._addFloatText(e.x, e.y - 1.15, 'PURGE!', '#fde047');
+              this._spawnParticles(e.x, e.y, '#f59e0b', 5);
+            }
+            if (p.orbitBuff.burnDuration > 0 && e.hp > 0) {
+              applyStatus(e, 'burn', p.orbitBuff.burnDuration);
+              this._spawnParticles(e.x, e.y, '#fde047', 4);
+            }
+            if (p.orbitBuff.healVsShredPct > 0 && wasShredded) {
+              const healAmt = Math.max(2, Math.round(p.maxHp * p.orbitBuff.healVsShredPct));
+              p.hp = Math.min(p.maxHp, p.hp + healAmt);
+              this._addFloatText(p.x, p.y - 0.95, `+${healAmt} HP`, '#5eead4');
+            }
           }
         }
       }
       if (p.orbitBuff.duration <= 0) p.orbitBuff = null;
     }
 
-    // Assassin Deadly Strikes rapid criss-cross slash flurry (always visible)
+    // Assassin Deadly Strikes rapid shadow-flicker criss-cross slash flurry
     if (p.multiSlashQueue) {
       p.multiSlashQueue.timer -= dt;
       if (p.multiSlashQueue.timer <= 0) {
         const q = p.multiSlashQueue;
         q.timer = 0.11;
         q.remaining--;
-        const target = this._findNearestEnemy(p.x, p.y, 4.5);
+        const target = this._findNearestEnemy(p.x, p.y, 4.8);
         const slashAngle = (q.remaining % 2 === 0 ? 0.65 : -0.65) + Math.atan2(p.facingY, p.facingX);
+        this.ghosts.push({
+          x: p.x,
+          y: p.y,
+          flip: p.flip,
+          life: 0.24,
+          maxLife: 0.24,
+          spriteKey: this.classId,
+          color: '#a855f7',
+        });
         if (target) {
+          const prevX = p.x;
+          const prevY = p.y;
           const dx = target.x - p.x;
           const dy = target.y - p.y;
           const d = Math.hypot(dx, dy) || 1;
@@ -3480,18 +5520,60 @@ export class ArenaEngine {
           const msFacing = resolveHeroFacing(dx, dy);
           p.flip = msFacing.flip;
           p.facingDir = msFacing.dir;
+          if (Math.hypot(p.x - prevX, p.y - prevY) > 0.35) {
+            this.tethers.push({
+              x1: prevX,
+              y1: prevY,
+              x2: target.x,
+              y2: target.y,
+              color: q.remaining % 2 === 0 ? '#f43f5e' : '#c084fc',
+              style: 'blood_chain',
+              life: 0.22,
+              maxLife: 0.22,
+            });
+          }
+          this._spawnRing(target.x, target.y, 1.15, q.remaining % 2 === 0 ? '#f43f5e' : '#c084fc', 0.20);
           this.slashes.push({
             x: target.x,
             y: target.y,
             angle: slashAngle,
             span: 2.2,
-            radius: 1.7,
+            radius: 1.95,
+            slashStyle: q.slashStyle || 'shadow_cross',
+            flip: q.remaining % 2 === 0,
             color: q.color,
             colorEnd: '#f5c542',
-            life: 0.18,
-            maxLife: 0.18,
+            life: 0.22,
+            maxLife: 0.22,
           });
-          this._dealDamageToEnemy(target, q.dmg, p.crit + 0.35, p.procs, dx / d, dy / d, 2.0, true);
+          const isPrepped = (target.bleedTimer || 0) > 0 || q.wasStealthed || (p.stealthTimer || 0) > 0;
+          const hitDmg = isPrepped && q.bleedOrStealthBonus > 0
+            ? Math.round(q.dmg * (1 + q.bleedOrStealthBonus))
+            : q.dmg;
+          const wasAlive = target.hp > 0;
+          const flurryCrit = Math.min(0.95, (q.crit ?? p.crit) + 0.30);
+          this._dealDamageToEnemy(target, hitDmg, flurryCrit, p.procs, dx / d, dy / d, 2.0, true);
+          if (q.applyBleed > 0 && target.hp > 0) {
+            applyStatus(target, 'bleed', q.applyBleed);
+          }
+          if (wasAlive && target.hp <= 0 && q.killMomentumRefund > 0 && p.resourceState) {
+            const gained = applySkillResource(p.resourceState, { momentumGain: q.killMomentumRefund }).gained;
+            if (gained > 0) {
+              this._syncPlayerResourceFields();
+              this._addFloatText(p.x, p.y - 1.05, `KILL! +${Math.round(gained)} MOM`, '#f59e0b');
+              this._spawnRing(p.x, p.y, 1.85, '#f43f5e', 0.28);
+              this.earthSpikes.push({
+                x: p.x,
+                y: p.y,
+                scale: 0.96,
+                life: 0.40,
+                maxLife: 0.40,
+                spriteKey: 'shadow_veil_crest',
+                floatCrest: true,
+                glowColor: 'rgba(244, 63, 94, 0.44)',
+              });
+            }
+          }
         } else {
           const step = this._resolveObstacles(p.x + p.facingX * 0.65, p.y + p.facingY * 0.65, HERO_RADIUS_M);
           p.x = step.x;
@@ -3501,11 +5583,13 @@ export class ArenaEngine {
             y: p.y + p.facingY * 0.6,
             angle: slashAngle,
             span: 2.2,
-            radius: 1.7,
+            radius: 1.85,
+            slashStyle: q.slashStyle || 'shadow_cross',
+            flip: q.remaining % 2 === 0,
             color: q.color,
             colorEnd: '#f5c542',
-            life: 0.18,
-            maxLife: 0.18,
+            life: 0.20,
+            maxLife: 0.20,
           });
           this._spawnParticles(p.x + p.facingX * 0.7, p.y + p.facingY * 0.7, q.color, 5);
         }
@@ -3648,6 +5732,16 @@ export class ArenaEngine {
           if (gained > 0) {
             this._syncPlayerResourceFields();
             this._addFloatText(this.player.x, this.player.y - 1.0, `+${Math.round(gained)} FOC`, '#2dd4bf');
+            this.tethers.push({
+              x1: dc.target.x,
+              y1: dc.target.y,
+              x2: this.player.x,
+              y2: this.player.y,
+              color: '#2dd4bf',
+              tetherStyle: 'soul_siphon',
+              life: 0.28,
+              maxLife: 0.28,
+            });
           }
         }
       }
@@ -3684,7 +5778,7 @@ export class ArenaEngine {
       this._addFloatText(ft.x, ft.y, ft.text, ft.color);
     }
     for (const ev of res.events) {
-      if (ev.type === 'tome_heal' || ev.type === 'tome_bubble' || ev.type === 'tome_ward') {
+      if (ev.type === 'tome_heal' || ev.type === 'tome_bubble' || ev.type === 'tome_ward' || ev.type === 'tome_volley') {
         this._requestHudUpdate();
       }
     }
@@ -3715,18 +5809,63 @@ export class ArenaEngine {
   _updateMinions(dt) {
     for (let i = this.minions.length - 1; i >= 0; i--) {
       const sk = this.minions[i];
-      sk.life -= dt;
+      sk._prevX = sk.x;
+      sk._prevY = sk.y;
+      if (Number.isFinite(sk.life)) sk.life -= dt;
       sk.attackCd = Math.max(0, sk.attackCd - dt);
       sk.lungeTimer = Math.max(0, sk.lungeTimer - dt);
       sk.hitFlash = Math.max(0, sk.hitFlash - dt);
+      sk.frenzyTimer = Math.max(0, (sk.frenzyTimer || 0) - dt);
 
-      if (sk.life <= 0 || sk.hp <= 0) {
-        this._spawnParticles(sk.x, sk.y, '#cbd5e1', 6);
+      if (sk.hp <= 0 || (Number.isFinite(sk.life) && sk.life <= 0)) {
+        this._spawnParticles(sk.x, sk.y, sk.isColossus ? '#5eead4' : '#cbd5e1', sk.isColossus ? 14 : 6);
         this.minions.splice(i, 1);
         continue;
       }
 
-      const target = this._findNearestEnemy(sk.x, sk.y, 9.0);
+      const isFrenzied = sk.frenzyTimer > 0;
+      if (isFrenzied && Math.random() < dt * 9) {
+        this.particles.push({
+          x: sk.x + (Math.random() - 0.5) * 0.45,
+          y: sk.y + (Math.random() - 0.5) * 0.45,
+          z: 0.65 + Math.random() * 0.45,
+          vx: 0,
+          vy: 0,
+          vz: 1.5 + Math.random() * 0.9,
+          color: Math.random() < 0.5 ? '#5eead4' : '#2dd4bf',
+          life: 0.28,
+        });
+      }
+
+      // Target priority: Death Command target -> Soul-Marked enemy -> Shredded enemy -> nearest enemy
+      let target = null;
+      if (sk.commandTarget && sk.commandTarget.hp > 0 && this.enemies.includes(sk.commandTarget)) {
+        if (Math.hypot(sk.commandTarget.x - sk.x, sk.commandTarget.y - sk.y) <= 12.5) {
+          target = sk.commandTarget;
+        }
+      } else {
+        sk.commandTarget = null;
+      }
+      if (!target) {
+        let bestScore = Infinity;
+        for (const e of this.enemies) {
+          if (e.hp <= 0) continue;
+          const d = Math.hypot(e.x - sk.x, e.y - sk.y);
+          if (d > 10.5) continue;
+          let priorityBias = 0;
+          if ((e.soulMarkedTimer || 0) > 0) priorityBias -= 5.0;
+          else if ((e.shredTimer || 0) > 0) priorityBias -= 2.2;
+          const score = d + priorityBias;
+          if (score < bestScore) {
+            bestScore = score;
+            target = e;
+          }
+        }
+      }
+
+      const spdMult = isFrenzied ? 1.30 : 1.0;
+      const atkMult = isFrenzied ? 1.45 : 1.0;
+      const cdMult = isFrenzied ? 0.69 : 1.0;
       let nx = sk.x;
       let ny = sk.y;
 
@@ -3735,36 +5874,246 @@ export class ArenaEngine {
         const dy = target.y - sk.y;
         const dist = Math.hypot(dx, dy) || 0.01;
         sk.flip = (dx - dy) < 0;
+        const witherMult = ((target.shredTimer || 0) > 0 || (target.defDownTimer || 0) > 0) ? 1.25 : 1.0;
 
-        const attackReach = Math.max(1.1, 0.65 + getEnemyHitRadius(target) * 0.72);
-        if (dist > attackReach) {
-          nx += (dx / dist) * sk.speed * dt;
-          ny += (dy / dist) * sk.speed * dt;
-          sk.walkPhase += dt * 13;
-        } else if (sk.attackCd <= 0) {
-          sk.attackCd = 0.65;
-          sk.lungeTimer = 0.13;
-          sk.lungeX = (dx / dist) * 0.25;
-          sk.lungeY = (dy / dist) * 0.25;
-          this._dealDamageToEnemy(target, sk.atk, 0.1, [], dx / dist, dy / dist, 2.2, false);
+        if (sk.isRanged) {
+          // Skeletal Archer: holds mid-range and fires bone arrows
+          const idealMax = 5.4;
+          const tooClose = 2.0;
+          if (dist > idealMax) {
+            nx += (dx / dist) * sk.speed * spdMult * dt;
+            ny += (dy / dist) * sk.speed * spdMult * dt;
+            sk.walkPhase += dt * 13 * spdMult;
+          } else if (dist < tooClose) {
+            nx -= (dx / dist) * sk.speed * 0.72 * spdMult * dt;
+            ny -= (dy / dist) * sk.speed * 0.72 * spdMult * dt;
+            sk.walkPhase += dt * 11 * spdMult;
+          } else {
+            sk.walkPhase = 0;
+          }
+          if (dist <= idealMax + 0.8 && sk.attackCd <= 0) {
+            sk.attackCd = 0.88 * cdMult;
+            sk.lungeTimer = 0.20;
+            sk.lungeDur = 0.20;
+            sk.lungeX = -(dx / dist) * 0.10;
+            sk.lungeY = -(dy / dist) * 0.10;
+            this.particles.push({
+              x: sk.x + (dx / dist) * 0.48,
+              y: sk.y + (dy / dist) * 0.48,
+              z: 2.35,
+              vx: (dx / dist) * 1.4,
+              vy: (dy / dist) * 1.4,
+              vz: 0.6,
+              color: '#5eead4',
+              life: 0.18,
+            });
+            this._spawnProjectile({
+              owner: 'player',
+              x: sk.x + (dx / dist) * 0.48,
+              y: sk.y + (dy / dist) * 0.48,
+              originX: sk.x,
+              originY: sk.y,
+              zPx: 42,
+              vx: (dx / dist) * 13.5,
+              vy: (dy / dist) * 13.5,
+              dmg: Math.round(sk.atk * atkMult * witherMult),
+              icon: 'bone_arrow',
+              color: '#5eead4',
+              trailColor: '#2dd4bf',
+              kb: 1.6,
+              life: 0.75,
+            });
+          }
+        } else if (sk.isColossus) {
+          // Bone Colossus: wide runic greatsword AoE cleaves that Shred & Taunt
+          const attackReach = Math.max(1.65, 0.95 + getEnemyHitRadius(target) * 0.78);
+          if (dist > attackReach) {
+            nx += (dx / dist) * sk.speed * spdMult * dt;
+            ny += (dy / dist) * sk.speed * spdMult * dt;
+            sk.walkPhase += dt * 10 * spdMult;
+          } else if (sk.attackCd <= 0) {
+            sk.attackCd = 0.95 * cdMult;
+            sk.lungeTimer = 0.24;
+            sk.lungeDur = 0.24;
+            sk.lungeX = (dx / dist) * 0.30;
+            sk.lungeY = (dy / dist) * 0.30;
+            const swingAng = Math.atan2(dy, dx);
+            const impX = sk.x + (dx / dist) * 0.92;
+            const impY = sk.y + (dy / dist) * 0.92;
+            this.slashes.push({
+              x: sk.x,
+              y: sk.y,
+              angle: swingAng,
+              span: 2.4,
+              radius: 2.4,
+              slashStyle: 'soul_scythe',
+              flip: sk.flip,
+              color: '#2dd4bf',
+              colorEnd: '#e2e8f0',
+              life: 0.26,
+              maxLife: 0.26,
+            });
+            this._spawnRing(impX, impY, 2.05, '#2dd4bf', 0.32);
+            this._spawnRing(impX, impY, 1.1, '#e2e8f0', 0.22);
+            this._spawnParticles(impX, impY, '#cbd5e1', 7);
+            this.earthSpikes.push({
+              x: impX,
+              y: impY,
+              scale: 0.92,
+              spriteKey: 'bone_grave_spike',
+              life: 0.38,
+              maxLife: 0.38,
+            });
+            const cleaveR = 2.45;
+            for (let j = this.enemies.length - 1; j >= 0; j--) {
+              const e = this.enemies[j];
+              const edx = e.x - sk.x;
+              const edy = e.y - sk.y;
+              const ed = Math.hypot(edx, edy) || 0.01;
+              if (ed <= cleaveR + getEnemyHitRadius(e)) {
+                const eWither = ((e.shredTimer || 0) > 0 || (e.defDownTimer || 0) > 0) ? 1.25 : 1.0;
+                this._dealDamageToEnemy(e, Math.round(sk.atk * atkMult * eWither), sk.crit || 0.12, [], edx / ed, edy / ed, 3.4, false);
+                if (e.hp > 0) {
+                  applyStatus(e, 'shred', 4.0);
+                  e.tauntTarget = 'minion';
+                  applyStatus(e, 'taunt', 3.5);
+                }
+              }
+            }
+          }
+        } else {
+          // Bone Vanguard: brisk melee fighter with spectral bone-teal blade slashes
+          const attackReach = Math.max(1.15, 0.68 + getEnemyHitRadius(target) * 0.72);
+          if (dist > attackReach) {
+            nx += (dx / dist) * sk.speed * spdMult * dt;
+            ny += (dy / dist) * sk.speed * spdMult * dt;
+            sk.walkPhase += dt * 13 * spdMult;
+          } else if (sk.attackCd <= 0) {
+            sk.attackCd = 0.65 * cdMult;
+            sk.lungeTimer = 0.18;
+            sk.lungeDur = 0.18;
+            sk.lungeX = (dx / dist) * 0.24;
+            sk.lungeY = (dy / dist) * 0.24;
+            this.slashes.push({
+              x: sk.x,
+              y: sk.y,
+              angle: Math.atan2(dy, dx),
+              span: 1.65,
+              radius: 1.35,
+              slashStyle: 'soul_scythe',
+              flip: sk.flip,
+              color: '#2dd4bf',
+              colorEnd: '#e2e8f0',
+              life: 0.18,
+              maxLife: 0.18,
+            });
+            this._spawnParticles(target.x, target.y, '#5eead4', 3);
+            this._dealDamageToEnemy(target, Math.round(sk.atk * atkMult * witherMult), sk.crit || 0.12, [], dx / dist, dy / dist, 2.2, false);
+          }
         }
       } else {
-        const dx = this.player.x - sk.x;
-        const dy = this.player.y - sk.y;
+        // Fan skeletons into distinct personal guard slots around the Necromancer
+        const count = Math.max(1, this.minions.length);
+        const slotAng = (i / count) * Math.PI * 2 + (sk.isRanged ? 0.55 : 0.15);
+        const ringR = sk.isColossus ? 1.65 : sk.isRanged ? 2.65 : 1.95;
+        const goalX = this.player.x + Math.cos(slotAng) * ringR;
+        const goalY = this.player.y + Math.sin(slotAng) * ringR;
+        const dx = goalX - sk.x;
+        const dy = goalY - sk.y;
         const dist = Math.hypot(dx, dy) || 0.01;
-        if (dist > 2.2) {
-          nx += (dx / dist) * sk.speed * dt;
-          ny += (dy / dist) * sk.speed * dt;
+        if (dist > 0.42) {
+          const step = Math.min(dist, sk.speed * spdMult * dt);
+          nx += (dx / dist) * step;
+          ny += (dy / dist) * step;
           sk.flip = (dx - dy) < 0;
-          sk.walkPhase += dt * 11;
+          sk.walkPhase += dt * 11 * spdMult;
         } else {
           sk.walkPhase = 0;
         }
       }
 
-      const safe = this._resolveObstacles(nx, ny, 0.32);
+      const safe = this._resolveObstacles(nx, ny, sk.isColossus ? 0.42 : 0.32);
       sk.x = safe.x;
       sk.y = safe.y;
+    }
+
+    // 2-pass solid hitbox separation so skeletons never stack on each other, the player, or enemy centers
+    const mCount = this.minions.length;
+    for (let pass = 0; pass < 2; pass++) {
+      // Minion vs Minion solid body separation
+      for (let i = 0; i < mCount; i++) {
+        const a = this.minions[i];
+        const rA = a.radius || (a.isColossus ? 0.62 : 0.44);
+        for (let j = i + 1; j < mCount; j++) {
+          const b = this.minions[j];
+          const rB = b.radius || (b.isColossus ? 0.62 : 0.44);
+          const minDist = rA + rB;
+          let dx = b.x - a.x;
+          let dy = b.y - a.y;
+          let dist = Math.hypot(dx, dy);
+          if (dist < minDist) {
+            if (dist < 0.001) {
+              const ang = (i * 2.39996 + j * 1.17);
+              dx = Math.cos(ang);
+              dy = Math.sin(ang);
+              dist = 1;
+            }
+            const overlap = minDist - dist;
+            const nx = dx / dist;
+            const ny = dy / dist;
+            // Heavier Bone Colossus yields less to regular skeletons
+            const wA = a.isColossus && !b.isColossus ? 0.25 : !a.isColossus && b.isColossus ? 0.75 : 0.5;
+            const wB = 1 - wA;
+            a.x -= nx * overlap * wA;
+            a.y -= ny * overlap * wA;
+            b.x += nx * overlap * wB;
+            b.y += ny * overlap * wB;
+          }
+        }
+      }
+
+      // Minion vs Player & Minion vs Enemy body separation (keeps silhouettes clean & flanking)
+      for (let i = 0; i < mCount; i++) {
+        const sk = this.minions[i];
+        const rS = sk.radius || (sk.isColossus ? 0.62 : 0.44);
+
+        if (this.player) {
+          const minP = rS + 0.48;
+          const dx = sk.x - this.player.x;
+          const dy = sk.y - this.player.y;
+          const d = Math.hypot(dx, dy);
+          if (d < minP) {
+            const ang = d > 0.001 ? Math.atan2(dy, dx) : i * 2.39996;
+            const push = (minP - d) * 0.65;
+            sk.x += Math.cos(ang) * push;
+            sk.y += Math.sin(ang) * push;
+          }
+        }
+
+        for (const e of this.enemies) {
+          if (e.hp <= 0) continue;
+          const minE = rS + Math.max(0.32, getEnemyHitRadius(e) * 0.62);
+          const dx = sk.x - e.x;
+          const dy = sk.y - e.y;
+          const d = Math.hypot(dx, dy);
+          if (d < minE) {
+            const ang = d > 0.001 ? Math.atan2(dy, dx) : i * 2.39996;
+            const push = (minE - d) * 0.75;
+            sk.x += Math.cos(ang) * push;
+            sk.y += Math.sin(ang) * push;
+          }
+        }
+
+        const safe = this._resolveObstacles(sk.x, sk.y, sk.isColossus ? 0.42 : 0.32);
+        sk.x = safe.x;
+        sk.y = safe.y;
+      }
+    }
+
+    for (const sk of this.minions) {
+      const movedDist = Math.hypot(sk.x - (sk._prevX ?? sk.x), sk.y - (sk._prevY ?? sk.y));
+      sk.isMoving = movedDist > 0.005;
+      if (!sk.isMoving) sk.walkPhase = 0;
     }
   }
 
@@ -3914,6 +6263,7 @@ export class ArenaEngine {
       e.attackCd = Math.max(0, e.attackCd - dt);
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       e.lungeTimer = Math.max(0, e.lungeTimer - dt);
+      e.soulMarkedTimer = Math.max(0, (e.soulMarkedTimer || 0) - dt);
 
       const statusRes = tickStatuses(e, dt, p.atk);
       let diedFromDot = false;
@@ -3937,7 +6287,15 @@ export class ArenaEngine {
       let target = p;
       let dist = Math.hypot(p.x - e.x, p.y - e.y);
       if (e.tauntTimer > 0) {
-        if (e.tauntTarget === 'player' || !m) {
+        if (e.tauntTarget === 'minion') {
+          const colossus =
+            this.minions.find((sk) => sk.isColossus && sk.hp > 0) ||
+            this._findNearestMinion(e.x, e.y, 12);
+          if (colossus) {
+            target = colossus;
+            dist = Math.hypot(colossus.x - e.x, colossus.y - e.y);
+          }
+        } else if (e.tauntTarget === 'player' || !m) {
           target = p;
           dist = Math.hypot(p.x - e.x, p.y - e.y);
         } else {
@@ -4111,8 +6469,11 @@ export class ArenaEngine {
           const col = e.variant === 'cryo' ? '#6ce3ff' : e.variant === 'pyro' ? '#ff7b29' : '#c084fc';
           this._spawnProjectile({
             owner: 'enemy',
-            x: e.x + (dx / dSafe) * 0.4,
-            y: e.y + (dy / dSafe) * 0.4,
+            x: e.x + (dx / dSafe) * 0.48,
+            y: e.y + (dy / dSafe) * 0.48,
+            originX: e.x,
+            originY: e.y,
+            zPx: Math.round(36 * (e.scale || 1)),
             vx: (dx / dSafe) * 6.5,
             vy: (dy / dSafe) * 6.5,
             dmg: effAtk,
@@ -4258,7 +6619,7 @@ export class ArenaEngine {
       z.tickTimer -= dt;
 
       if (z.stealthDodge && Math.hypot(p.x - z.x, p.y - z.y) <= z.radius) {
-        p.stealthTimer = Math.max(p.stealthTimer, 0.35);
+        p.stealthTimer = Math.max(p.stealthTimer, z.stealthLinger || 0.35);
       }
 
       if (z.zoneType === 'barrage' && Math.random() < 0.68) {
@@ -4305,7 +6666,7 @@ export class ArenaEngine {
         this.lightnings.push({ x1: bx, y1: by, x2: bx, y2: by, skyBolt: true, life: 0.16 });
         this._spawnRing(bx, by, 0.72, '#38bdf8', 0.18);
         this._spawnParticles(bx, by, '#bae6fd', 4);
-      } else if ((z.zoneType === 'miasma' || z.zoneType === 'smoke' || z.zoneType === 'wither' || z.zoneType === 'hallowed') && Math.random() < 0.35) {
+      } else if ((z.zoneType === 'miasma' || z.zoneType === 'smoke' || z.zoneType === 'wither' || z.zoneType === 'hallowed' || z.zoneType === 'consecrated') && Math.random() < 0.35) {
         const ang = Math.random() * Math.PI * 2;
         const r = Math.random() * z.radius * 0.85;
         this.particles.push({
@@ -4314,8 +6675,8 @@ export class ArenaEngine {
           z: 0.1,
           vx: (Math.random() - 0.5) * 0.4,
           vy: (Math.random() - 0.5) * 0.4,
-          vz: 1.6,
-          color: z.zoneType === 'smoke' ? '#94a3b8' : z.color,
+          vz: z.zoneType === 'consecrated' ? 2.0 : 1.6,
+          color: z.zoneType === 'smoke' ? '#94a3b8' : z.zoneType === 'consecrated' ? '#fde047' : z.color,
           life: 0.45,
         });
       }
@@ -4335,6 +6696,15 @@ export class ArenaEngine {
             this._spawnParticles(this.partner.x, this.partner.y, '#fef08a', 4);
           }
         }
+        if (z.healMinionsPct > 0 && this.minions.length > 0) {
+          for (const sk of this.minions) {
+            if (Math.hypot(sk.x - z.x, sk.y - z.y) <= z.radius + 0.35) {
+              const skHeal = Math.max(2, Math.round(sk.maxHp * z.healMinionsPct));
+              sk.hp = Math.min(sk.maxHp, sk.hp + skHeal);
+              this._spawnParticles(sk.x, sk.y, '#5eead4', 3);
+            }
+          }
+        }
 
         let triggered = false;
         for (let j = this.enemies.length - 1; j >= 0; j--) {
@@ -4342,13 +6712,21 @@ export class ArenaEngine {
           if (Math.hypot(e.x - z.x, e.y - z.y) <= z.radius + getEnemyHitRadius(e) * 0.78) {
             triggered = true;
             if (z.zoneType === 'tempest') {
-              this.lightnings.push({ x1: e.x, y1: e.y, x2: e.x, y2: e.y, skyBolt: true, life: 0.16 });
+              this.lightnings.push({ x1: e.x, y1: e.y, x2: e.x, y2: e.y, skyBolt: true, life: 0.18 });
+              const tempestPrepped = (e.hexedTimer || 0) > 0 || (e.chillTimer || 0) > 0;
+              this._spawnRing(e.x, e.y, tempestPrepped ? 1.15 : 0.78, tempestPrepped ? '#ffffff' : '#38bdf8', 0.22);
+              this._spawnParticles(e.x, e.y, tempestPrepped ? '#ffffff' : '#7dd3fc', tempestPrepped ? 7 : 4);
             }
             if (z.dmg > 0) {
               const isMarkedOrCC = (e.markedTimer || 0) > 0 || (e.rootTimer || 0) > 0 || (e.chillTimer || 0) > 0;
               const isHexedOrChilled = (e.hexedTimer || 0) > 0 || (e.chillTimer || 0) > 0;
               let hitDmg = z.dmg;
-              if (z.markedBonus && isMarkedOrCC) hitDmg = Math.round(hitDmg * (1 + z.markedBonus));
+              if (z.markedBonus && isMarkedOrCC) {
+                hitDmg = Math.round(hitDmg * (1 + z.markedBonus));
+                if (z.zoneType === 'barrage') {
+                  this._spawnParticles(e.x, e.y, '#fde047', 4);
+                }
+              }
               if (z.hexOrChillBonus && isHexedOrChilled) hitDmg = Math.round(hitDmg * (1 + z.hexOrChillBonus));
               this._dealDamageToEnemy(e, hitDmg, p.crit, [], 0, 0, z.kb, true);
             }
@@ -4356,7 +6734,7 @@ export class ArenaEngine {
             const reactCol = z.zoneType === 'miasma' ? '#c084fc'
               : z.zoneType === 'tempest' ? '#38bdf8'
               : z.zoneType === 'wither' ? '#5eead4'
-              : z.zoneType === 'hallowed' ? '#fde047'
+              : z.zoneType === 'hallowed' || z.zoneType === 'consecrated' ? '#fde047'
               : z.zoneType === 'smoke' ? '#94a3b8'
               : z.color;
             this._spawnParticles(e.x, e.y, reactCol, 4);
@@ -4369,10 +6747,26 @@ export class ArenaEngine {
                 e.rootTimer = Math.max(e.rootTimer, z.rootDuration);
                 this._addFloatText(e.x, e.y - 0.85, 'ROOTED!', '#f97316');
               }
-              if (z.bleed) e.bleedTimer = Math.max(e.bleedTimer, 3.0);
+              if (z.bleed) e.bleedTimer = Math.max(e.bleedTimer, 3.5);
+              if (z.poisonDuration > 0) {
+                applyStatus(e, 'poison', z.poisonDuration);
+              }
+              if (z.burnDuration > 0) {
+                applyStatus(e, 'burn', z.burnDuration);
+              }
               if (z.markDuration > 0) {
                 applyStatus(e, 'marked', z.markDuration);
                 this._addFloatText(e.x, e.y - 1.15, 'MARKED', '#fde047');
+                this.earthSpikes.push({
+                  x: e.x,
+                  y: e.y,
+                  scale: 0.84,
+                  life: 0.34,
+                  maxLife: 0.34,
+                  spriteKey: 'hunters_mark_sigil',
+                  floatCrest: true,
+                  glowColor: 'rgba(253, 224, 71, 0.42)',
+                });
               }
               if (z.hexDuration > 0) {
                 const wasHexed = (e.hexedTimer || 0) > 0;
@@ -4389,7 +6783,19 @@ export class ArenaEngine {
           this._damageObstaclesInRadius(z.x, z.y, z.radius + 0.35, z.dmg);
         }
         if (z.singleTrigger && triggered) {
-          this._spawnParticles(z.x, z.y, '#f43f5e', 12);
+          this._spawnRing(z.x, z.y, z.radius * 1.1, '#f97316', 0.28);
+          this._spawnRing(z.x, z.y, z.radius * 0.55, '#fde047', 0.18);
+          this.earthSpikes.push({
+            x: z.x,
+            y: z.y,
+            scale: 1.0,
+            life: 0.38,
+            maxLife: 0.38,
+            spriteKey: 'primal_fang_crest',
+            floatCrest: true,
+            glowColor: 'rgba(249, 115, 22, 0.48)',
+          });
+          this._spawnParticles(z.x, z.y, '#f43f5e', 14);
           z.singleTrigger = false;
           z.snappedTimer = 0.65;
           z.duration = 0.65;
@@ -4524,6 +6930,19 @@ export class ArenaEngine {
           this._addFloatText(this.player.x, this.player.y - 1.0, `+${Math.round(gained)} FOC`, '#4ade80');
         }
       }
+      // Cleric Consecrated Ground & Paladin Judgment Seal: hits on enemies inside sacred ground refund Mana (throttled)
+      if ((this.classId === 'cleric' || this.classId === 'paladin') && (this.player.consecrateManaCd || 0) <= 0) {
+        const zone = this.groundZones.find(
+          (z) => z.manaOnHitInside > 0 && Math.hypot(e.x - z.x, e.y - z.y) <= z.radius + getEnemyHitRadius(e) * 0.78
+        );
+        if (zone) {
+          const gained = applySkillResource(this.player.resourceState, { manaGain: zone.manaOnHitInside }).gained;
+          this.player.consecrateManaCd = 0.4;
+          if (gained > 0) {
+            this._addFloatText(this.player.x, this.player.y - 1.05, `+${Math.round(gained)} MP`, '#fde047');
+          }
+        }
+      }
       this._syncPlayerResourceFields();
     }
 
@@ -4577,12 +6996,24 @@ export class ArenaEngine {
       const heal = Math.max(2, Math.round(this.player.maxHp * 0.04));
       this.player.hp = Math.min(this.player.maxHp, this.player.hp + heal);
       this._addFloatText(this.player.x, this.player.y - 0.9, `+${heal} HP`, '#fb7185');
+      this.tethers.push({
+        x1: e.x,
+        y1: e.y,
+        x2: this.player.x,
+        y2: this.player.y,
+        color: '#f43f5e',
+        style: 'blood_chain',
+        life: 0.22,
+        maxLife: 0.22,
+      });
+      this._spawnParticles(this.player.x, this.player.y, '#fb7185', 5);
     }
 
     if (e.hp <= 0) {
       const idx = this.enemies.indexOf(e);
       if (idx !== -1) this._killEnemy(idx);
     }
+    return { dmg, isCrit };
   }
 
   _killEnemy(index) {
@@ -4670,7 +7101,18 @@ export class ArenaEngine {
           const td = Math.hypot(tdx, tdy) || 1;
           this._dealDamageToEnemy(attacker, thornsDmg, 0, [], tdx / td, tdy / td, 1.5, false);
           this._addFloatText(attacker.x, attacker.y - 1.0, `THORNS ${thornsDmg}`, '#93c5fd');
-          this._spawnParticles(attacker.x, attacker.y, '#93c5fd', 6);
+          this._spawnRing(attacker.x, attacker.y, 1.15, '#60a5fa', 0.24);
+          this.earthSpikes.push({
+            x: attacker.x,
+            y: attacker.y,
+            scale: 0.96,
+            life: 0.34,
+            maxLife: 0.34,
+            spriteKey: 'thorns_spike_burst',
+            floatCrest: true,
+            glowColor: 'rgba(147, 197, 253, 0.42)',
+          });
+          this._spawnParticles(attacker.x, attacker.y, '#93c5fd', 9);
           if (target.resourceState) {
             applySkillResource(
               target.resourceState,
@@ -4679,6 +7121,45 @@ export class ArenaEngine {
             );
             this._syncPlayerResourceFields();
           }
+        }
+        // Paladin Bastion of Justice reactive Holy Retribution blast when struck
+        if (target.activeBuffs?.bastionRetribution > 0 && attacker.hp > 0) {
+          const effStats = this._getEffectivePlayerStats();
+          const retDmg = Math.max(6, Math.round(effStats.def * 0.85 + effStats.atk * 0.45));
+          this._spawnRing(target.x, target.y, 2.75, '#fde047', 0.34);
+          this._spawnRing(target.x, target.y, 1.45, '#ffffff', 0.22);
+          this._spawnParticles(target.x, target.y, '#fbbf24', 12);
+          this.earthSpikes.push({
+            x: attacker.x,
+            y: attacker.y,
+            scale: 1.0,
+            spriteKey: 'retribution_burst_cross',
+            floatCrest: true,
+            glowColor: 'rgba(253, 224, 71, 0.32)',
+            life: 0.42,
+            maxLife: 0.42,
+          });
+          this.tethers.push({
+            x1: target.x,
+            y1: target.y,
+            x2: attacker.x,
+            y2: attacker.y,
+            color: '#fde047',
+            style: 'holy_ricochet',
+            life: 0.26,
+            maxLife: 0.26,
+          });
+          for (let j = this.enemies.length - 1; j >= 0; j--) {
+            const foe = this.enemies[j];
+            const fdx = foe.x - target.x;
+            const fdy = foe.y - target.y;
+            const fd = Math.hypot(fdx, fdy) || 1;
+            if (fd <= 2.7 + getEnemyHitRadius(foe)) {
+              this._dealDamageToEnemy(foe, retDmg, effStats.crit * 0.5, [], fdx / fd, fdy / fd, 2.2, false);
+              if (foe.hp > 0) applyStatus(foe, 'burn', 3.0);
+            }
+          }
+          this._addFloatText(target.x, target.y - 1.05, 'RETRIBUTION!', '#fde047');
         }
         this._triggerCatRetaliation(attacker);
       }
@@ -4702,7 +7183,14 @@ export class ArenaEngine {
         this._addFloatText(target.x, target.y - 0.9, 'MERC DOWN (6s)', '#fb923c');
       }
     } else if (this.minions.includes(target)) {
-      target.hp -= Math.max(1, rawDmg);
+      let dmg = Math.max(1, rawDmg);
+      if (target.shield > 0) {
+        const absorbed = Math.min(target.shield, dmg);
+        target.shield -= absorbed;
+        dmg -= absorbed;
+        if (absorbed > 0) this._spawnParticles(target.x, target.y, '#5eead4', 3);
+      }
+      target.hp -= dmg;
       target.hitFlash = 0.12;
     }
   }
@@ -4717,6 +7205,10 @@ export class ArenaEngine {
       const pr = this.projectiles[i];
       const prevX = pr.x;
       const prevY = pr.y;
+      const firstTick = !pr._stepped;
+      pr._stepped = true;
+      const segStartX = firstTick && pr.originX != null ? pr.originX : prevX;
+      const segStartY = firstTick && pr.originY != null ? pr.originY : prevY;
       if (!pr.trail) pr.trail = [];
       pr.trail.push({ x: prevX, y: prevY });
       if (pr.trail.length > 6) pr.trail.shift();
@@ -4725,13 +7217,14 @@ export class ArenaEngine {
       pr.y += pr.vy * dt;
       pr.life -= dt;
 
+      const trailZ = (pr.zPx ?? 48) / 18;
       if (pr.isSnipe && Math.random() < 0.32) {
         this._spawnRing(pr.x, pr.y, 0.45, '#bbf7d0', 0.14);
       }
       if (pr.trailColor && Math.random() < 0.65) {
         this.particles.push({
-          x: pr.x, y: pr.y, z: 0.35, vx: 0, vy: 0, vz: 0.4,
-          color: pr.trailColor, life: 0.2,
+          x: pr.x, y: pr.y, z: trailZ, vx: 0, vy: 0, vz: 0.25,
+          color: pr.trailColor, life: 0.18,
         });
       }
 
@@ -4748,7 +7241,7 @@ export class ArenaEngine {
           const e = this.enemies[j];
           if (pr.hitIds && pr.hitIds.has(e.id)) continue;
           const hitR = getEnemyHitRadius(e) + projR;
-          const seg = closestPointOnSegment(e.x, e.y, prevX, prevY, pr.x, pr.y);
+          const seg = closestPointOnSegment(e.x, e.y, segStartX, segStartY, pr.x, pr.y);
           if (seg.distSq <= hitR * hitR && seg.t <= obsT) {
             candidateHits.push({ e, t: seg.t });
           }
@@ -4770,6 +7263,10 @@ export class ArenaEngine {
           const hitY = prevY + (pr.y - prevY) * t;
           const wasHexed = (e.hexedTimer || 0) > 0;
           const wasChilled = (e.chillTimer || 0) > 0;
+          const wasBurning = (e.burnTimer || 0) > 0;
+          const wasPoisoned = (e.poisonTimer || 0) > 0;
+          const wasShredded = (e.shredTimer || 0) > 0 || (e.defDownTimer || 0) > 0;
+          const wasAlive = e.hp > 0;
           let hitDmg = pr.dmg;
           if (
             pr.snipeBonus > 0 &&
@@ -4777,10 +7274,77 @@ export class ArenaEngine {
           ) {
             hitDmg = Math.round(hitDmg * (1 + pr.snipeBonus));
             this._addFloatText(e.x, e.y - 1.15, 'SNIPE!', '#fde047');
+            this._spawnRing(e.x, e.y, 1.35, '#fde047', 0.28);
+            this._spawnRing(e.x, e.y, 0.72, '#ffffff', 0.18);
+            this.earthSpikes.push({
+              x: e.x,
+              y: e.y,
+              scale: 0.96,
+              life: 0.34,
+              maxLife: 0.34,
+              spriteKey: 'hunters_mark_sigil',
+              floatCrest: true,
+              glowColor: 'rgba(253, 224, 71, 0.50)',
+            });
+            this._spawnParticles(e.x, e.y, '#fde047', 10);
+          }
+          if (pr.burnBonus > 0 && wasBurning) {
+            hitDmg = Math.round(hitDmg * (1 + pr.burnBonus));
+            this._addFloatText(e.x, e.y - 1.15, 'SMITE!', '#fde047');
+            this._spawnRing(e.x, e.y, 1.1, '#fef08a', 0.24);
+            this.earthSpikes.push({
+              x: e.x,
+              y: e.y,
+              scale: 0.82,
+              life: 0.26,
+              maxLife: 0.26,
+              spriteKey: 'retribution_burst_cross',
+              floatCrest: true,
+              glowColor: 'rgba(254, 240, 138, 0.45)',
+            });
+            for (let k = 0; k < 6; k++) {
+              const a = (k / 6) * Math.PI * 2;
+              this.particles.push({
+                x: e.x,
+                y: e.y,
+                z: 0.45,
+                vx: Math.cos(a) * 2.6,
+                vy: Math.sin(a) * 2.6,
+                vz: 2.2 + Math.random() * 1.4,
+                color: k % 2 === 0 ? '#ffffff' : '#fef08a',
+                life: 0.24,
+              });
+            }
+          }
+          if (pr.poisonBonus > 0 && wasPoisoned) {
+            hitDmg = Math.round(hitDmg * (1 + pr.poisonBonus));
+            this._addFloatText(e.x, e.y - 1.15, 'VENOM!', '#4ade80');
+            this._spawnRing(e.x, e.y, 1.05, '#4ade80', 0.22);
+            this.earthSpikes.push({
+              x: e.x,
+              y: e.y,
+              scale: 0.78,
+              life: 0.26,
+              maxLife: 0.26,
+              spriteKey: 'venom_burst_sigil',
+              floatCrest: true,
+              glowColor: 'rgba(74, 222, 128, 0.42)',
+            });
+          }
+          if (pr.shredBonus > 0 && wasShredded) {
+            hitDmg = Math.round(hitDmg * (1 + pr.shredBonus));
+            this._addFloatText(e.x, e.y - 1.15, 'IMPALE!', '#5eead4');
+          }
+          if (pr.stunOrShredBonus > 0 && ((e.stunTimer || 0) > 0 || wasShredded)) {
+            hitDmg = Math.round(hitDmg * (1 + pr.stunOrShredBonus));
+            this._addFloatText(e.x, e.y - 1.15, 'ZEAL!', '#fef08a');
           }
           if (pr.conductBonus > 0 && (wasChilled || wasHexed)) {
             hitDmg = Math.round(hitDmg * (1 + pr.conductBonus));
             this._addFloatText(e.x, e.y - 1.15, 'CONDUCT!', '#7dd3fc');
+            this._spawnRing(e.x, e.y, 1.25, '#38bdf8', 0.24);
+            this._spawnRing(e.x, e.y, 0.72, '#ffffff', 0.18);
+            this.lightnings.push({ x1: e.x, y1: e.y, x2: e.x, y2: e.y, skyBolt: true, life: 0.16 });
             if (pr.conductExtraBounce > 0 && !pr.extraBounceUsed) {
               pr.chainBounce += pr.conductExtraBounce;
               pr.extraBounceUsed = true;
@@ -4792,11 +7356,68 @@ export class ArenaEngine {
             if (gained > 0) {
               this._syncPlayerResourceFields();
               this._addFloatText(this.player.x, this.player.y - 1.0, `+${Math.round(gained)} MP`, '#c084fc');
+              this.tethers.push({
+                x1: e.x,
+                y1: e.y,
+                x2: this.player.x,
+                y2: this.player.y,
+                color: '#e879f9',
+                style: 'arcane_pact',
+                life: 0.32,
+                maxLife: 0.32,
+              });
+              this._spawnParticles(e.x, e.y, '#e879f9', 6);
+            }
+          }
+          if (pr.isTomeBolt && wasBurning && this.classId === 'cleric' && this.player?.resourceState) {
+            const gained = applySkillResource(this.player.resourceState, { manaGain: 5 }).gained;
+            if (gained > 0) {
+              this._syncPlayerResourceFields();
+              this._addFloatText(this.player.x, this.player.y - 1.05, `+${Math.round(gained)} MP`, '#fde047');
+              this.tethers.push({
+                x1: e.x,
+                y1: e.y,
+                x2: this.player.x,
+                y2: this.player.y,
+                color: '#bae6fd',
+                style: 'holy_ricochet',
+                life: 0.30,
+                maxLife: 0.30,
+              });
             }
           }
           const projCrit = Math.min(0.95, effCritBase + (pr.critBonus || 0));
           const projKb = pr.pullToCaster ? 0 : (pr.kb ?? 2.2);
-          this._dealDamageToEnemy(e, hitDmg, projCrit, procs, pr.vx / len, pr.vy / len, projKb, true);
+          const dmgRes = this._dealDamageToEnemy(e, hitDmg, projCrit, procs, pr.vx / len, pr.vy / len, projKb, true);
+          if (pr.soulMark > 0 && e.hp > 0) {
+            e.soulMarkedTimer = Math.max(e.soulMarkedTimer || 0, pr.soulMark);
+          }
+          if (pr.tauntDuration > 0 && e.hp > 0) {
+            e.tauntTarget = 'player';
+            applyStatus(e, 'taunt', pr.tauntDuration);
+          }
+          if (pr.shredDuration > 0 && e.hp > 0) {
+            applyStatus(e, 'shred', pr.shredDuration);
+          }
+          if (pr.shieldOnHitPct > 0) {
+            const sGain = Math.max(3, Math.round(p.maxHp * pr.shieldOnHitPct));
+            const sCap = Math.round(p.maxHp * 0.65);
+            p.shield = Math.min(sCap, (p.shield || 0) + sGain);
+            this._addFloatText(p.x, p.y - 0.95, `+${sGain} SHD`, '#fde047');
+          }
+          if (
+            pr.spawnCorpseOnKillOrBossCrit &&
+            !pr.corpseSpawned &&
+            ((wasAlive && e.hp <= 0) || (e.isBoss && dmgRes?.isCrit))
+          ) {
+            pr.corpseSpawned = true;
+            this._addCorpse(e.x, e.y);
+            this._spawnRing(e.x, e.y, 1.05, '#2dd4bf', 0.30);
+            this._addFloatText(e.x, e.y - 1.25, 'CORPSE!', '#5eead4');
+          }
+          if (pr.slowOnHit > 0 && e.hp > 0) {
+            applyStatus(e, 'chill', pr.slowOnHit);
+          }
           if (pr.pullToCaster > 0 && e.hp > 0) {
             const pdx = p.x - e.x;
             const pdy = p.y - e.y;
@@ -4810,9 +7431,11 @@ export class ArenaEngine {
                 x2: e.x,
                 y2: e.y,
                 color: '#f43f5e',
-                life: 0.22,
-                maxLife: 0.22,
+                style: 'blood_chain',
+                life: 0.28,
+                maxLife: 0.28,
               });
+              this._spawnParticles(e.x, e.y, '#fb7185', 6);
               e.x = pulled.x;
               e.y = pulled.y;
             }
@@ -4823,9 +7446,23 @@ export class ArenaEngine {
 
           if (pr.chainBounce > 0) {
             pr.chainBounce--;
-            const next = this._findNearestEnemy(e.x, e.y, 5.2, pr.hitIds);
+            const next = this._findNearestEnemy(e.x, e.y, 5.6, pr.hitIds);
             if (next) {
-              this.lightnings.push({ x1: e.x, y1: e.y, x2: next.x, y2: next.y, life: 0.16 });
+              if (pr.icon === 'avenging_shield') {
+                this._spawnRing(e.x, e.y, 1.15, '#fde047', 0.24);
+                this.tethers.push({
+                  x1: e.x,
+                  y1: e.y,
+                  x2: next.x,
+                  y2: next.y,
+                  color: '#fde047',
+                  style: 'holy_ricochet',
+                  life: 0.28,
+                  maxLife: 0.28,
+                });
+              } else {
+                this.lightnings.push({ x1: e.x, y1: e.y, x2: next.x, y2: next.y, life: 0.16 });
+              }
               const ndx = next.x - e.x;
               const ndy = next.y - e.y;
               const nd = Math.hypot(ndx, ndy) || 1;
@@ -4840,8 +7477,50 @@ export class ArenaEngine {
             }
             break;
           } else if (pr.pierceChilled && wasChilled) {
-            // Frost Lance pierces chilled foes and scatters extra frost shards
-            this._spawnParticles(hitX, hitY, '#cffafe', 8);
+            // Frost Lance pierces chilled foes with a glacial crystal crown burst
+            this._spawnRing(hitX, hitY, 1.05, '#a5f3fc', 0.22);
+            this.earthSpikes.push({
+              x: hitX,
+              y: hitY,
+              scale: 0.80,
+              life: 0.26,
+              maxLife: 0.26,
+              spriteKey: 'frost_crystal_crown',
+              floatCrest: true,
+              glowColor: 'rgba(103, 232, 249, 0.42)',
+            });
+            this._spawnParticles(hitX, hitY, '#cffafe', 10);
+          } else if (pr.piercePoisoned && wasPoisoned && !pr.poisonPiercedOnce) {
+            pr.poisonPiercedOnce = true;
+            this._spawnRing(hitX, hitY, 0.95, '#4ade80', 0.20);
+            this.earthSpikes.push({
+              x: hitX,
+              y: hitY,
+              scale: 0.76,
+              life: 0.26,
+              maxLife: 0.26,
+              spriteKey: 'venom_burst_sigil',
+              floatCrest: true,
+              glowColor: 'rgba(74, 222, 128, 0.40)',
+            });
+            this._spawnParticles(hitX, hitY, '#4ade80', 9);
+            if (pr.poisonPierceMom > 0 && this.player?.resourceState) {
+              const gained = applySkillResource(this.player.resourceState, { momentumGain: pr.poisonPierceMom }).gained;
+              if (gained > 0) {
+                this._syncPlayerResourceFields();
+                this._addFloatText(this.player.x, this.player.y - 1.0, `+${Math.round(gained)} MOM`, '#4ade80');
+                this.tethers.push({
+                  x1: hitX,
+                  y1: hitY,
+                  x2: this.player.x,
+                  y2: this.player.y,
+                  color: '#4ade80',
+                  style: 'soul_siphon',
+                  life: 0.26,
+                  maxLife: 0.26,
+                });
+              }
+            }
           } else if (pr.pierceCount > 0) {
             pr.pierceCount--;
           } else if (!pr.pierce) {
@@ -4913,12 +7592,15 @@ export class ArenaEngine {
       this._spawnRing(p.x, p.y, 3.6, '#f5c542', 0.55);
       this._addFloatText(p.x, p.y - 1.0, `LEVEL UP! LVL ${p.level}`, '#f5c542');
 
+      const spNote = this.progressionMode
+        ? (p.level % 3 === 0 ? ' · +2 SKILL PTS [K]' : ' · +1 SKILL PT [K]')
+        : '';
       if (p.level === 2 && !this.partnerUnlocked && this.partnerDef) {
         this.partnerUnlocked = true;
         this._spawnPartnerEntity();
-        this.callbacks.onBanner?.(`LEVEL 2 MILESTONE! ${this.partnerDef.name.toUpperCase()} UNLOCKED!`);
+        this.callbacks.onBanner?.(`LEVEL 2 MILESTONE! ${this.partnerDef.name.toUpperCase()} UNLOCKED${spNote}`);
       } else {
-        this.callbacks.onBanner?.(`LEVEL ${p.level} REACHED!`);
+        this.callbacks.onBanner?.(`LEVEL ${p.level} REACHED!${spNote}`);
       }
       this._requestHudUpdate();
     }
@@ -5591,39 +8273,71 @@ export class ArenaEngine {
       const seed = (z.x * 13.7 + z.y * 7.3) || 1;
 
       if (z.zoneType === 'trap') {
-        // Subtle dashed trigger radius + pre-baked 16x16 open/snapped Bear Trap sprite
+        // Armed trigger radius + subtle steel glint shimmer + open/snapped Bear Trap sprite
+        const rx = z.radius * (TILE_W * 0.5);
+        const ry = z.radius * (TILE_H * 0.5);
         if (!z.snappedTimer) {
-          this._drawDashedIsoRing(ctx, sc.x, sc.y, z.radius, 'rgba(249, 115, 22, 0.45)');
+          const pulse = 0.65 + Math.sin(this.time * 5.5 + seed) * 0.25;
+          this._drawDashedIsoRing(ctx, sc.x, sc.y, z.radius, `rgba(249, 115, 22, ${(0.52 * pulse).toFixed(3)})`);
+          ctx.save();
+          ctx.fillStyle = `rgba(249, 115, 22, ${(0.08 * pulse).toFixed(3)})`;
+          ctx.beginPath();
+          ctx.ellipse(sc.x, sc.y, rx * 0.52, ry * 0.52, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        } else {
+          ctx.save();
+          ctx.strokeStyle = 'rgba(244, 63, 94, 0.72)';
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.ellipse(sc.x, sc.y, rx * 0.68, ry * 0.68, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
         }
         const trapSpr = getVfxSprite(z.snappedTimer > 0 ? 'trap_closed' : 'trap_open');
         ctx.save();
         ctx.imageSmoothingEnabled = false;
-        ctx.drawImage(trapSpr, sc.x - 17, sc.y - 17, 34, 34);
+        ctx.drawImage(trapSpr, sc.x - 19, sc.y - 19, 38, 38);
         ctx.restore();
       } else if (z.zoneType === 'barrage') {
         const rx = z.radius * (TILE_W * 0.5);
         const ry = z.radius * (TILE_H * 0.5);
-        const pulse = 0.85 + Math.sin(this.time * 9) * 0.12;
-        this._drawDashedIsoRing(ctx, sc.x, sc.y, z.radius, 'rgba(74, 222, 128, 0.65)');
+        const pulse = 0.85 + Math.sin(this.time * 9) * 0.14;
+        const fade = Math.min(1, lifeFrac * 1.6);
         ctx.save();
-        ctx.globalAlpha = Math.min(1, lifeFrac * 1.4) * pulse;
-        ctx.strokeStyle = '#86efac';
-        ctx.lineWidth = 1.6;
-        // Inner pulsing hunter reticle + 4 cardinal corner notches
+        ctx.fillStyle = `rgba(34, 197, 94, ${(0.11 * fade * pulse).toFixed(3)})`;
         ctx.beginPath();
-        ctx.ellipse(sc.x, sc.y, rx * 0.35, ry * 0.35, 0, 0, Math.PI * 2);
+        ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+        this._drawDashedIsoRing(ctx, sc.x, sc.y, z.radius, 'rgba(74, 222, 128, 0.78)');
+        ctx.save();
+        ctx.globalAlpha = fade * pulse;
+        ctx.strokeStyle = '#86efac';
+        ctx.lineWidth = 1.8;
+        // Inner pulsing hunter reticle + 4 cardinal sight ticks
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, rx * 0.42, ry * 0.42, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.0;
         ctx.beginPath();
-        ctx.moveTo(sc.x - 14, sc.y);
-        ctx.lineTo(sc.x - 5, sc.y);
-        ctx.moveTo(sc.x + 5, sc.y);
-        ctx.lineTo(sc.x + 14, sc.y);
-        ctx.moveTo(sc.x, sc.y - 7);
+        ctx.moveTo(sc.x - 18, sc.y);
+        ctx.lineTo(sc.x - 6, sc.y);
+        ctx.moveTo(sc.x + 6, sc.y);
+        ctx.lineTo(sc.x + 18, sc.y);
+        ctx.moveTo(sc.x, sc.y - 9);
         ctx.lineTo(sc.x, sc.y - 3);
         ctx.moveTo(sc.x, sc.y + 3);
-        ctx.lineTo(sc.x, sc.y + 7);
+        ctx.lineTo(sc.x, sc.y + 9);
         ctx.stroke();
+        for (let k = 0; k < 4; k++) {
+          const a = this.time * 2.2 + (k / 4) * Math.PI * 2;
+          const bx = sc.x + Math.cos(a) * rx * 0.85;
+          const by = sc.y + Math.sin(a) * ry * 0.85;
+          ctx.fillStyle = k % 2 === 0 ? '#fde047' : '#86efac';
+          ctx.fillRect(Math.round(bx) - 2, Math.round(by) - 2, 4, 4);
+        }
         ctx.restore();
       } else if (z.zoneType === 'snare') {
         // Crippling Snare: tangled thorny briar vines, barbed snare wires & iron anchor pegs
@@ -5631,9 +8345,14 @@ export class ArenaEngine {
         const ry = z.radius * (TILE_H * 0.5);
         const fade = Math.min(1, lifeFrac * 2.2);
         ctx.save();
-        ctx.globalAlpha = 0.85 * fade;
+        ctx.globalAlpha = 0.88 * fade;
+        // Deep moss-teal briar bed wash
+        ctx.fillStyle = 'rgba(20, 83, 45, 0.24)';
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, rx * 0.92, ry * 0.92, 0, 0, Math.PI * 2);
+        ctx.fill();
         // Subtle dashed snare perimeter
-        this._drawDashedIsoRing(ctx, sc.x, sc.y, z.radius, 'rgba(45, 212, 191, 0.50)');
+        this._drawDashedIsoRing(ctx, sc.x, sc.y, z.radius, 'rgba(45, 212, 191, 0.65)');
         // Crisscrossing barbed snare wires + briar vines across the zone
         const pegCount = 6;
         const pegs = [];
@@ -5646,7 +8365,7 @@ export class ArenaEngine {
         }
         // Dark thorny briar under-vines
         ctx.strokeStyle = '#14532d';
-        ctx.lineWidth = 2.6;
+        ctx.lineWidth = 2.8;
         for (let k = 0; k < pegCount; k++) {
           const p0 = pegs[k];
           const p1 = pegs[(k + 2) % pegCount];
@@ -5659,7 +8378,7 @@ export class ArenaEngine {
         }
         // Teal-glinting barbed wire highlight + thorns
         ctx.strokeStyle = '#2dd4bf';
-        ctx.lineWidth = 1.25;
+        ctx.lineWidth = 1.4;
         for (let k = 0; k < pegCount; k++) {
           const p0 = pegs[k];
           const p1 = pegs[(k + 3) % pegCount];
@@ -5682,100 +8401,410 @@ export class ArenaEngine {
           ctx.fillStyle = '#94a3b8';
           ctx.fillRect(Math.round(peg.x) - 1, Math.round(peg.y) - 5, 2, 2);
         }
+        // Rising mint-teal briar spore glints inside snare
+        for (let k = 0; k < 5; k++) {
+          const phase = (this.time * 1.7 + k * 0.41 + seed) % 1;
+          const a = seed + k * 1.9;
+          const sx = sc.x + Math.cos(a) * rx * 0.55;
+          const sy = sc.y + Math.sin(a) * ry * 0.55 - phase * 11;
+          ctx.globalAlpha = (1 - phase) * 0.78 * fade;
+          ctx.fillStyle = k % 2 === 0 ? '#5eead4' : '#86efac';
+          ctx.fillRect(Math.round(sx) - 1, Math.round(sy) - 1, 3, 3);
+        }
         ctx.restore();
       } else if (z.zoneType === 'rupture') {
-        // Spiritual Rupture: elaborate multi-layered arcane sigil/rune ring + converging streaks
+        // Spiritual Rupture: elaborate multi-layered occult sigil + embedded void rune star + converging streaks
         const rx = z.radius * (TILE_W * 0.5);
         const ry = z.radius * (TILE_H * 0.5);
         const charge = Math.max(0.08, lifeFrac);
-        const rot = this.time * 2.6;
+        const rot = this.time * 2.8;
         ctx.save();
         ctx.imageSmoothingEnabled = false;
 
+        // Pulsing violet void floor wash
+        ctx.fillStyle = `rgba(168, 85, 247, ${(0.12 + (1 - charge) * 0.14).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, rx * 0.96, ry * 0.96, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Embedded isometric Rupture Void Sigil sprite contracting toward detonation
+        const rupSpr = getVfxSprite('rupture_void_sigil');
+        if (rupSpr) {
+          ctx.save();
+          ctx.globalAlpha = 0.78;
+          const scaleFactor = 0.72 + charge * 0.76;
+          const rw = Math.round(rx * scaleFactor);
+          const rh = Math.round(ry * scaleFactor);
+          ctx.drawImage(rupSpr, Math.round(sc.x - rw / 2), Math.round(sc.y - rh / 2), rw, rh);
+          ctx.restore();
+        }
+
         // Outer void halo ring
-        ctx.globalAlpha = 0.78;
+        ctx.globalAlpha = 0.86;
         ctx.strokeStyle = '#a855f7';
-        ctx.lineWidth = 2.5;
+        ctx.lineWidth = 2.6;
         ctx.beginPath();
         ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
         ctx.stroke();
 
         // Inner contracting sigil ring
-        ctx.strokeStyle = '#f3e8ff';
-        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#f5d0fe';
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
         ctx.ellipse(sc.x, sc.y, rx * charge, ry * charge, 0, 0, Math.PI * 2);
         ctx.stroke();
 
         // Rotating 8-point arcane rune star + glyphs
         ctx.strokeStyle = '#e879f9';
-        ctx.lineWidth = 1.5;
+        ctx.lineWidth = 1.6;
         for (let k = 0; k < 4; k++) {
           const a0 = rot + (k / 4) * Math.PI;
           const a1 = a0 + Math.PI;
           ctx.beginPath();
-          ctx.moveTo(sc.x + Math.cos(a0) * rx * 0.88, sc.y + Math.sin(a0) * ry * 0.88);
-          ctx.lineTo(sc.x + Math.cos(a1) * rx * 0.88, sc.y + Math.sin(a1) * ry * 0.88);
+          ctx.moveTo(sc.x + Math.cos(a0) * rx * 0.9, sc.y + Math.sin(a0) * ry * 0.9);
+          ctx.lineTo(sc.x + Math.cos(a1) * rx * 0.9, sc.y + Math.sin(a1) * ry * 0.9);
           ctx.stroke();
         }
         // Converging void energy streaks + spirit embers
         for (let k = 0; k < 8; k++) {
-          const a = -rot * 1.4 + (k / 8) * Math.PI * 2;
-          const sx = sc.x + Math.cos(a) * rx * (0.35 + charge * 0.65);
-          const sy = sc.y + Math.sin(a) * ry * (0.35 + charge * 0.65);
-          ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#c084fc';
+          const a = -rot * 1.45 + (k / 8) * Math.PI * 2;
+          const sx = sc.x + Math.cos(a) * rx * (0.3 + charge * 0.68);
+          const sy = sc.y + Math.sin(a) * ry * (0.3 + charge * 0.68);
+          ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#e879f9';
           ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
         }
-        // Center implosion core
+        // Blazing implosion core diamond
+        ctx.fillStyle = '#e879f9';
+        ctx.fillRect(sc.x - 6, sc.y - 4, 12, 8);
         ctx.fillStyle = '#ffffff';
-        ctx.fillRect(sc.x - 4, sc.y - 3, 8, 6);
+        ctx.fillRect(sc.x - 3, sc.y - 2, 6, 4);
         ctx.restore();
       } else if (z.zoneType === 'tempest') {
-        // Tempest Surge: crackling electric storm rune circle + rotating arc segments
+        // Tempest Surge: crackling electric storm rune circle + embedded storm sigil + orbiting arc nodes
         const rx = z.radius * (TILE_W * 0.5);
         const ry = z.radius * (TILE_H * 0.5);
         const fade = Math.min(1, lifeFrac * 2.5);
-        const rot = this.time * 3.2;
+        const rot = this.time * 3.4;
+        const pulse = 0.95 + Math.sin(this.time * 8.5 + seed) * 0.05;
         ctx.save();
-        ctx.globalAlpha = 0.82 * fade;
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha = 0.86 * fade;
+
+        // Soft ozone-cyan floor charge wash
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, rx * 0.94, ry * 0.94, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Embedded pulsing Storm Rune Sigil sprite
+        const stormSpr = getVfxSprite('storm_rune_sigil');
+        if (stormSpr) {
+          ctx.save();
+          ctx.globalAlpha = 0.68 * fade;
+          const sw = Math.round(rx * 1.38 * pulse);
+          const sh = Math.round(ry * 1.38 * pulse);
+          ctx.drawImage(stormSpr, Math.round(sc.x - sw / 2), Math.round(sc.y - sh / 2), sw, sh);
+          ctx.restore();
+        }
+
         ctx.strokeStyle = '#0284c7';
-        ctx.lineWidth = 2.4;
+        ctx.lineWidth = 2.6;
         ctx.beginPath();
         ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
         ctx.stroke();
         ctx.strokeStyle = '#7dd3fc';
-        ctx.lineWidth = 1.5;
-        ctx.setLineDash([7, 7]);
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([8, 6]);
         ctx.beginPath();
-        ctx.ellipse(sc.x, sc.y, rx * 0.72, ry * 0.72, 0, rot, rot + Math.PI * 2);
+        ctx.ellipse(sc.x, sc.y, rx * 0.74, ry * 0.74, 0, rot, rot + Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
-        // Crackling electric nodes around storm rim
+        // Crackling electric nodes + short perimeter arcs around storm rim
         for (let k = 0; k < 6; k++) {
-          const a = rot * 0.8 + (k / 6) * Math.PI * 2;
-          const sx = sc.x + Math.cos(a) * rx * 0.88;
-          const sy = sc.y + Math.sin(a) * ry * 0.88;
+          const a = rot * 0.85 + (k / 6) * Math.PI * 2;
+          const sx = sc.x + Math.cos(a) * rx * 0.9;
+          const sy = sc.y + Math.sin(a) * ry * 0.9;
           ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#38bdf8';
           ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
         }
         ctx.restore();
+      } else if (z.zoneType === 'consecrated') {
+        // Consecrated Ground: stained-glass cathedral rose-window circle with ivory-gold halos & ascending grace motes
+        const rx = z.radius * (TILE_W * 0.5);
+        const ry = z.radius * (TILE_H * 0.5);
+        const fade = Math.min(1, lifeFrac * 2.4);
+        const rot = this.time * 0.95;
+        const pulse = 0.96 + Math.sin(this.time * 5.2 + seed) * 0.04;
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha = 0.88 * fade;
+
+        // Soft luminous ivory-gold sanctum wash
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.12)';
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, rx * 0.95, ry * 0.95, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Embedded isometric cathedral rose-window sigil sprite
+        const roseSpr = getVfxSprite('consecrated_rose_sigil');
+        if (roseSpr) {
+          ctx.save();
+          ctx.globalAlpha = 0.72 * fade;
+          const rw = Math.round(rx * 1.44 * pulse);
+          const rh = Math.round(ry * 1.44 * pulse);
+          ctx.drawImage(roseSpr, Math.round(sc.x - rw / 2), Math.round(sc.y - rh / 2), rw, rh);
+          ctx.restore();
+        }
+
+        // Outer golden cathedral halo + crisp ivory inner rim
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#fef9c3';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, rx * 0.74, ry * 0.74, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Rotating 4-point solar cross arms
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.78)';
+        ctx.lineWidth = 1.6;
+        for (let k = 0; k < 2; k++) {
+          const a0 = rot + (k * Math.PI) * 0.5;
+          const a1 = a0 + Math.PI;
+          ctx.beginPath();
+          ctx.moveTo(sc.x + Math.cos(a0) * rx * 0.92, sc.y + Math.sin(a0) * ry * 0.92);
+          ctx.lineTo(sc.x + Math.cos(a1) * rx * 0.92, sc.y + Math.sin(a1) * ry * 0.92);
+          ctx.stroke();
+        }
+        // Cardinal pearl-sky & ivory rune stones along rim
+        for (let k = 0; k < 8; k++) {
+          const a = rot + (k / 8) * Math.PI * 2;
+          const sx = sc.x + Math.cos(a) * rx * 0.87;
+          const sy = sc.y + Math.sin(a) * ry * 0.87;
+          ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#bae6fd';
+          ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
+        }
+        // Gentle ascending emerald-gold healing grace motes inside the sanctum
+        for (let k = 0; k < 6; k++) {
+          const ma = seed * 2.1 + (k / 6) * Math.PI * 2 + this.time * 0.45;
+          const radF = 0.25 + ((k * 0.29) % 0.55);
+          const mx = sc.x + Math.cos(ma) * rx * radF;
+          const rise = ((this.time * 22 + k * 9) % 24);
+          const my = sc.y + Math.sin(ma) * ry * radF - rise;
+          ctx.globalAlpha = Math.max(0, (1 - rise / 24) * 0.85 * fade);
+          ctx.fillStyle = k % 3 === 0 ? '#86efac' : k % 2 === 0 ? '#ffffff' : '#fef08a';
+          ctx.fillRect(Math.round(mx) - 1, Math.round(my) - 1, 3, 3);
+        }
+        ctx.restore();
+      } else if (z.zoneType === 'caltrops') {
+        // Caltrop Mire: toxic emerald mist wash + glinting iron caltrops + rising acid vapor bubbles
+        const rx = z.radius * (TILE_W * 0.5);
+        const ry = z.radius * (TILE_H * 0.5);
+        const fade = Math.min(1, lifeFrac * 2.4);
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha = 0.90 * fade;
+        // Faint venomous floor puddle wash
+        ctx.fillStyle = 'rgba(34, 197, 94, 0.11)';
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, rx * 0.94, ry * 0.94, 0, 0, Math.PI * 2);
+        ctx.fill();
+        this._drawDashedIsoRing(ctx, sc.x, sc.y, z.radius, 'rgba(74, 222, 128, 0.62)');
+        for (let k = 0; k < 16; k++) {
+          const ang = seed * 3.1 + k * 2.39996;
+          const distFrac = 0.16 + ((k * 0.37) % 0.74);
+          const cx = Math.round(sc.x + Math.cos(ang) * rx * distFrac);
+          const cy = Math.round(sc.y + Math.sin(ang) * ry * distFrac);
+          // Iron tetrahedron caltrop base + upturned poisoned spike
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(cx - 5, cy + 1, 10, 2);
+          ctx.fillStyle = '#334155';
+          ctx.fillRect(cx - 4, cy, 8, 2);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.fillRect(cx - 3, cy - 1, 6, 2);
+          ctx.fillRect(cx - 1, cy - 4, 2, 4);
+          // Glowing toxic emerald venom tip
+          ctx.fillStyle = (k + Math.floor(this.time * 5)) % 3 === 0 ? '#dcfce7' : '#4ade80';
+          ctx.fillRect(cx - 1, cy - 5, 2, 2);
+        }
+        // Rising toxic emerald fumes above caltrops
+        for (let k = 0; k < 6; k++) {
+          const phase = (this.time * 0.85 + k * 0.18 + seed * 0.13) % 1;
+          const ang = seed + k * 1.1;
+          const bx = sc.x + Math.cos(ang) * rx * (0.25 + (k % 3) * 0.22);
+          const by = sc.y + Math.sin(ang) * ry * (0.25 + (k % 3) * 0.22) - phase * 18;
+          ctx.globalAlpha = Math.max(0, (1 - phase) * 0.72 * fade);
+          ctx.fillStyle = k % 2 === 0 ? '#86efac' : '#4ade80';
+          ctx.fillRect(Math.round(bx) - 1, Math.round(by) - 1, 3, 3);
+        }
+        ctx.restore();
+      } else if (z.zoneType === 'wither') {
+        // Wither Toll: crisp obsidian & spectral-teal necromantic rune circle with counter-rotating hexagram
+        const rx = z.radius * (TILE_W * 0.5);
+        const ry = z.radius * (TILE_H * 0.5);
+        const fade = Math.min(1, lifeFrac * 2.4);
+        const rot = this.time * 0.65 + seed;
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha = 0.86 * fade;
+
+        // Outer & inner etched spectral teal rune rings
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(13, 148, 136, 0.14)';
+        ctx.fill();
+        ctx.strokeStyle = '#2dd4bf';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(94, 234, 212, 0.65)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        // Twin interlocking triangles (necromantic hexagram)
+        ctx.strokeStyle = 'rgba(45, 212, 191, 0.72)';
+        ctx.lineWidth = 1.4;
+        for (let tri = 0; tri < 2; tri++) {
+          ctx.beginPath();
+          for (let v = 0; v < 3; v++) {
+            const a = rot * (tri === 0 ? 1 : -1) + (v / 3) * Math.PI * 2 + tri * (Math.PI / 3);
+            const vx = sc.x + Math.cos(a) * rx * 0.84;
+            const vy = sc.y + Math.sin(a) * ry * 0.84;
+            if (v === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.stroke();
+        }
+
+        // Six perimeter bone-teal rune nodes + rising soul wisps
+        for (let k = 0; k < 6; k++) {
+          const a = rot + (k / 6) * Math.PI * 2;
+          const nx = sc.x + Math.cos(a) * rx * 0.88;
+          const ny = sc.y + Math.sin(a) * ry * 0.88;
+          ctx.fillStyle = k % 2 === 0 ? '#ccfbf1' : '#2dd4bf';
+          ctx.fillRect(Math.round(nx) - 2, Math.round(ny) - 2, 4, 4);
+          const rise = ((this.time * 1.1 + k * 0.17) % 1) * 16;
+          ctx.fillStyle = 'rgba(94, 234, 212, 0.75)';
+          ctx.fillRect(Math.round(nx) - 1, Math.round(ny - 4 - rise), 2, 4);
+        }
+        // Central pulsing necromantic skull seal embedded in the hexagram
+        const sigil = getVfxSprite('death_brand_mark');
+        const sigilPulse = 0.42 + Math.sin(this.time * 5.2 + seed) * 0.16;
+        ctx.globalAlpha = sigilPulse * fade;
+        ctx.drawImage(sigil, Math.round(sc.x - 14), Math.round(sc.y - 10), 28, 20);
+        ctx.restore();
+      } else if (z.zoneType === 'hallowed') {
+        // Paladin Judgment Seal / Sanctuary Seal: crisp rotating solar octagon & counter-rotating diamonds
+        const rx = z.radius * (TILE_W * 0.5);
+        const ry = z.radius * (TILE_H * 0.5);
+        const fade = Math.min(1, lifeFrac * 2.4);
+        const rot = this.time * 0.55 + seed;
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha = 0.88 * fade;
+
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.13)';
+        ctx.fill();
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Twin interlocking squares (8-point solar star seal)
+        ctx.strokeStyle = 'rgba(254, 240, 138, 0.78)';
+        ctx.lineWidth = 1.5;
+        for (let sq = 0; sq < 2; sq++) {
+          ctx.beginPath();
+          for (let v = 0; v < 4; v++) {
+            const a = rot * (sq === 0 ? 1 : -1) + (v / 4) * Math.PI * 2 + sq * (Math.PI / 4);
+            const vx = sc.x + Math.cos(a) * rx * 0.86;
+            const vy = sc.y + Math.sin(a) * ry * 0.86;
+            if (v === 0) ctx.moveTo(vx, vy);
+            else ctx.lineTo(vx, vy);
+          }
+          ctx.closePath();
+          ctx.stroke();
+        }
+
+        // 8 perimeter golden rune studs + rising amber embers
+        for (let k = 0; k < 8; k++) {
+          const a = rot + (k / 8) * Math.PI * 2;
+          const nx = sc.x + Math.cos(a) * rx * 0.88;
+          const ny = sc.y + Math.sin(a) * ry * 0.88;
+          ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#fde047';
+          ctx.fillRect(Math.round(nx) - 2, Math.round(ny) - 2, 4, 4);
+          if (k % 2 === 0) {
+            const rise = ((this.time * 1.2 + k * 0.14) % 1) * 18;
+            ctx.fillStyle = 'rgba(254, 240, 138, 0.82)';
+            ctx.fillRect(Math.round(nx) - 1, Math.round(ny - 4 - rise), 2, 4);
+          }
+        }
+        // Central pulsing golden-azure Solar Judgment emblem embedded in the seal
+        const sigil = getVfxSprite('solar_judgment_sigil');
+        const sigilPulse = 0.52 + Math.sin(this.time * 5.0 + seed) * 0.18;
+        ctx.globalAlpha = sigilPulse * fade;
+        ctx.drawImage(sigil, Math.round(sc.x - 16), Math.round(sc.y - 11), 32, 22);
+        ctx.restore();
       } else {
-        // Organic multi-layered pixel-art cloud/fog AoE (miasma, smoke, hallowed, wither)
+        // Organic multi-layered pixel-art cloud/fog AoE (miasma, smoke)
         this._drawPixelCloudAoE(ctx, sc.x, sc.y, z.radius, z.zoneType, lifeFrac, age, seed);
         if (z.zoneType === 'miasma') {
-          // Rising occult violet rune diamonds inside Miasma mist
-          const rx = z.radius * (TILE_W * 0.42);
-          const ry = z.radius * (TILE_H * 0.42);
+          // Rising occult violet rune diamonds + subtle coven hex-ring shimmer inside Miasma mist
+          const rx = z.radius * (TILE_W * 0.44);
+          const ry = z.radius * (TILE_H * 0.44);
+          const fade = Math.min(1, lifeFrac * 2.5);
           ctx.save();
-          ctx.globalAlpha = 0.72 * Math.min(1, lifeFrac * 2.5);
-          for (let k = 0; k < 5; k++) {
-            const phase = (this.time * 0.9 + k * 0.21 + seed * 0.1) % 1;
-            const ang = seed + k * 1.35;
-            const gx = sc.x + Math.cos(ang) * rx * (0.35 + (k % 3) * 0.22);
-            const gy = sc.y + Math.sin(ang) * ry * (0.35 + (k % 3) * 0.22) - phase * 18;
-            ctx.fillStyle = k % 2 === 0 ? '#e879f9' : '#c084fc';
+          ctx.imageSmoothingEnabled = false;
+          ctx.globalAlpha = 0.46 * fade;
+          ctx.strokeStyle = '#e879f9';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.ellipse(sc.x, sc.y, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 0.82 * fade;
+          for (let k = 0; k < 7; k++) {
+            const phase = (this.time * 0.95 + k * 0.19 + seed * 0.1) % 1;
+            const ang = seed + k * 1.15 + this.time * 0.25;
+            const gx = sc.x + Math.cos(ang) * rx * (0.3 + (k % 3) * 0.24);
+            const gy = sc.y + Math.sin(ang) * ry * (0.3 + (k % 3) * 0.24) - phase * 22;
+            ctx.fillStyle = k % 3 === 0 ? '#ffffff' : k % 2 === 0 ? '#e879f9' : '#c084fc';
             ctx.fillRect(Math.round(gx) - 1, Math.round(gy) - 3, 2, 6);
             ctx.fillRect(Math.round(gx) - 3, Math.round(gy) - 1, 6, 2);
+          }
+          ctx.restore();
+        } else if (z.zoneType === 'smoke') {
+          // Swirling obsidian-violet shadow-veil shimmer & ninja smoke wisps inside Smoke Bomb
+          const rx = z.radius * (TILE_W * 0.44);
+          const ry = z.radius * (TILE_H * 0.44);
+          const fade = Math.min(1, lifeFrac * 2.5);
+          const rot = this.time * 1.4 + seed;
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.globalAlpha = 0.48 * fade;
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 1.6;
+          ctx.setLineDash([6, 6]);
+          ctx.beginPath();
+          ctx.ellipse(sc.x, sc.y, rx * 0.80, ry * 0.80, 0, rot, rot + Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.globalAlpha = 0.78 * fade;
+          for (let k = 0; k < 6; k++) {
+            const phase = (this.time * 0.8 + k * 0.21 + seed * 0.1) % 1;
+            const ang = seed + k * 1.05 - this.time * 0.35;
+            const gx = sc.x + Math.cos(ang) * rx * (0.28 + (k % 3) * 0.24);
+            const gy = sc.y + Math.sin(ang) * ry * (0.28 + (k % 3) * 0.24) - phase * 20;
+            ctx.fillStyle = k % 3 === 0 ? '#f43f5e' : k % 2 === 0 ? '#c084fc' : '#cbd5e1';
+            ctx.fillRect(Math.round(gx) - 2, Math.round(gy) - 1, 4, 2);
+            ctx.fillRect(Math.round(gx) - 1, Math.round(gy) - 2, 2, 4);
           }
           ctx.restore();
         }
@@ -5870,13 +8899,34 @@ export class ArenaEngine {
 
   _renderCorpses(ctx) {
     const spr = getTintedSprite('corpse', 'base');
-    for (const c of this.corpses) {
+    const isNecro = this.player?.classKey === 'necromancer';
+    for (let i = 0; i < this.corpses.length; i++) {
+      const c = this.corpses[i];
       if (!this._isInViewport(c.x, c.y, 80, 80)) continue;
       const sc = this.worldToScreen(c.x, c.y);
+      const fade = Math.min(1, c.life / 2.5);
       ctx.save();
-      ctx.globalAlpha = Math.min(1, c.life / 2.5);
+      ctx.globalAlpha = fade;
       ctx.imageSmoothingEnabled = false;
+      if (isNecro) {
+        const pulse = 0.55 + Math.sin(this.time * 4.5 + i * 1.7) * 0.25;
+        ctx.fillStyle = `rgba(20, 184, 166, ${(0.18 * pulse).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y - 3, 18, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(94, 234, 212, ${(0.52 * pulse).toFixed(3)})`;
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+      }
       ctx.drawImage(spr, sc.x - 16, sc.y - 22, 32, 32);
+      if (isNecro) {
+        const rise1 = ((this.time * 0.9 + i * 0.37) % 1) * 14;
+        const rise2 = ((this.time * 0.9 + i * 0.37 + 0.5) % 1) * 14;
+        ctx.fillStyle = '#5eead4';
+        ctx.fillRect(Math.round(sc.x - 6), Math.round(sc.y - 8 - rise1), 2, 3);
+        ctx.fillStyle = '#ccfbf1';
+        ctx.fillRect(Math.round(sc.x + 5), Math.round(sc.y - 6 - rise2), 2, 2);
+      }
       ctx.restore();
     }
   }
@@ -6035,21 +9085,278 @@ export class ArenaEngine {
   }
 
   _renderAurasAndRings(ctx) {
-    // Player active buff rings (Warrior, Ranger & Witch use orbiting plates / body sparks instead of floor circles)
+    // Player active buff rings (all revamped classes use orbiting sprites / body sparks instead of flat floor circles)
     const p = this.player;
     const pSc = this.worldToScreen(p.x, p.y);
-    if (p.activeBuffs.aegis > 0) this._drawAuraEllipse(ctx, pSc, 1.28, 'rgba(251, 191, 36, 0.22)', '#fbbf24');
-    if (p.activeBuffs.divineBlessing > 0) this._drawAuraEllipse(ctx, pSc, 1.32, 'rgba(245, 197, 66, 0.24)', '#fde047');
-    if (p.shield > 0 && !(p.activeBuffs.ironWard > 0) && this.classId !== 'ranger' && this.classId !== 'witch') {
+    if (
+      p.shield > 0 &&
+      !(p.activeBuffs.ironWard > 0) &&
+      this.classId !== 'ranger' &&
+      this.classId !== 'witch' &&
+      this.classId !== 'cleric' &&
+      this.classId !== 'necromancer' &&
+      this.classId !== 'paladin'
+    ) {
       this._drawAuraEllipse(ctx, pSc, 1.15, 'rgba(253, 224, 71, 0.22)', '#fde047');
+    }
+    if (p.activeBuffs?.rally > 0) {
+      // Rallying Roar active brass-gold war-banner ground ring
+      const rot = this.time * 1.3;
+      const rx = 27;
+      const ry = 13;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = 0.70;
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(pSc.x, pSc.y + 1, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let k = 0; k < 4; k++) {
+        const a = rot + (k / 4) * Math.PI * 2;
+        const sx = pSc.x + Math.cos(a) * rx;
+        const sy = pSc.y + 1 + Math.sin(a) * ry;
+        ctx.fillStyle = k % 2 === 0 ? '#fef08a' : '#f59e0b';
+        ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
+      }
+      ctx.restore();
+    }
+    if (p.activeBuffs?.beastCommand > 0) {
+      // Beast Command active emerald-gold primal bond ring beneath Ranger and active Pet
+      const pulse = 0.72 + Math.sin(this.time * 6.5) * 0.22;
+      const rot = this.time * 1.9;
+      const targets = [pSc];
+      if (this.partnerUnlocked && this.partner && this.partner.reviveTimer <= 0) {
+        targets.push(this.worldToScreen(this.partner.x, this.partner.y));
+      }
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      for (const scPt of targets) {
+        const rx = 28;
+        const ry = 13;
+        ctx.fillStyle = `rgba(52, 211, 153, ${(0.12 * pulse).toFixed(3)})`;
+        ctx.beginPath();
+        ctx.ellipse(scPt.x, scPt.y + 1, rx, ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(52, 211, 153, ${(0.78 * pulse).toFixed(3)})`;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.ellipse(scPt.x, scPt.y + 1, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let k = 0; k < 4; k++) {
+          const a = rot + (k / 4) * Math.PI * 2;
+          const sx = scPt.x + Math.cos(a) * rx;
+          const sy = scPt.y + 1 + Math.sin(a) * ry;
+          ctx.fillStyle = k % 2 === 0 ? '#fde047' : '#34d399';
+          ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
+        }
+      }
+      ctx.restore();
+    }
+    if (p.activeBuffs?.pace > 0) {
+      // Hunting Pace active wind-stride emerald-lime haste ring
+      const rot = this.time * 3.2;
+      const rx = 25;
+      const ry = 11;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = 0.78;
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([7, 4]);
+      ctx.beginPath();
+      ctx.ellipse(pSc.x, pSc.y + 1, rx, ry, 0, rot, rot + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (let k = 0; k < 4; k++) {
+        const a = -rot * 1.15 + (k / 4) * Math.PI * 2;
+        const sx = pSc.x + Math.cos(a) * rx;
+        const sy = pSc.y + 1 + Math.sin(a) * ry;
+        ctx.fillStyle = k % 2 === 0 ? '#fef08a' : '#86efac';
+        ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
+      }
+      ctx.restore();
+    }
+    if (p.stealthTimer > 0) {
+      // Active Assassin Stealth cloak veil & drifting shadow-crimson rim
+      const pulse = 0.68 + Math.sin(this.time * 7.5) * 0.24;
+      const rot = -this.time * 2.1;
+      const rx = 26;
+      const ry = 12;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = `rgba(30, 27, 75, ${(0.22 * pulse).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(pSc.x, pSc.y + 1, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(168, 85, 247, ${(0.76 * pulse).toFixed(3)})`;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.ellipse(pSc.x, pSc.y + 1, rx, ry, 0, rot, rot + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (let k = 0; k < 4; k++) {
+        const a = rot + (k / 4) * Math.PI * 2;
+        const sx = pSc.x + Math.cos(a) * rx;
+        const sy = pSc.y + 1 + Math.sin(a) * ry;
+        ctx.fillStyle = k % 2 === 0 ? '#f43f5e' : '#c084fc';
+        ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
+      }
+      ctx.restore();
+    }
+    if (p.activeBuffs?.bloodlust > 0) {
+      // Bloodlust active crimson frenzy ground pulse & orbiting rage sparks
+      const pulse = 0.72 + Math.sin(this.time * 8.0) * 0.24;
+      const rot = this.time * 2.4;
+      const rx = 29;
+      const ry = 14;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = `rgba(225, 29, 72, ${(0.15 * pulse).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(pSc.x, pSc.y + 1, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(244, 63, 94, ${(0.84 * pulse).toFixed(3)})`;
+      ctx.lineWidth = 2.0;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.ellipse(pSc.x, pSc.y + 1, rx, ry, 0, rot, rot + Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      for (let k = 0; k < 4; k++) {
+        const a = -rot + (k / 4) * Math.PI * 2;
+        const sx = pSc.x + Math.cos(a) * rx;
+        const sy = pSc.y + 1 + Math.sin(a) * ry;
+        ctx.fillStyle = k % 2 === 0 ? '#fff1f2' : '#f43f5e';
+        ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
+      }
+      ctx.restore();
+    }
+    if (p.activeBuffs?.arcaneWard > 0) {
+      // Familiar's Pact active hexagonal occult Arcane Ward ring & orbiting rune pips
+      const pulse = 0.74 + Math.sin(this.time * 6.0) * 0.20;
+      const rot = -this.time * 1.5;
+      const rx = 30;
+      const ry = 14;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = `rgba(168, 85, 247, ${(0.14 * pulse).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(pSc.x, pSc.y + 1, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(232, 121, 249, ${(0.82 * pulse).toFixed(3)})`;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      for (let v = 0; v < 6; v++) {
+        const a = rot + (v / 6) * Math.PI * 2;
+        const vx = pSc.x + Math.cos(a) * rx;
+        const vy = pSc.y + 1 + Math.sin(a) * ry;
+        if (v === 0) ctx.moveTo(vx, vy);
+        else ctx.lineTo(vx, vy);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      for (let k = 0; k < 6; k++) {
+        const a = rot + (k / 6) * Math.PI * 2;
+        const sx = pSc.x + Math.cos(a) * rx;
+        const sy = pSc.y + 1 + Math.sin(a) * ry;
+        ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#c084fc';
+        ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
+      }
+      ctx.restore();
+    }
+    if (p.activeBuffs?.bastionRetribution > 0) {
+      // Armed Bastion of Justice rotating golden-azure octagonal retribution ward
+      const pulse = 0.72 + Math.sin(this.time * 6.5) * 0.22;
+      const rot = this.time * 1.35;
+      const rx = 34;
+      const ry = 16;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = `rgba(251, 191, 36, ${(0.16 * pulse).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(pSc.x, pSc.y + 1, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(253, 224, 71, ${(0.84 * pulse).toFixed(3)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let v = 0; v < 8; v++) {
+        const a = rot + (v / 8) * Math.PI * 2;
+        const vx = pSc.x + Math.cos(a) * rx;
+        const vy = pSc.y + 1 + Math.sin(a) * ry;
+        if (v === 0) ctx.moveTo(vx, vy);
+        else ctx.lineTo(vx, vy);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      // Rotating royal-azure & gold corner ward studs
+      for (let k = 0; k < 4; k++) {
+        const a = -rot * 1.2 + (k / 4) * Math.PI * 2;
+        const sx = pSc.x + Math.cos(a) * (rx * 0.92);
+        const sy = pSc.y + 1 + Math.sin(a) * (ry * 0.92);
+        ctx.fillStyle = k % 2 === 0 ? '#60a5fa' : '#fef9c3';
+        ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
+      }
+      ctx.restore();
+    }
+    if (p.activeBuffs?.divineBlessing > 0) {
+      // Divine Blessing active angelic halo & luminous ivory-pearl sanctum ring
+      const rot = this.time * 1.4;
+      const rx = 25;
+      const ry = 12;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = 0.72;
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(pSc.x, pSc.y + 1, rx, ry, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let k = 0; k < 4; k++) {
+        const a = rot + (k / 4) * Math.PI * 2;
+        const sx = pSc.x + Math.cos(a) * rx;
+        const sy = pSc.y + 1 + Math.sin(a) * ry;
+        ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#bae6fd';
+        ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
+      }
+      const haloSpr = getVfxSprite('sanctum_halo_crest');
+      if (haloSpr) {
+        const bob = Math.sin(this.time * 4.5) * 2.5;
+        ctx.globalAlpha = 0.84;
+        ctx.drawImage(haloSpr, Math.round(pSc.x - 16), Math.round(pSc.y - 68 + bob), 32, 18);
+      }
+      ctx.restore();
     }
     if (p.bubbleTimer > 0) {
       const bubbleSpr = getVfxSprite('immunity_bubble');
       const pulse = 1 + Math.sin(this.time * 10) * 0.04;
-      const size = Math.round(64 * pulse);
+      const size = Math.round(66 * pulse);
+      const rot = this.time * 2.6;
       ctx.save();
       ctx.imageSmoothingEnabled = false;
+      // Prismatic golden-pearl Sanctuary Aegis outer ring
+      ctx.globalAlpha = 0.65;
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(pSc.x, pSc.y - 18, size * 0.52, rot, rot + Math.PI * 1.45);
+      ctx.stroke();
+      ctx.strokeStyle = '#fef08a';
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.arc(pSc.x, pSc.y - 18, size * 0.52, rot + Math.PI, rot + Math.PI * 2.2);
+      ctx.stroke();
+      ctx.globalAlpha = 0.94;
       ctx.drawImage(bubbleSpr, Math.round(pSc.x - size / 2), Math.round(pSc.y - 18 - size / 2), size, size);
+      // 4 orbiting diamond light glints on the Sanctuary Aegis shell
+      for (let k = 0; k < 4; k++) {
+        const a = rot + (k / 4) * Math.PI * 2;
+        const gx = pSc.x + Math.cos(a) * (size * 0.52);
+        const gy = pSc.y - 18 + Math.sin(a) * (size * 0.52);
+        ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#fef08a';
+        ctx.fillRect(Math.round(gx) - 2, Math.round(gy) - 2, 4, 4);
+      }
       ctx.restore();
     }
 
@@ -6322,6 +9629,18 @@ export class ArenaEngine {
         });
       }
     }
+    if (this.player.activeBuffs?.aegis > 0) {
+      for (let i = 0; i < 3; i++) {
+        const a = this.time * 3.4 + (i / 3) * Math.PI * 2;
+        const ox = this.player.x + Math.cos(a) * 1.0;
+        const oy = this.player.y + Math.sin(a) * 1.0;
+        drawables.push({
+          depth: ox + oy,
+          kind: 'orbit',
+          data: { ox, oy, type: 'holy_crest', index: i },
+        });
+      }
+    }
     for (const sp of this.earthSpikes) {
       drawables.push({
         depth: sp.x + sp.y,
@@ -6404,38 +9723,137 @@ export class ArenaEngine {
         const { ox, oy, type, index } = item.data;
         const osc = this.worldToScreen(ox, oy);
         if (type === 'holy_pillars') {
-          // Cross-shaped ground mark
+          const shimmer = 0.88 + Math.sin(this.time * 9 + index * 1.7) * 0.12;
           ctx.save();
           ctx.imageSmoothingEnabled = false;
-          ctx.fillStyle = 'rgba(253, 224, 71, 0.45)';
-          ctx.fillRect(osc.x - 12, osc.y - 2, 24, 4);
+          // Soft luminous golden-ivory ground halo + cruciform ground mark
+          ctx.fillStyle = 'rgba(254, 240, 138, 0.24)';
+          ctx.beginPath();
+          ctx.ellipse(osc.x, osc.y, 15, 7, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(253, 224, 71, 0.58)';
+          ctx.fillRect(osc.x - 13, osc.y - 2, 26, 4);
           ctx.fillRect(osc.x - 4, osc.y - 6, 8, 12);
 
-          // Glowing cruciform light pillar (vertical shaft + horizontal crossbeam)
-          ctx.fillStyle = 'rgba(245, 158, 11, 0.38)';
-          ctx.fillRect(osc.x - 9, osc.y - 64, 18, 64);
-          ctx.fillRect(osc.x - 16, osc.y - 46, 32, 10);
+          // Outer cathedral amber-gold cruciform aura
+          ctx.globalAlpha = 0.44 * shimmer;
+          ctx.fillStyle = '#f59e0b';
+          ctx.fillRect(osc.x - 10, osc.y - 68, 20, 68);
+          ctx.fillRect(osc.x - 18, osc.y - 48, 36, 12);
 
+          // Inner luminous white-gold shaft & crossbeam
+          ctx.globalAlpha = 0.94;
           ctx.fillStyle = '#fde047';
-          ctx.fillRect(osc.x - 4, osc.y - 60, 8, 60);
-          ctx.fillRect(osc.x - 13, osc.y - 44, 26, 6);
+          ctx.fillRect(osc.x - 5, osc.y - 64, 10, 64);
+          ctx.fillRect(osc.x - 15, osc.y - 46, 30, 8);
 
+          // Pearl-sky cathedral side glints
+          ctx.fillStyle = '#bae6fd';
+          ctx.fillRect(osc.x - 6, osc.y - 54, 2, 34);
+          ctx.fillRect(osc.x + 4, osc.y - 54, 2, 34);
+
+          // Pure white blazing core & diamond cross-intersection star
           ctx.fillStyle = '#ffffff';
-          ctx.fillRect(osc.x - 2, osc.y - 56, 4, 56);
-          ctx.fillRect(osc.x - 9, osc.y - 42, 18, 2);
+          ctx.fillRect(osc.x - 2, osc.y - 60, 4, 60);
+          ctx.fillRect(osc.x - 11, osc.y - 44, 22, 3);
+          ctx.fillRect(osc.x - 4, osc.y - 47, 8, 8);
 
-          // Ascending light motes
-          const moteY = ((this.time * 40 + index * 17) % 52);
-          ctx.fillStyle = '#fef9c3';
-          ctx.fillRect(osc.x - 7, Math.round(osc.y - 8 - moteY), 3, 3);
-          ctx.fillRect(osc.x + 5, Math.round(osc.y - 18 - (moteY * 0.8) % 44), 3, 3);
+          // Ascending white-gold & pearl-sky light motes
+          const moteY = (this.time * 48 + index * 17) % 58;
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(osc.x - 8, Math.round(osc.y - 8 - moteY), 3, 3);
+          ctx.fillStyle = '#bae6fd';
+          ctx.fillRect(osc.x + 6, Math.round(osc.y - 18 - ((moteY * 0.85) % 48)), 3, 3);
+          ctx.fillStyle = '#fef08a';
+          ctx.fillRect(osc.x - 1, Math.round(osc.y - 26 - ((moteY * 1.1) % 36)), 2, 4);
           ctx.restore();
         } else if (type === 'iron_bastion') {
           const spr = getVfxSprite('iron_shield_plate');
           const bob = Math.sin(this.time * 6 + index * 2.1) * 3;
+          const tailAng = this.time * 4.0 + index * 2.1;
           ctx.save();
           ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(spr, Math.round(osc.x - 13), Math.round(osc.y - 34 + bob), 26, 26);
+          // Cold forged-steel ground glint + cobalt-steel orbital wake arc
+          ctx.fillStyle = 'rgba(96, 165, 250, 0.24)';
+          ctx.beginPath();
+          ctx.ellipse(osc.x, osc.y - 2, 11, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(59, 130, 246, 0.56)';
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.arc(Math.round(osc.x), Math.round(osc.y - 21 + bob), 14, tailAng, tailAng + Math.PI * 0.95);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(224, 242, 254, 0.88)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(Math.round(osc.x), Math.round(osc.y - 21 + bob), 14, tailAng + 0.25, tailAng + Math.PI * 0.72);
+          ctx.stroke();
+          ctx.drawImage(spr, Math.round(osc.x - 14), Math.round(osc.y - 35 + bob), 28, 28);
+          ctx.restore();
+        } else if (type === 'holy_crest') {
+          const spr = getVfxSprite('holy_crest');
+          const bob = Math.sin(this.time * 6.5 + index * 2.1) * 3.5;
+          const tailAng = this.time * 4.2 + index * 2.1;
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          // Golden ground glint + azure-gold orbital wake arc
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.24)';
+          ctx.beginPath();
+          ctx.ellipse(osc.x, osc.y - 2, 10, 4.5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(96, 165, 250, 0.52)';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(Math.round(osc.x), Math.round(osc.y - 22 + bob), 14, tailAng, tailAng + Math.PI * 0.9);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(Math.round(osc.x), Math.round(osc.y - 22 + bob), 12, tailAng + 0.15, tailAng + Math.PI * 0.75);
+          ctx.stroke();
+          ctx.drawImage(spr, Math.round(osc.x - 13), Math.round(osc.y - 35 + bob), 26, 26);
+          ctx.restore();
+        } else if (type === 'blessed_hammers') {
+          const spr = getVfxSprite('blessed_hammer');
+          const spin = this.time * 18 + index * 2.1;
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          // Warm golden ground reflection beneath spiraling hammer
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.24)';
+          ctx.beginPath();
+          ctx.ellipse(osc.x, osc.y - 2, 13, 6, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.translate(Math.round(osc.x), Math.round(osc.y - 21));
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.52)';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.arc(0, 0, 16, spin, spin + Math.PI * 1.25);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(254, 249, 195, 0.92)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(0, 0, 15, spin + 0.2, spin + Math.PI * 0.95);
+          ctx.stroke();
+          ctx.rotate(spin);
+          ctx.drawImage(spr, -16, -16, 32, 32);
+          ctx.restore();
+        } else if (type === 'ossuary_ward') {
+          const spr = getVfxSprite(index % 2 === 0 ? 'ossuary_skull_ward' : 'ossuary_rib_ward');
+          const bob = Math.sin(this.time * 6.5 + index * 1.6) * 3.5;
+          const tailAng = this.time * 3.8 + index * 2.1;
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          // Soft spectral teal ground glow & sweeping orbital wake arc
+          ctx.fillStyle = 'rgba(45, 212, 191, 0.22)';
+          ctx.beginPath();
+          ctx.ellipse(osc.x, osc.y - 2, 11, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(94, 234, 212, 0.62)';
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(Math.round(osc.x), Math.round(osc.y - 22 + bob), 14, tailAng, tailAng + Math.PI * 0.95);
+          ctx.stroke();
+          ctx.drawImage(spr, Math.round(osc.x - 13), Math.round(osc.y - 35 + bob), 26, 26);
           ctx.restore();
         } else {
           const spr = getVfxSprite(index % 2 === 0 ? 'skull' : 'bone');
@@ -6448,16 +9866,74 @@ export class ArenaEngine {
         const sp = item.data;
         const sc = this.worldToScreen(sp.x, sp.y);
         const age = 1 - sp.life / sp.maxLife;
-        const rise = age < 0.22 ? age / 0.22 : 1;
-        const alpha = age > 0.7 ? Math.max(0, (1 - age) / 0.3) : 1;
         const spr = getVfxSprite(sp.spriteKey || 'earth_spike');
-        const dw = Math.round((sp.spriteKey === 'ice_spike' ? 22 : 30) * sp.scale);
-        const dh = Math.round((sp.spriteKey === 'ice_spike' ? 34 : 38) * sp.scale * rise);
-        ctx.save();
-        ctx.imageSmoothingEnabled = false;
-        ctx.globalAlpha = alpha;
-        ctx.drawImage(spr, Math.round(sc.x - dw / 2), Math.round(sc.y - dh + 4), dw, Math.max(4, dh));
-        ctx.restore();
+        if (sp.dropFromSky) {
+          // Heavenly Verdict descending golden greatsword
+          const dropT = Math.min(1, age / 0.14);
+          const ease = 1 - Math.pow(1 - dropT, 3);
+          const yOffset = (1 - ease) * 195;
+          const alpha = age > 0.68 ? Math.max(0, (1 - age) / 0.32) : 1;
+          const dw = Math.round(36 * sp.scale);
+          const dh = Math.round(72 * sp.scale);
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.globalAlpha = alpha;
+          // Layered solar sunburst ground crater & crack flare beneath planted greatsword
+          if (dropT >= 0.85) {
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.32)';
+            ctx.beginPath();
+            ctx.ellipse(sc.x, sc.y, 38, 17, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.72)';
+            ctx.beginPath();
+            ctx.ellipse(sc.x, sc.y, 18, 8, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.drawImage(spr, Math.round(sc.x - dw / 2), Math.round(sc.y - dh + 10 - yOffset), dw, dh);
+          ctx.restore();
+        } else if (sp.floatCrest) {
+          // Floating Death Command / Paladin Angelic Wings / Retribution Cross crest
+          const pop = age < 0.16 ? 0.55 + (age / 0.16) * 0.55 : 1 + Math.sin(age * Math.PI * 4) * 0.08;
+          const alpha = age > 0.68 ? Math.max(0, (1 - age) / 0.32) : 0.96;
+          const riseY = 26 + age * 22;
+          const natW = spr.width || 26;
+          const natH = spr.height || 26;
+          const baseScale = (30 * sp.scale * pop) / Math.max(natW, natH);
+          const cw = Math.round(natW * baseScale);
+          const ch = Math.round(natH * baseScale);
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = sp.glowColor || 'rgba(45, 212, 191, 0.24)';
+          ctx.beginPath();
+          ctx.ellipse(sc.x, sc.y, 22 * sp.scale, 10 * sp.scale, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.drawImage(spr, Math.round(sc.x - cw / 2), Math.round(sc.y - riseY - ch / 2), cw, ch);
+          ctx.restore();
+        } else {
+          const rise = age < 0.22 ? age / 0.22 : 1;
+          const alpha = age > 0.7 ? Math.max(0, (1 - age) / 0.3) : 1;
+          const dw = Math.round((sp.spriteKey === 'ice_spike' ? 22 : sp.spriteKey === 'bastion_pillar_ward' ? 26 : 30) * sp.scale);
+          const dh = Math.round((sp.spriteKey === 'ice_spike' ? 34 : sp.spriteKey === 'bastion_pillar_ward' ? 44 : 38) * sp.scale * rise);
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.globalAlpha = alpha;
+          if (sp.spriteKey === 'bone_grave_spike' || sp.spriteKey === 'marrow_spike' || sp.spriteKey === 'bastion_pillar_ward') {
+            ctx.fillStyle = sp.spriteKey === 'marrow_spike'
+              ? 'rgba(220, 38, 38, 0.32)'
+              : sp.spriteKey === 'bastion_pillar_ward'
+                ? 'rgba(251, 191, 36, 0.36)'
+                : 'rgba(20, 184, 166, 0.30)';
+            ctx.beginPath();
+            ctx.ellipse(sc.x, sc.y + 1, 14 * sp.scale, 6 * sp.scale, 0, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.drawImage(spr, Math.round(sc.x - dw / 2), Math.round(sc.y - dh + 4), dw, Math.max(4, dh));
+          ctx.restore();
+        }
       } else if (item.kind === 'partner') {
         this._drawSpriteActor(
           ctx,
@@ -6469,7 +9945,75 @@ export class ArenaEngine {
           '#f5c542'
         );
       } else if (item.kind === 'minion') {
-        this._drawSpriteActor(ctx, item.data, 'skeleton', 'base', Math.round(50 * RENDER_SCALE), true, '#2dd4bf');
+        const sk = item.data;
+        const skSc = this.worldToScreen(sk.x, sk.y);
+        const skSizePx = Math.round(50 * RENDER_SCALE * (sk.scale || 1));
+        if (sk.isColossus || (sk.frenzyTimer || 0) > 0) {
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          const pulse = 0.65 + Math.sin(this.time * 8 + sk.x) * 0.25;
+          if (sk.isColossus) {
+            // Command rune ring beneath Bone Colossus
+            this._drawAuraEllipse(
+              ctx,
+              skSc,
+              0.78,
+              'rgba(13, 148, 136, 0.20)',
+              `rgba(94, 234, 212, ${(0.72 * pulse).toFixed(3)})`
+            );
+          }
+          if ((sk.frenzyTimer || 0) > 0) {
+            // Grave Frenzy active aura ring + orbiting cyan speed sparks
+            const rx = sk.isColossus ? 28 : 17;
+            const ry = sk.isColossus ? 13 : 8;
+            ctx.strokeStyle = `rgba(94, 234, 212, ${(0.88 * pulse).toFixed(3)})`;
+            ctx.lineWidth = sk.isColossus ? 2.4 : 1.8;
+            ctx.beginPath();
+            ctx.ellipse(skSc.x, skSc.y, rx, ry, 0, 0, Math.PI * 2);
+            ctx.stroke();
+            for (let k = 0; k < 2; k++) {
+              const a = this.time * 7.5 + k * Math.PI + sk.y;
+              const sx = skSc.x + Math.cos(a) * rx;
+              const sy = skSc.y + Math.sin(a) * ry - 6;
+              ctx.fillStyle = '#ccfbf1';
+              ctx.fillRect(Math.round(sx) - 1, Math.round(sy) - 2, 3, 3);
+            }
+          }
+          ctx.restore();
+        }
+        this._drawSpriteActor(
+          ctx,
+          sk,
+          sk.spriteKey || 'skeleton',
+          'base',
+          skSizePx,
+          true,
+          sk.isColossus ? '#5eead4' : '#2dd4bf'
+        );
+        // Empowered Bone Colossus spectral shield ward halo & shield bar
+        if (sk.isColossus && (sk.shield || 0) > 0) {
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          const shAng = this.time * 3.2;
+          ctx.strokeStyle = 'rgba(153, 246, 228, 0.72)';
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(skSc.x, skSc.y - Math.round(skSizePx * 0.48), 24, shAng, shAng + Math.PI * 1.1);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(skSc.x, skSc.y - Math.round(skSizePx * 0.48), 24, shAng + Math.PI, shAng + Math.PI * 2.1);
+          ctx.stroke();
+          // Compact cyan shield bar above Colossus
+          const bw = 34;
+          const bx = skSc.x - bw / 2;
+          const by = skSc.y - skSizePx - 11;
+          const shFrac = Math.min(1, sk.shield / Math.max(1, sk.maxHp * 0.45));
+          ctx.fillStyle = '#042f2e';
+          ctx.fillRect(bx - 1, by - 1, bw + 2, 4);
+          ctx.fillStyle = '#99f6e4';
+          ctx.fillRect(bx, by, Math.max(2, Math.round(bw * shFrac)), 2);
+          ctx.restore();
+        }
       } else if (item.kind === 'enemy') {
         this._drawEnemyActor(ctx, item.data);
       } else if (item.kind === 'npc') {
@@ -6783,6 +10327,16 @@ export class ArenaEngine {
         isApex ? 'rgba(251, 113, 133, 0.72)' : 'rgba(251, 191, 36, 0.65)'
       );
     }
+    if ((e.soulMarkedTimer || 0) > 0) {
+      const pulse = 0.65 + Math.sin(this.time * 7.5 + e.id) * 0.25;
+      this._drawAuraEllipse(
+        ctx,
+        sc,
+        e.isBoss ? 0.92 : 0.56,
+        'rgba(20, 184, 166, 0.16)',
+        `rgba(94, 234, 212, ${(0.82 * pulse).toFixed(3)})`
+      );
+    }
     drawCompositeEnemy(ctx, e, sc.x, sc.y, this.time, {
       pose,
       zHeight: e.zHeight || 0,
@@ -6790,6 +10344,13 @@ export class ArenaEngine {
       barColor: e.chillTimer > 0 ? '#6ce3ff' : '#e64855',
       isTarget: e.id === this.lockedTargetId || e.id === this.hoveredEnemy?.id,
     });
+    if ((e.soulMarkedTimer || 0) > 0) {
+      const markSpr = getVfxSprite('death_brand_mark');
+      const bob = Math.sin(this.time * 6.5 + e.id) * 2.5;
+      const headOffset = Math.round((e.isBoss ? 92 : 66) * (e.scale || 1));
+      ctx.globalAlpha = Math.min(1, e.soulMarkedTimer * 1.4);
+      ctx.drawImage(markSpr, Math.round(sc.x - 10), Math.round(sc.y - headOffset - 16 + bob), 20, 20);
+    }
     ctx.restore();
   }
 
@@ -6854,11 +10415,11 @@ export class ArenaEngine {
       ctx.globalAlpha = Math.max(0, 1 - t * 0.92);
 
       if (s.slashStyle === 'whirlwind') {
-        // Dual counter-phased forged-steel & ember whirlwind blades
+        // Dual counter-phased forged-steel, crimson & ember whirlwind blades
         const spinSprite = getVfxSprite('slash_spin_arc');
-        const rot = screenAng + t * Math.PI * 2.6;
-        const dw = Math.round(s.radius * 38);
-        const dh = Math.round(s.radius * 19);
+        const rot = screenAng + t * Math.PI * 2.8;
+        const dw = Math.round(s.radius * 40);
+        const dh = Math.round(s.radius * 20);
         for (let pass = 0; pass < 2; pass++) {
           ctx.save();
           ctx.translate(sc.x, sc.y - 16);
@@ -6867,10 +10428,20 @@ export class ArenaEngine {
           ctx.drawImage(spinSprite, -dw / 2, -dh / 2 - 12, dw, dh);
           ctx.restore();
         }
-        ctx.strokeStyle = 'rgba(255, 159, 67, 0.7)';
-        ctx.lineWidth = 4 * (1 - t * 0.6);
+        ctx.strokeStyle = 'rgba(244, 63, 94, 0.68)';
+        ctx.lineWidth = 5 * (1 - t * 0.55);
         ctx.beginPath();
-        ctx.ellipse(sc.x, sc.y - 14, s.radius * 26, s.radius * 13, 0, rot, rot + Math.PI * 1.45);
+        ctx.ellipse(sc.x, sc.y - 14, s.radius * 28, s.radius * 14, 0, rot + Math.PI, rot + Math.PI * 2.35);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 159, 67, 0.85)';
+        ctx.lineWidth = 3.6 * (1 - t * 0.55);
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y - 14, s.radius * 25, s.radius * 12.5, 0, rot, rot + Math.PI * 1.45);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
+        ctx.lineWidth = 1.6 * (1 - t * 0.6);
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y - 14, s.radius * 25, s.radius * 12.5, 0, rot + 0.35, rot + Math.PI * 0.95);
         ctx.stroke();
       } else if (s.slashStyle === 'steel_cleave') {
         const spr = getVfxSprite('slash_steel_cleave');
@@ -6883,45 +10454,195 @@ export class ArenaEngine {
         ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.85), dw, dh);
         ctx.restore();
       } else if (s.slashStyle === 'savage_execute') {
-        // Twin crossed crimson guillotine X-cleave
+        // Twin crossed crimson guillotine X-cleave + white-hot crimson flash arcs
         const spr = getVfxSprite('slash_savage_execute');
-        const dw = Math.round(s.radius * 38);
-        const dh = Math.round(s.radius * 24);
+        const dw = Math.round(s.radius * 41);
+        const dh = Math.round(s.radius * 26);
         for (let pass = 0; pass < 2; pass++) {
           const offsetAng = pass === 0 ? -0.42 + t * 0.25 : 0.42 - t * 0.25;
           ctx.save();
           ctx.translate(sc.x, sc.y - 16);
           ctx.rotate(screenAng + Math.PI / 2 + offsetAng);
           if (pass === 1) ctx.scale(-1, 1);
+          ctx.globalAlpha = Math.max(0, (1 - t) * 0.62);
+          ctx.strokeStyle = '#e11d48';
+          ctx.lineWidth = 5.5;
+          ctx.beginPath();
+          ctx.arc(0, 4, Math.round(dw * 0.44), -Math.PI * 0.82, -Math.PI * 0.18);
+          ctx.stroke();
+          ctx.globalAlpha = Math.max(0, 1 - t * 0.88);
           ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.88), dw, dh);
           ctx.restore();
         }
       } else if (s.slashStyle === 'earthshatter') {
         const spr = getVfxSprite('slash_earthshatter');
-        const dw = Math.round(s.radius * 36);
-        const dh = Math.round(s.radius * 21);
+        const dw = Math.round(s.radius * 39);
+        const dh = Math.round(s.radius * 23);
         ctx.save();
         ctx.translate(sc.x, sc.y - 10);
         ctx.rotate(screenAng + Math.PI / 2);
+        // Molten amber-gold seismic shock-arc behind Earthshatter slam
+        ctx.globalAlpha = Math.max(0, (1 - t) * 0.64);
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.arc(0, 4, Math.round(dw * 0.44), -Math.PI * 0.82, -Math.PI * 0.18);
+        ctx.stroke();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 4, Math.round(dw * 0.44), -Math.PI * 0.78, -Math.PI * 0.22);
+        ctx.stroke();
+        ctx.globalAlpha = Math.max(0, 1 - t * 0.86);
         ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.82), dw, dh);
         ctx.restore();
       } else if (s.slashStyle === 'bow_fan') {
         const spr = getVfxSprite('slash_bow_fan');
-        const dw = Math.round(s.radius * 34);
-        const dh = Math.round(s.radius * 16);
+        const dw = Math.round(s.radius * 36);
+        const dh = Math.round(s.radius * 18);
         ctx.save();
-        ctx.translate(sc.x, sc.y - 14);
+        ctx.translate(sc.x, sc.y - 48);
         ctx.rotate(screenAng + Math.PI / 2);
+        // Emerald-gold wind-release arc behind Split Volley's bow fan
+        ctx.globalAlpha = Math.max(0, (1 - t) * 0.56);
+        ctx.strokeStyle = '#4ade80';
+        ctx.lineWidth = 4.5;
+        ctx.beginPath();
+        ctx.arc(0, 4, Math.round(dw * 0.42), -Math.PI * 0.82, -Math.PI * 0.18);
+        ctx.stroke();
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(0, 4, Math.round(dw * 0.42), -Math.PI * 0.76, -Math.PI * 0.24);
+        ctx.stroke();
+        ctx.globalAlpha = Math.max(0, 1 - t * 0.86);
         ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.85), dw, dh);
         ctx.restore();
       } else if (s.slashStyle === 'pack_claw') {
         const spr = getVfxSprite('slash_pack_claw');
-        const dw = Math.round(s.radius * 30);
-        const dh = Math.round(s.radius * 18);
+        const dw = Math.round(s.radius * 32);
+        const dh = Math.round(s.radius * 20);
+        ctx.save();
+        ctx.translate(sc.x, sc.y - 24);
+        ctx.rotate(screenAng + Math.PI / 2 + t * 0.4);
+        // Spectral beast claw backing swipe matching Falcon / Wolf / Bear tint
+        ctx.globalAlpha = Math.max(0, (1 - t) * 0.54);
+        ctx.strokeStyle = s.color || '#34d399';
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(0, 4, Math.round(dw * 0.40), -Math.PI * 0.80, -Math.PI * 0.20);
+        ctx.stroke();
+        ctx.globalAlpha = Math.max(0, 1 - t * 0.86);
+        ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.7), dw, dh);
+        ctx.restore();
+      } else if (s.slashStyle === 'solar_mace') {
+        const spr = getVfxSprite('slash_solar_mace');
+        const sweepRot = screenAng + Math.PI / 2 + (s.flip ? 0.34 - t * 0.68 : -0.34 + t * 0.68);
+        const dw = Math.round(s.radius * 35);
+        const dh = Math.round(s.radius * 20);
+        ctx.save();
+        ctx.translate(sc.x, sc.y - 15);
+        ctx.rotate(sweepRot);
+        ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.85), dw, dh);
+        ctx.restore();
+      } else if (s.slashStyle === 'solar_hammer') {
+        const spr = getVfxSprite('slash_solar_hammer');
+        const sweepRot = screenAng + Math.PI / 2 + (s.flip ? 0.26 - t * 0.52 : -0.26 + t * 0.52);
+        const dw = Math.round(s.radius * 41);
+        const dh = Math.round(s.radius * 24);
+        ctx.save();
+        ctx.translate(sc.x, sc.y - 15);
+        ctx.rotate(sweepRot);
+        // Radiant white-gold shockwave halo behind Solar Hammer's heavy mace arc
+        ctx.globalAlpha = Math.max(0, (1 - t) * 0.58);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.arc(0, 4, Math.round(dw * 0.44), -Math.PI * 0.82, -Math.PI * 0.18);
+        ctx.stroke();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 4, Math.round(dw * 0.44), -Math.PI * 0.78, -Math.PI * 0.22);
+        ctx.stroke();
+        ctx.globalAlpha = Math.max(0, 1 - t * 0.85);
+        ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.84), dw, dh);
+        ctx.restore();
+      } else if (s.slashStyle === 'twin_fang') {
+        const spr = getVfxSprite('slash_twin_fang');
+        const sweepRot = screenAng + Math.PI / 2 + (s.flip ? 0.38 - t * 0.76 : -0.38 + t * 0.76);
+        const dw = Math.round(s.radius * 34);
+        const dh = Math.round(s.radius * 19);
+        ctx.save();
+        ctx.translate(sc.x, sc.y - 15);
+        ctx.rotate(sweepRot);
+        if (s.flip) ctx.scale(-1, 1);
+        ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.85), dw, dh);
+        ctx.restore();
+      } else if (s.slashStyle === 'shadow_cross') {
+        const spr = getVfxSprite('slash_shadow_cross');
+        const dw = Math.round(s.radius * 39);
+        const dh = Math.round(s.radius * 24);
+        for (let pass = 0; pass < 2; pass++) {
+          const offsetAng = pass === 0 ? -0.36 + t * 0.24 : 0.36 - t * 0.24;
+          ctx.save();
+          ctx.translate(sc.x, sc.y - 15);
+          ctx.rotate(screenAng + Math.PI / 2 + offsetAng);
+          if (pass === 1) ctx.scale(-1, 1);
+          // Razor crimson-violet shadow streak backing behind X-cross slash
+          ctx.globalAlpha = Math.max(0, (1 - t) * 0.62);
+          ctx.strokeStyle = pass === 0 ? '#f43f5e' : '#a855f7';
+          ctx.lineWidth = 4.6;
+          ctx.beginPath();
+          ctx.arc(0, 4, Math.round(dw * 0.43), -Math.PI * 0.80, -Math.PI * 0.20);
+          ctx.stroke();
+          ctx.globalAlpha = Math.max(0, 1 - t * 0.86);
+          ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.84), dw, dh);
+          ctx.restore();
+        }
+      } else if (s.slashStyle === 'soul_scythe') {
+        const spr = getVfxSprite('slash_soul_scythe');
+        const sweepRot = screenAng + Math.PI / 2 + (s.flip ? 0.32 - t * 0.64 : -0.32 + t * 0.64);
+        const dw = Math.round(s.radius * 38);
+        const dh = Math.round(s.radius * 22);
         ctx.save();
         ctx.translate(sc.x, sc.y - 14);
-        ctx.rotate(screenAng + Math.PI / 2 + t * 0.4);
-        ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.7), dw, dh);
+        ctx.rotate(sweepRot);
+        if (s.flip) ctx.scale(-1, 1);
+        ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.84), dw, dh);
+        ctx.restore();
+      } else if (s.slashStyle === 'holy_cleave') {
+        const spr = getVfxSprite('slash_holy_cleave');
+        const sweepRot = screenAng + Math.PI / 2 + (s.flip ? 0.34 - t * 0.68 : -0.34 + t * 0.68);
+        const dw = Math.round(s.radius * 36);
+        const dh = Math.round(s.radius * 20);
+        ctx.save();
+        ctx.translate(sc.x, sc.y - 15);
+        ctx.rotate(sweepRot);
+        if (s.flip) ctx.scale(-1, 1);
+        ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.85), dw, dh);
+        ctx.restore();
+      } else if (s.slashStyle === 'shield_bash') {
+        const spr = getVfxSprite('slash_shield_bash');
+        const expand = 0.88 + t * 0.26;
+        const dw = Math.round(s.radius * 37 * expand);
+        const dh = Math.round(s.radius * 24 * expand);
+        ctx.save();
+        ctx.translate(sc.x, sc.y - 14);
+        ctx.rotate(screenAng + Math.PI / 2);
+        // Expanding golden-azure impact shockwave arc behind shield wave
+        ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
+        ctx.lineWidth = Math.max(1.5, 4.5 * (1 - t * 0.65));
+        ctx.beginPath();
+        ctx.arc(0, 6, Math.round(dw * 0.48), -Math.PI * 0.85, -Math.PI * 0.15);
+        ctx.stroke();
+        ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.86), dw, dh);
+        if (t < 0.42) {
+          const crossSpr = getVfxSprite('retribution_burst_cross');
+          const cSz = Math.round(28 * (1 - t * 0.5));
+          ctx.globalAlpha *= 0.85;
+          ctx.drawImage(crossSpr, Math.round(-cSz / 2), Math.round(-dh * 0.56 - cSz / 2), cSz, cSz);
+        }
         ctx.restore();
       } else {
         if (s.spinBurst) {
@@ -6955,6 +10676,30 @@ export class ArenaEngine {
 
     for (const l of this.lightnings) {
       const b = this.worldToScreen(l.x2, l.y2);
+      if (l.skyBeam) {
+        const frac = Math.max(0, Math.min(1, l.life / (l.maxLife || 0.4)));
+        const w = (l.width || 24) * (0.45 + frac * 0.75);
+        const topY = b.y - 320;
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalAlpha = Math.min(1, frac * 1.35);
+        // Outer warm amber aura shaft
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.32)';
+        ctx.fillRect(Math.round(b.x - w), Math.round(topY), Math.round(w * 2), Math.round(b.y - topY + 6));
+        // Mid solar golden pillar
+        ctx.fillStyle = l.color || '#fde047';
+        ctx.fillRect(Math.round(b.x - w * 0.52), Math.round(topY), Math.round(w * 1.04), Math.round(b.y - topY + 4));
+        // Blinding white core beam
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(b.x - w * 0.22), Math.round(topY), Math.max(2, Math.round(w * 0.44)), Math.round(b.y - topY + 2));
+        // Ground sunburst cross flare
+        const flareR = w * 1.15;
+        ctx.fillStyle = '#fef9c3';
+        ctx.fillRect(Math.round(b.x - flareR), Math.round(b.y - 2), Math.round(flareR * 2), 4);
+        ctx.fillRect(Math.round(b.x - 3), Math.round(b.y - flareR * 0.55), 6, Math.round(flareR * 1.1));
+        ctx.restore();
+        continue;
+      }
       const a = l.skyBolt ? { x: b.x + (Math.random() - 0.5) * 22, y: b.y - 165 } : this.worldToScreen(l.x1, l.y1);
       ctx.save();
       ctx.strokeStyle = l.skyBolt ? '#38bdf8' : '#7dd3fc';
@@ -6980,15 +10725,81 @@ export class ArenaEngine {
     for (const t of this.tethers) {
       const a = this.worldToScreen(t.x1, t.y1);
       const b = this.worldToScreen(t.x2, t.y2);
+      const alpha = Math.max(0, t.life / t.maxLife);
+      const prog = 1 - alpha;
+      const ax = a.x;
+      const ay = a.y - 16;
+      const bx = b.x;
+      const by = b.y - 10;
+      const cx = (ax + bx) * 0.5;
+      const cy = (ay + by) * 0.5 - 22;
       ctx.save();
-      ctx.globalAlpha = Math.max(0, t.life / t.maxLife);
-      ctx.strokeStyle = t.color;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(a.x, a.y - 16);
-      ctx.lineTo((a.x + b.x) / 2, (a.y + b.y) / 2 - 24);
-      ctx.lineTo(b.x, b.y - 6);
-      ctx.stroke();
+      ctx.lineCap = 'round';
+      if (t.style === 'soul_siphon' || t.style === 'holy_ricochet' || t.style === 'arcane_pact') {
+        const isHoly = t.style === 'holy_ricochet';
+        const isArcane = t.style === 'arcane_pact';
+        // Glowing double-layer curved ribbon + animated energy beads racing from a -> b
+        ctx.globalAlpha = alpha * 0.48;
+        ctx.strokeStyle = t.color || (isHoly ? '#f59e0b' : isArcane ? '#a855f7' : '#2dd4bf');
+        ctx.lineWidth = isHoly ? 7.0 : 6.5;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.quadraticCurveTo(cx, cy, bx, by);
+        ctx.stroke();
+
+        ctx.globalAlpha = alpha * 0.94;
+        ctx.strokeStyle = isHoly ? '#fef9c3' : isArcane ? '#f5d0fe' : '#ccfbf1';
+        ctx.lineWidth = isHoly ? 2.4 : 2.0;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.quadraticCurveTo(cx, cy, bx, by);
+        ctx.stroke();
+
+        // Three glowing pixel energy beads racing along the curve
+        for (let k = 0; k < 3; k++) {
+          const u = (prog * 1.35 + k * 0.31) % 1;
+          const inv = 1 - u;
+          const px = inv * inv * ax + 2 * inv * u * cx + u * u * bx;
+          const py = inv * inv * ay + 2 * inv * u * cy + u * u * by;
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = isHoly ? '#fde047' : isArcane ? '#e879f9' : '#5eead4';
+          ctx.fillRect(Math.round(px) - 3, Math.round(py) - 3, 6, 6);
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(px) - 1, Math.round(py) - 1, 2, 2);
+        }
+      } else if (t.style === 'blood_chain') {
+        // Jagged crimson-ivory marrow lightning arc
+        const segs = 5;
+        const pts = [{ x: ax, y: ay }];
+        for (let k = 1; k < segs; k++) {
+          const f = k / segs;
+          const jag = Math.sin(this.time * 48 + k * 2.7 + ax) * 9;
+          pts.push({
+            x: ax + (bx - ax) * f + jag * 0.65,
+            y: ay + (by - ay) * f - Math.sin(f * Math.PI) * 16 + jag * 0.45,
+          });
+        }
+        pts.push({ x: bx, y: by });
+        ctx.globalAlpha = alpha * 0.55;
+        ctx.strokeStyle = t.color || '#ef4444';
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+        ctx.stroke();
+        ctx.globalAlpha = alpha * 0.95;
+        ctx.strokeStyle = '#fee2e2';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else {
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = t.color;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(ax, ay);
+        ctx.lineTo(cx, cy - 2);
+        ctx.lineTo(bx, by + 4);
+        ctx.stroke();
+      }
       ctx.restore();
     }
 
@@ -7121,6 +10932,7 @@ export class ArenaEngine {
 
   _bindEvents() {
     window.addEventListener('keydown', (e) => {
+      if (this.modalOpen) return;
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') {
         return;
       }

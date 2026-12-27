@@ -261,7 +261,7 @@ export function computeHeroCombatStats({
   const aegis = (activeBuffs?.aegis || 0) > 0;
   const bloodlust = (activeBuffs?.bloodlust || 0) > 0;
   const groupHpMult = classId === 'cleric' && inGroup ? 1.10 : 1.0;
-  const allStatsPct = (activeBuffs?.divineBlessing || 0) > 0 ? 0.10 : 0;
+  const allStatsPct = (activeBuffs?.divineBlessing || 0) > 0 ? 0.15 : 0;
   const allMult = 1 + allStatsPct;
 
   const finalMaxHp = Math.max(60, Math.round(maxHp * groupHpMult * allMult));

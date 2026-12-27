@@ -122,40 +122,60 @@ export const SKILL_RESOURCE_RULES = Object.freeze({
 
   // Cleric
   cleric_primary: Object.freeze({ cost: 0, costLabel: 'FREE' }),
-  direct_heal: Object.freeze({ cost: 18, costLabel: '18 MP' }),
-  divine_blessing: Object.freeze({ cost: 22, costLabel: '22 MP' }),
-  ranged_smite: Object.freeze({ cost: 20, costLabel: '20 MP' }),
-  holy_pillars: Object.freeze({ cost: 32, costLabel: '32 MP' }),
+  radiant_mend: Object.freeze({ cost: 16, costLabel: '16 MP' }),
+  divine_blessing: Object.freeze({ cost: 0, manaGain: 22, costLabel: '+22 MP' }),
+  consecrated_ground: Object.freeze({ cost: 20, costLabel: '20 MP' }),
+  sanctuary_aegis: Object.freeze({ cost: 26, costLabel: '26 MP' }),
+  ranged_smite: Object.freeze({ cost: 16, costLabel: '16 MP' }),
+  solar_hammer: Object.freeze({ cost: 18, costLabel: '18 MP' }),
+  celestial_beam: Object.freeze({ cost: 22, costLabel: '22 MP' }),
+  holy_pillars: Object.freeze({ cost: 28, costLabel: '28 MP' }),
 
   // Assassin
   assassin_primary: Object.freeze({ momentumGain: 1 }),
   assassin_dash: Object.freeze({ momentumGain: 1 }),
+  shadow_fang: Object.freeze({ momentumGain: 2, costLabel: '+2 MOM' }),
+  smoke_bomb: Object.freeze({ momentumGain: 1, costLabel: '+1 MOM' }),
+  blindside: Object.freeze({ momentumGain: 2, costLabel: '+2 MOM' }),
+  deadly_strikes: Object.freeze({
+    consumeMomentum: true,
+    costLabel: 'EMPOWERS',
+    empowerAtkPerPoint: 0.20,
+    empowerExtraHits: 0.5,
+  }),
+  viper_kunai: Object.freeze({ momentumGain: 1, costLabel: '+1 MOM' }),
   razor_spray: Object.freeze({
     consumeMomentum: true,
     costLabel: 'EMPOWERS',
     empowerAtkPerPoint: 0.18,
     empowerExtraProjectiles: 1,
   }),
-  blindside: Object.freeze({ momentumGain: 2, costLabel: '+2 MOM' }),
-  smoke_bomb: Object.freeze({ momentumGain: 1, costLabel: '+1 MOM' }),
-  deadly_strikes: Object.freeze({
+  caltrop_mire: Object.freeze({ momentumGain: 2, costLabel: '+2 MOM' }),
+  venom_rupture: Object.freeze({
     consumeMomentum: true,
     costLabel: 'EMPOWERS',
-    empowerAtkPerPoint: 0.18,
-    empowerExtraHits: 0.5,
+    empowerAtkPerPoint: 0.20,
   }),
 
   // Necromancer
-  wake_the_dead: Object.freeze({ cost: 18, costLabel: '18 MP' }),
-  ossuary_ward: Object.freeze({ cost: 22, costLabel: '22 MP' }),
-  wither_toll: Object.freeze({ cost: 22, costLabel: '22 MP' }),
-  marrow_detonation: Object.freeze({ cost: 28, costLabel: '28 MP' }),
+  wake_the_dead: Object.freeze({ cost: 16, costLabel: '16 MP' }),
+  soul_harvest: Object.freeze({ cost: 0, manaGain: 26, costLabel: '+26 MP' }),
+  death_command: Object.freeze({ cost: 18, costLabel: '18 MP' }),
+  bone_colossus: Object.freeze({ cost: 28, costLabel: '28 MP' }),
+  bone_spear: Object.freeze({ cost: 14, costLabel: '14 MP' }),
+  ossuary_ward: Object.freeze({ cost: 20, costLabel: '20 MP' }),
+  wither_toll: Object.freeze({ cost: 20, costLabel: '20 MP' }),
+  marrow_detonation: Object.freeze({ cost: 26, costLabel: '26 MP' }),
 
   // Paladin
-  shield_bash: Object.freeze({ cost: 16, costLabel: '16 MP' }),
-  judgment_strike: Object.freeze({ cost: 22, costLabel: '22 MP' }),
-  sanctuary_aura: Object.freeze({ cost: 24, costLabel: '24 MP' }),
-  heavenly_verdict: Object.freeze({ cost: 32, costLabel: '32 MP' }),
+  shield_bash: Object.freeze({ cost: 14, costLabel: '14 MP' }),
+  oath_of_light: Object.freeze({ cost: 0, manaGain: 26, costLabel: '+26 MP' }),
+  avenging_shield: Object.freeze({ cost: 18, costLabel: '18 MP' }),
+  bastion_of_justice: Object.freeze({ cost: 26, costLabel: '26 MP' }),
+  radiant_lance: Object.freeze({ cost: 14, costLabel: '14 MP' }),
+  judgment_seal: Object.freeze({ cost: 18, costLabel: '18 MP' }),
+  blessed_hammers: Object.freeze({ cost: 20, costLabel: '20 MP' }),
+  heavenly_verdict: Object.freeze({ cost: 28, costLabel: '28 MP' }),
 });
 
 /**

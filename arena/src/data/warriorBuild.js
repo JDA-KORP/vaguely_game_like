@@ -26,7 +26,7 @@ export const WARRIOR_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['generator', 'buff', 'taunt']),
     cooldown: 5.5,
     unlockLevel: 1,
-    motion: 'cast_raise',
+    motion: 'war_cry',
     ...SKILL_RESOURCE_RULES.rallying_roar,
     description: 'Bellows a war cry generating +28 Rage, taunting nearby foes, and granting +25% ATK / +20% DEF.',
     primitives: Object.freeze([
@@ -53,7 +53,7 @@ export const WARRIOR_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['shield', 'thorns', 'def_scaling']),
     cooldown: 5.5,
     unlockLevel: 2,
-    motion: 'cast_raise',
+    motion: 'shield_thrust',
     ...SKILL_RESOURCE_RULES.iron_bastion,
     description: 'Raises orbiting spiked bulwarks (+35% DEF, 26% max HP shield) and reflects Thorns damage + +6 Rage when struck.',
     primitives: Object.freeze([
@@ -80,7 +80,7 @@ export const WARRIOR_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['pull', 'shred', 'setup']),
     cooldown: 3.4,
     unlockLevel: 4,
-    motion: 'cast_raise',
+    motion: 'war_cry',
     ...SKILL_RESOURCE_RULES.titans_grasp,
     description: 'Seismic shockwave stomp that yanks surrounding foes inward and shreds their armor for 4.5s.',
     primitives: Object.freeze([
@@ -107,7 +107,7 @@ export const WARRIOR_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['stun', 'def_payoff', 'shield_payoff']),
     cooldown: 3.8,
     unlockLevel: 6,
-    motion: 'lunge_forward',
+    motion: 'overhead_slam',
     ...SKILL_RESOURCE_RULES.earthshatter,
     description: 'Fissure slam scaling with +120% DEF and +35% Shield, stunning foes before erupting stone spikes.',
     primitives: Object.freeze([
@@ -150,7 +150,7 @@ export const WARRIOR_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['bleed', 'pull', 'opener']),
     cooldown: 1.4,
     unlockLevel: 1,
-    motion: 'lunge_forward',
+    motion: 'throw_cast',
     ...SKILL_RESOURCE_RULES.hatchet_toss,
     description: 'Hurls a barbed war-axe that inflicts Bleed (4.5s) and yanks struck enemies toward melee range.',
     primitives: Object.freeze([
@@ -215,7 +215,7 @@ export const WARRIOR_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['generator', 'frenzy', 'bleed_payoff']),
     cooldown: 6.0,
     unlockLevel: 4,
-    motion: 'cast_raise',
+    motion: 'war_cry',
     ...SKILL_RESOURCE_RULES.bloodlust,
     description: 'Ignites crimson frenzy generating +20 Rage: +30% ATK SPD, +20% CRIT, +18% SPD, and heals 4% HP on bleeding hits.',
     primitives: Object.freeze([
@@ -239,7 +239,7 @@ export const WARRIOR_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['execute', 'bleed_payoff', 'reset']),
     cooldown: 3.0,
     unlockLevel: 6,
-    motion: 'lunge_forward',
+    motion: 'overhead_slam',
     ...SKILL_RESOURCE_RULES.savage_execute,
     description: 'Guillotine cleave dealing +50% vs <=35% HP and +40% vs Bleeding foes; kills refund 14 Rage & 40% cooldown.',
     primitives: Object.freeze([

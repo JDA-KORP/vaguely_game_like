@@ -4,7 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SiegeForge 16 — Isometric Pixel Action-RPG Arena</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./styles/arena.css" />
+  <link rel="stylesheet" href="./styles/skillTree.css" />
 </head>
 <body>
   <div class="arena-shell">
@@ -68,6 +72,9 @@
         </select>
         <button type="button" id="btn-control-mode" class="btn btn-secondary btn-sm" title="Switch between WASD Movement and Click-Move / Point-Attack (M)">
           Controls: WASD [M]
+        </button>
+        <button type="button" id="btn-open-skills" class="btn btn-secondary btn-sm" title="Open Class Skill Tree, Ranks &amp; Passives (K)">
+          Skills [K]
         </button>
         <button type="button" id="btn-open-gear" class="btn btn-secondary btn-sm" title="Open 7-Slot Character Equipment & Bag (I or C)">
           Gear / Bag [I]
@@ -163,6 +170,7 @@
           <span><kbd>Tab</kbd> Target</span>
           <span><kbd>Esc</kbd> Clear</span>
           <span>Hold <kbd>Alt</kbd>/<kbd>Ctrl</kbd> Inspect</span>
+          <span><kbd>K</kbd> Skills</span>
           <span><kbd>I</kbd>/<kbd>C</kbd> Gear</span>
           <span><kbd>M</kbd> Mode</span>
         </div>
@@ -565,6 +573,9 @@
         <div id="service-status-note" class="service-status-note"></div>
       </div>
     </aside>
+
+    <!-- Modern Skill Tree Modal (K) -->
+    <div class="st-modal-backdrop hidden" id="skill-tree-modal"></div>
   </div>
 
   <script type="module" src="./src/main.js"></script>

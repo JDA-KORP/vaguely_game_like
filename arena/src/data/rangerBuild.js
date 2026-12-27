@@ -25,7 +25,7 @@ export const RANGER_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['pet', 'buff', 'command']),
     cooldown: 5.2,
     unlockLevel: 1,
-    motion: 'cast_raise',
+    motion: 'war_cry',
     ...SKILL_RESOURCE_RULES.beast_command,
     description: 'Empowers you & your pet (+ATK, +ATK SPD, heal/shield) and commands your pet to immediately fire its Signature attack.',
     primitives: Object.freeze([
@@ -53,7 +53,7 @@ export const RANGER_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['trap', 'root', 'mark', 'bleed']),
     cooldown: 2.4,
     unlockLevel: 2,
-    motion: 'cast_raise',
+    motion: 'ground_plant',
     ...SKILL_RESOURCE_RULES.bear_trap,
     description: 'Tosses a steel jaw trap toward aim (up to 4.5m) that roots (2.6s), bleeds, and applies Hunter\'s Mark (+25% dmg taken).',
     primitives: Object.freeze([
@@ -84,7 +84,7 @@ export const RANGER_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['snare', 'shred', 'focus_return']),
     cooldown: 3.4,
     unlockLevel: 4,
-    motion: 'cast_raise',
+    motion: 'ground_plant',
     ...SKILL_RESOURCE_RULES.crippling_snare,
     description: 'Throws barbed briar snares that Slow, Weaken, and Shred armor; pet strikes inside restore +5 Focus.',
     primitives: Object.freeze([
@@ -114,7 +114,7 @@ export const RANGER_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['pet', 'aoe', 'mark_payoff']),
     cooldown: 4.2,
     unlockLevel: 6,
-    motion: 'cast_raise',
+    motion: 'bow_draw',
     ...SKILL_RESOURCE_RULES.pack_hunt,
     description: 'Calls a spectral ambush matching your active pet (Falcon storm / Wolf pack / Bear maul); +35% dmg vs Marked or Snared foes.',
     primitives: Object.freeze([
@@ -170,7 +170,7 @@ export const RANGER_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['snipe', 'crit', 'mark_payoff', 'pierce']),
     cooldown: 2.6,
     unlockLevel: 2,
-    motion: 'lunge_forward',
+    motion: 'bow_draw',
     ...SKILL_RESOURCE_RULES.piercing_snipe,
     description: 'Sonic piercing rail-arrow with +25% Crit, heavy knockback, and +35% bonus dmg vs Marked, Rooted, or Slowed targets.',
     primitives: Object.freeze([
@@ -201,7 +201,7 @@ export const RANGER_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['generator', 'haste', 'crit_focus']),
     cooldown: 6.2,
     unlockLevel: 4,
-    motion: 'cast_raise',
+    motion: 'war_cry',
     ...SKILL_RESOURCE_RULES.hunting_pace,
     description: 'Restores +25 Focus and enters Hunter\'s Stride (6s): +28% SPD, +35% ATK SPD, and Crits restore +6 Focus.',
     primitives: Object.freeze([
@@ -226,7 +226,7 @@ export const RANGER_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['aoe', 'barrage', 'mark_payoff']),
     cooldown: 3.8,
     unlockLevel: 6,
-    motion: 'cast_raise',
+    motion: 'bow_draw',
     ...SKILL_RESOURCE_RULES.raining_volley,
     description: 'Sustained arrow barrage pinning the target zone; deals +25% bonus damage to Marked, Rooted, or Slowed enemies.',
     primitives: Object.freeze([

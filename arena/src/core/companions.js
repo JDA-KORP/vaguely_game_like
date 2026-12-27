@@ -311,9 +311,12 @@ export function stepCompanion(state, def, player, enemies, dt, time, helpers = {
   const rally = (player.activeBuffs?.rally || 0) > 0;
   const pace = (player.activeBuffs?.pace || 0) > 0;
   const beastCommand = (player.activeBuffs?.beastCommand || 0) > 0;
-  const effAtk = Math.round(state.atk * (rally ? 1.3 : 1.0) * (beastCommand ? 1.28 : 1.0));
-  const effSpd = state.speed * (pace ? 1.28 : 1.0) * (beastCommand ? 1.15 : 1.0);
-  const effCrit = Math.min(0.85, (state.crit || 0.1) + (beastCommand ? 0.10 : 0));
+  const divineBlessing = (player.activeBuffs?.divineBlessing || 0) > 0;
+  const effAtk = Math.round(
+    state.atk * (rally ? 1.3 : 1.0) * (beastCommand ? 1.28 : 1.0) * (divineBlessing ? 1.15 : 1.0)
+  );
+  const effSpd = state.speed * (pace ? 1.28 : 1.0) * (beastCommand ? 1.15 : 1.0) * (divineBlessing ? 1.15 : 1.0);
+  const effCrit = Math.min(0.85, (state.crit || 0.1) + (beastCommand ? 0.10 : 0) + (divineBlessing ? 0.06 : 0));
   const effSigChance = Math.min(0.75, (def.sigChance || 0.34) + (beastCommand ? 0.18 : 0));
   const effProcPower = (state.procPowerMult || 1.0) * (beastCommand ? 1.25 : 1.0);
   const sigCdScale = beastCommand ? 0.72 : 1.0;
@@ -338,7 +341,12 @@ export function stepCompanion(state, def, player, enemies, dt, time, helpers = {
       const dSelf = Math.hypot(e.x - state.x, e.y - state.y);
       const markBonus = (e.markedTimer || 0) > 0 ? -4.5 : 0;
       const hexBonus = isCat && (e.hexedTimer || 0) > 0 ? -4.5 : 0;
-      const score = (stance === 'guard' ? dPlayer : dSelf * 0.7 + (e.hp / Math.max(1, e.maxHp)) * 3) + markBonus + hexBonus;
+      const burnBonus = isTome && (e.burnTimer || 0) > 0 ? -3.5 : 0;
+      const score =
+        (stance === 'guard' ? dPlayer : dSelf * 0.7 + (e.hp / Math.max(1, e.maxHp)) * 3) +
+        markBonus +
+        hexBonus +
+        burnBonus;
       if (score < bestScore) {
         bestScore = score;
         target = e;
@@ -409,6 +417,39 @@ export function stepCompanion(state, def, player, enemies, dt, time, helpers = {
         }
       }
       events.push({ type: 'cat_hex_leap' });
+    } else if (isTome && state.forceSignature) {
+      // Cleric Sanctuary Aegis: Sanctum Tome immediately unleashes a 3-bolt radiant volley & trims emergency CDs
+      state.forceSignature = false;
+      state.commandTarget = null;
+      state.attackCd = 0.45;
+      state.healCd = Math.max(0, state.healCd * 0.5);
+      state.wardCd = Math.max(0, state.wardCd * 0.5);
+      const baseAng = Math.atan2(dy, dx);
+      vfx.push({ type: 'ring', x: state.x, y: state.y, radius: 1.9, color: '#fde047', duration: 0.36 });
+      vfx.push({ type: 'particles', x: state.x, y: state.y, color: '#fef9c3', count: 12 });
+      floatTexts.push({ x: state.x, y: state.y - 0.85, text: 'TOME VOLLEY!', color: '#fde047' });
+      for (let b = -1; b <= 1; b++) {
+        const a = baseAng + b * 0.24;
+        vfx.push({
+          type: 'projectile',
+          owner: 'player',
+          x: state.x + Math.cos(a) * 0.4,
+          y: state.y + Math.sin(a) * 0.4,
+          vx: Math.cos(a) * 11.8,
+          vy: Math.sin(a) * 11.8,
+          dmg: Math.round(effAtk * 1.15),
+          crit: Math.min(0.85, effCrit + 0.12),
+          critDmg: state.critDmg || 1.7,
+          procs: state.procs,
+          proc: { type: 'burn', chance: 1.0, duration: 3.5, label: 'BURN' },
+          isTomeBolt: true,
+          icon: 'sunlance',
+          color: '#fde047',
+          trailColor: '#fef9c3',
+          life: 1.05,
+        });
+      }
+      events.push({ type: 'tome_volley' });
     } else if (dist > desiredDist) {
       nx += (dx / dist) * effSpd * dt;
       ny += (dy / dist) * effSpd * dt;
@@ -417,7 +458,7 @@ export function stepCompanion(state, def, player, enemies, dt, time, helpers = {
       const baseCd = isCat ? 0.62 : isTome ? 0.82 : 0.58;
       const effAtkSpd = Math.max(
         0.6,
-        (state.attackSpeed || 1.0) + (pace ? 0.35 : 0) + (beastCommand ? 0.25 : 0)
+        (state.attackSpeed || 1.0) + (pace ? 0.35 : 0) + (beastCommand ? 0.25 : 0) + (divineBlessing ? 0.30 : 0)
       );
       state.attackCd = baseCd / effAtkSpd;
       state.lungeTimer = 0.14;
@@ -430,14 +471,18 @@ export function stepCompanion(state, def, player, enemies, dt, time, helpers = {
         vfx.push({
           type: 'projectile',
           owner: 'player',
-          x: state.x + (dx / dist) * 0.4,
-          y: state.y + (dy / dist) * 0.4,
-          vx: (dx / dist) * 9.5,
-          vy: (dy / dist) * 9.5,
+          x: state.x + (dx / dist) * 0.48,
+          y: state.y + (dy / dist) * 0.48,
+          originX: state.x,
+          originY: state.y,
+          zPx: 44,
+          vx: (dx / dist) * 10.2,
+          vy: (dy / dist) * 10.2,
           dmg: Math.round(effAtk * markMult),
           crit: effCrit,
           critDmg: state.critDmg || 1.7,
           procs: state.procs,
+          isTomeBolt: true,
           icon: 'bolt',
           color: '#fde047',
           trailColor: '#fef08a',

@@ -842,6 +842,46 @@ kbd {
   color: #bae6fd;
 }
 
+.pool-arch-badge.is-sanctum {
+  background: rgba(253, 224, 71, 0.18);
+  color: #fef08a;
+}
+
+.pool-arch-badge.is-wrath {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fed7aa;
+}
+
+.pool-arch-badge.is-shadow {
+  background: rgba(244, 63, 94, 0.20);
+  color: #fda4af;
+}
+
+.pool-arch-badge.is-venom {
+  background: rgba(74, 222, 128, 0.18);
+  color: #bbf7d0;
+}
+
+.pool-arch-badge.is-legion {
+  background: rgba(45, 212, 191, 0.20);
+  color: #99f6e4;
+}
+
+.pool-arch-badge.is-deathcraft {
+  background: rgba(220, 38, 38, 0.22);
+  color: #fecaca;
+}
+
+.pool-arch-badge.is-bulwark {
+  background: rgba(59, 130, 246, 0.22);
+  color: #bfdbfe;
+}
+
+.pool-arch-badge.is-crusader {
+  background: rgba(251, 191, 36, 0.22);
+  color: #fef08a;
+}
+
 .pool-skill-name {
   font-size: 11px;
   font-weight: 600;

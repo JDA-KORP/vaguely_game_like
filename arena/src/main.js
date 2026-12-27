@@ -41,6 +41,14 @@ import {
   RANGER_BUILD_PRESETS,
   WITCH_SKILL_POOL,
   WITCH_BUILD_PRESETS,
+  CLERIC_SKILL_POOL,
+  CLERIC_BUILD_PRESETS,
+  ASSASSIN_SKILL_POOL,
+  ASSASSIN_BUILD_PRESETS,
+  NECROMANCER_SKILL_POOL,
+  NECROMANCER_BUILD_PRESETS,
+  PALADIN_SKILL_POOL,
+  PALADIN_BUILD_PRESETS,
 } from './skills.js';
 import { registerCustomSprite, drawSpriteThumb } from './sprites.js';
 import { drawItemIcon } from './render/items.js';
@@ -52,6 +60,7 @@ import {
   buildGearItem,
   computeStatDeltas,
 } from './gear.js';
+import { createSkillTreeModal } from './ui/skillTreeModal.js';
 
 const MAX_EQUIPPED = 3;
 
@@ -107,6 +116,8 @@ const els = {
   classSelect: document.getElementById('class-select'),
   btnControlMode: document.getElementById('btn-control-mode'),
   controlsLegend: document.getElementById('controls-legend'),
+  btnOpenSkills: document.getElementById('btn-open-skills'),
+  skillTreeModal: document.getElementById('skill-tree-modal'),
   btnOpenGear: document.getElementById('btn-open-gear'),
   btnSpawnCustom: document.getElementById('btn-spawn-custom'),
   btnOpenDrawer: document.getElementById('btn-open-drawer'),
@@ -280,6 +291,78 @@ const LOADOUT_CLASS_CONFIG = {
         : { cls: 'is-elemental', label: 'STORM' },
     hasPetSelector: false,
   },
+  cleric: {
+    title: 'CLERIC BUILD',
+    pool: CLERIC_SKILL_POOL,
+    presets: CLERIC_BUILD_PRESETS,
+    presetButtons: [
+      { id: 'sanctum', label: 'Sanctum' },
+      { id: 'wrath', label: 'Solar Wrath' },
+      { id: 'hybrid', label: 'Hybrid' },
+    ],
+    getLoadout: () => engine.getClericLoadout(),
+    setLoadout: (next) => engine.setClericLoadout(next),
+    applyPreset: (id) => engine.applyClericPreset(id),
+    getBadge: (sk) =>
+      sk.archetype === 'sanctum'
+        ? { cls: 'is-sanctum', label: 'SANCTUM' }
+        : { cls: 'is-wrath', label: 'WRATH' },
+    hasPetSelector: false,
+  },
+  assassin: {
+    title: 'ASSASSIN BUILD',
+    pool: ASSASSIN_SKILL_POOL,
+    presets: ASSASSIN_BUILD_PRESETS,
+    presetButtons: [
+      { id: 'shadow', label: 'Shadow Blade' },
+      { id: 'venom', label: 'Venom Craft' },
+      { id: 'hybrid', label: 'Hybrid' },
+    ],
+    getLoadout: () => engine.getAssassinLoadout(),
+    setLoadout: (next) => engine.setAssassinLoadout(next),
+    applyPreset: (id) => engine.applyAssassinPreset(id),
+    getBadge: (sk) =>
+      sk.archetype === 'shadow'
+        ? { cls: 'is-shadow', label: 'SHADOW' }
+        : { cls: 'is-venom', label: 'VENOM' },
+    hasPetSelector: false,
+  },
+  necromancer: {
+    title: 'NECROMANCER BUILD',
+    pool: NECROMANCER_SKILL_POOL,
+    presets: NECROMANCER_BUILD_PRESETS,
+    presetButtons: [
+      { id: 'legion', label: 'Bone Legion' },
+      { id: 'deathcraft', label: 'Deathcraft' },
+      { id: 'hybrid', label: 'Hybrid' },
+    ],
+    getLoadout: () => engine.getNecromancerLoadout(),
+    setLoadout: (next) => engine.setNecromancerLoadout(next),
+    applyPreset: (id) => engine.applyNecromancerPreset(id),
+    getBadge: (sk) =>
+      sk.archetype === 'legion'
+        ? { cls: 'is-legion', label: 'LEGION' }
+        : { cls: 'is-deathcraft', label: 'DEATHCRAFT' },
+    hasPetSelector: false,
+  },
+  paladin: {
+    title: 'PALADIN BUILD',
+    pool: PALADIN_SKILL_POOL,
+    presets: PALADIN_BUILD_PRESETS,
+    presetButtons: [
+      { id: 'bulwark', label: 'Bulwark' },
+      { id: 'crusader', label: 'Crusader' },
+      { id: 'hybrid', label: 'Hybrid' },
+    ],
+    getLoadout: () => engine.getPaladinLoadout(),
+    setLoadout: (next) => engine.setPaladinLoadout(next),
+    applyPreset: (id) => engine.applyPaladinPreset(id),
+    getBadge: (sk) =>
+      sk.archetype === 'bulwark'
+        ? { cls: 'is-bulwark', label: 'BULWARK' }
+        : { cls: 'is-crusader', label: 'CRUSADER' },
+    hasPetSelector: false,
+  },
 };
 let activeServiceSession = null;
 let activeServiceTab = null;
@@ -321,6 +404,12 @@ const engine = new ArenaEngine(els.canvas, {
     els.gameoverSummary.textContent = `Ring ${ring} · Level ${level} · ${kills} Kills`;
     els.gameoverOverlay.classList.remove('hidden');
   },
+});
+
+const skillTreeModal = createSkillTreeModal({
+  containerEl: els.skillTreeModal,
+  engine,
+  onChanged: () => renderSidebarAndTopHud(),
 });
 
 function resizeCanvas() {
@@ -769,8 +858,15 @@ function renderSidebarAndTopHud() {
   els.controlsLegend.dataset.mode = engine.controlMode;
   if (els.stage) els.stage.dataset.mode = engine.controlMode;
   els.controlsLegend.innerHTML = isClickMove
-    ? '<span class="legend-mode-badge is-click-move">CLICK-MOVE</span><span><kbd>LMB</kbd> Move</span><span><kbd>RMB</kbd> Basic Attack</span><span><kbd>J</kbd> Primary</span><span><kbd>Space</kbd> Dash</span><span><kbd>1-4</kbd>/<kbd>QERF</kbd> Skills</span><span><kbd>Tab</kbd> Target</span><span><kbd>Esc</kbd> Clear</span><span>Hold <kbd>Alt</kbd>/<kbd>Ctrl</kbd> Inspect</span><span><kbd>I</kbd>/<kbd>C</kbd> Gear</span><span><kbd>M</kbd> Mode</span>'
-    : '<span class="legend-mode-badge">WASD</span><span><kbd>WASD</kbd> Move</span><span><kbd>Space</kbd> Dash</span><span><kbd>LMB</kbd>/<kbd>J</kbd> Primary</span><span><kbd>RMB</kbd> Basic Attack</span><span><kbd>1-4</kbd>/<kbd>QERF</kbd> Skills</span><span><kbd>Tab</kbd> Target</span><span><kbd>Esc</kbd> Clear</span><span>Hold <kbd>Alt</kbd>/<kbd>Ctrl</kbd> Inspect</span><span><kbd>I</kbd>/<kbd>C</kbd> Gear</span><span><kbd>M</kbd> Mode</span>';
+    ? '<span class="legend-mode-badge is-click-move">CLICK-MOVE</span><span><kbd>LMB</kbd> Move</span><span><kbd>RMB</kbd> Basic Attack</span><span><kbd>J</kbd> Primary</span><span><kbd>Space</kbd> Dash</span><span><kbd>1-4</kbd>/<kbd>QERF</kbd> Skills</span><span><kbd>Tab</kbd> Target</span><span><kbd>Esc</kbd> Clear</span><span>Hold <kbd>Alt</kbd>/<kbd>Ctrl</kbd> Inspect</span><span><kbd>K</kbd> Skills</span><span><kbd>I</kbd>/<kbd>C</kbd> Gear</span><span><kbd>M</kbd> Mode</span>'
+    : '<span class="legend-mode-badge">WASD</span><span><kbd>WASD</kbd> Move</span><span><kbd>Space</kbd> Dash</span><span><kbd>LMB</kbd>/<kbd>J</kbd> Primary</span><span><kbd>RMB</kbd> Basic Attack</span><span><kbd>1-4</kbd>/<kbd>QERF</kbd> Skills</span><span><kbd>Tab</kbd> Target</span><span><kbd>Esc</kbd> Clear</span><span>Hold <kbd>Alt</kbd>/<kbd>Ctrl</kbd> Inspect</span><span><kbd>K</kbd> Skills</span><span><kbd>I</kbd>/<kbd>C</kbd> Gear</span><span><kbd>M</kbd> Mode</span>';
+
+  if (els.btnOpenSkills) {
+    const availPts = engine.getAvailableSkillPoints();
+    els.btnOpenSkills.textContent = availPts > 0 ? `Skills [K] · ${availPts}` : 'Skills [K]';
+    els.btnOpenSkills.classList.toggle('btn-accent', availPts > 0 && engine.progressionMode);
+    els.btnOpenSkills.classList.toggle('btn-secondary', !(availPts > 0 && engine.progressionMode));
+  }
 
   renderHeroStatsGrid(true);
   renderClassLoadoutPanel();
@@ -783,6 +879,7 @@ function renderSidebarAndTopHud() {
   if (!els.gearDrawer.classList.contains('hidden')) {
     renderGearDrawer();
   }
+  skillTreeModal.refresh();
   if (els.serviceGoldLabel) {
     els.serviceGoldLabel.textContent = `${engine.gold ?? 0} G`;
   }
@@ -1903,6 +2000,10 @@ function saveDraftEntity(spawnImmediately) {
 els.btnOpenDrawer.addEventListener('click', openDrawer);
 els.btnCloseDrawer.addEventListener('click', closeDrawer);
 els.drawerBackdrop.addEventListener('click', closeDrawer);
+els.btnOpenSkills?.addEventListener('click', () => {
+  skillTreeModal.toggle();
+  els.btnOpenSkills.blur();
+});
 els.btnOpenGear.addEventListener('click', toggleGearDrawer);
 els.btnCloseGear.addEventListener('click', closeGearDrawer);
 els.btnCloseService.addEventListener('click', closeServiceDrawer);
@@ -1924,7 +2025,11 @@ window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') {
     return;
   }
-  if (e.code === 'KeyI' || e.code === 'KeyC') {
+  if (e.code === 'KeyK') {
+    skillTreeModal.toggle();
+  } else if (e.code === 'Escape' && skillTreeModal.isOpen()) {
+    skillTreeModal.close();
+  } else if (e.code === 'KeyI' || e.code === 'KeyC') {
     toggleGearDrawer();
   } else if (e.code === 'KeyG' || e.code === 'Enter') {
     engine.interactNearbyDen();
@@ -1961,7 +2066,7 @@ if (els.classPresetRow) {
     const btn = e.target.closest('button[data-preset]');
     const cfg = LOADOUT_CLASS_CONFIG[engine.classId];
     if (!btn || !cfg) return;
-    cfg.applyPreset(btn.dataset.preset);
+    engine.applySkillTreePreset(btn.dataset.preset);
     renderHotbarClassConfig();
     renderClassLoadoutPanel();
     renderHeroStatsGrid(false);

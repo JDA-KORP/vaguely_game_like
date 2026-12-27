@@ -28,10 +28,24 @@ export {
 };
 
 import falconStripUrl from '../assets/sprites/pets/falcon_strip4.png';
+import wolfStripUrl from '../assets/sprites/pets/wolf_strip4.png';
+import bearStripUrl from '../assets/sprites/pets/bear_strip4.png';
+import skeletonVanguardStripUrl from '../assets/sprites/pets/skeleton_vanguard_strip4.png';
+import skeletonArcherStripUrl from '../assets/sprites/pets/skeleton_archer_strip4.png';
+import skeletonColossusStripUrl from '../assets/sprites/pets/skeleton_colossus_strip4.png';
 
 const OUTLINE_RGB = [27, 20, 26]; // #1b141a
 
 const companionStripCache = new Map();
+
+const COMPANION_SPRITE_CONFIG = {
+  pet_falcon: { url: falconStripUrl, frames: 4 },
+  pet_wolf: { url: wolfStripUrl, frames: 4, walkStrip: true, heightMult: 1.06, footOffsetPx: 3, shadowScale: 0.36 },
+  pet_bear: { url: bearStripUrl, frames: 4, walkStrip: true, heightMult: 1.12, footOffsetPx: 4, shadowScale: 0.42 },
+  skeleton: { url: skeletonVanguardStripUrl, frames: 4, walkStrip: true, heightMult: 1.06, footOffsetPx: 2, shadowScale: 0.28 },
+  skeleton_archer: { url: skeletonArcherStripUrl, frames: 4, walkStrip: true, heightMult: 1.06, footOffsetPx: 2, shadowScale: 0.28 },
+  skeleton_colossus: { url: skeletonColossusStripUrl, frames: 4, walkStrip: true, heightMult: 1.12, footOffsetPx: 3, shadowScale: 0.34 },
+};
 
 function buildCompanionFlashCanvas(img) {
   if (typeof document === 'undefined') return null;
@@ -52,24 +66,35 @@ function buildCompanionFlashCanvas(img) {
 }
 
 function getLoadedCompanionStrip(id) {
-  if (id !== 'pet_falcon' || typeof Image === 'undefined') return null;
+  const cfg = COMPANION_SPRITE_CONFIG[id];
+  if (!cfg || typeof Image === 'undefined') return null;
   let entry = companionStripCache.get(id);
   if (!entry) {
     const img = new Image();
-    entry = { img, loaded: false, failed: false, frames: 4, flashCanvas: null };
+    entry = { img, loaded: false, failed: false, frames: cfg.frames || 1, cfg, flashCanvas: null };
     companionStripCache.set(id, entry);
     img.onload = () => {
       entry.loaded = true;
       entry.flashCanvas = buildCompanionFlashCanvas(img);
+      baseSpriteCache.delete(id);
+      for (const k of Array.from(variantSpriteCache.keys())) {
+        if (k.startsWith(`${id}:`)) variantSpriteCache.delete(k);
+      }
     };
     img.onerror = () => {
       entry.failed = true;
     };
-    img.src = falconStripUrl;
+    img.src = cfg.url;
   }
   return entry.loaded && !entry.failed && entry.img.naturalWidth > 0 ? entry : null;
 }
 
+// Eagerly warm skeleton & falcon sprite textures so minions appear crisp on first summon
+if (typeof Image !== 'undefined') {
+  for (const key of Object.keys(COMPANION_SPRITE_CONFIG)) {
+    getLoadedCompanionStrip(key);
+  }
+}
 
 const HERO_CLASS_IDS = new Set([
   'hero',
@@ -84,6 +109,8 @@ const HERO_CLASS_IDS = new Set([
 
 const COMPANION_IDS = new Set([
   'skeleton',
+  'skeleton_archer',
+  'skeleton_colossus',
   'pet_falcon',
   'pet_wolf',
   'pet_bear',
@@ -1335,8 +1362,140 @@ export function getCompanionPartRig(companionId) {
         x: 26, y: 28, pivotX: 14, pivotY: 12,
       },
     };
+  } else if (id === 'skeleton_archer') {
+    // skeleton_archer: Hooded Ranged Skeletal Archer with spectral bone bow
+    rig = {
+      legL: {
+        canvas: makePartCanvas(8, 14, (px) => {
+          px(2, 1, 3, 9, '#cbd5e1');
+          px(1, 9, 5, 3, '#64748b');
+        }),
+        x: 22, y: 38, pivotX: 4, pivotY: 2,
+      },
+      legR: {
+        canvas: makePartCanvas(8, 14, (px) => {
+          px(3, 1, 3, 9, '#cbd5e1');
+          px(2, 9, 5, 3, '#64748b');
+        }),
+        x: 30, y: 38, pivotX: 4, pivotY: 2,
+      },
+      body: {
+        canvas: makePartCanvas(18, 18, (px) => {
+          // Tattered dark-teal ranger cloak over ribcage
+          px(3, 2, 12, 14, '#0f3d3e');
+          px(5, 3, 8, 11, '#134e4a');
+          px(8, 3, 2, 12, '#e2e8f0');
+          px(5, 5, 8, 2, '#cbd5e1');
+          px(6, 9, 6, 2, '#94a3b8');
+          px(12, 1, 3, 7, '#b45309'); // bone arrow quiver on back
+          px(13, 0, 2, 2, '#5eead4');
+        }),
+        x: 26, y: 30, pivotX: 9, pivotY: 9,
+      },
+      head: {
+        canvas: makePartCanvas(18, 18, (px) => {
+          // Hooded skull with glowing cyan hunter eyes
+          px(2, 1, 14, 13, '#0f3d3e');
+          px(3, 2, 12, 5, '#115e59');
+          px(4, 5, 10, 8, '#f1f5f9');
+          px(5, 12, 8, 3, '#cbd5e1');
+          px(5, 8, 3, 2, '#2dd4bf');
+          px(10, 8, 3, 2, '#2dd4bf');
+          px(6, 8, 1, 1, '#ffffff');
+          px(11, 8, 1, 1, '#ffffff');
+        }),
+        x: 26, y: 15, pivotX: 9, pivotY: 14,
+      },
+      weapon: {
+        canvas: makePartCanvas(14, 24, (px) => {
+          // Curved ivory-bone recurve bow + spectral teal bowstring
+          px(6, 2, 3, 4, '#e2e8f0');
+          px(8, 5, 3, 5, '#cbd5e1');
+          px(9, 9, 3, 6, '#f8fafc');
+          px(8, 14, 3, 5, '#cbd5e1');
+          px(6, 18, 3, 4, '#e2e8f0');
+          px(5, 4, 1, 16, '#5eead4'); // glowing bowstring
+          px(5, 11, 8, 2, '#99f6e4'); // nocked spectral bone arrow
+          px(12, 11, 2, 2, '#ffffff');
+        }),
+        x: 38, y: 28, pivotX: 6, pivotY: 12,
+      },
+    };
+  } else if (id === 'skeleton_colossus') {
+    // skeleton_colossus: Towering armored Bone Colossus lieutenant with horned crown & greatsword
+    rig = {
+      legL: {
+        canvas: makePartCanvas(10, 16, (px) => {
+          px(2, 1, 6, 10, '#475569');
+          px(3, 2, 4, 8, '#e2e8f0');
+          px(1, 10, 8, 4, '#1e293b');
+          px(2, 11, 6, 2, '#64748b');
+        }),
+        x: 20, y: 38, pivotX: 5, pivotY: 2,
+      },
+      legR: {
+        canvas: makePartCanvas(10, 16, (px) => {
+          px(2, 1, 6, 10, '#475569');
+          px(3, 2, 4, 8, '#e2e8f0');
+          px(1, 10, 8, 4, '#1e293b');
+          px(2, 11, 6, 2, '#64748b');
+        }),
+        x: 32, y: 38, pivotX: 5, pivotY: 2,
+      },
+      body: {
+        canvas: makePartCanvas(24, 22, (px) => {
+          // Broad armored dread-iron pauldrons + ribcage housing glowing teal soul-furnace
+          px(1, 2, 6, 7, '#1e293b');
+          px(17, 2, 6, 7, '#1e293b');
+          px(2, 1, 4, 5, '#475569');
+          px(18, 1, 4, 5, '#475569');
+          px(1, 0, 2, 3, '#cbd5e1'); // shoulder bone spikes
+          px(21, 0, 2, 3, '#cbd5e1');
+          px(6, 3, 12, 15, '#1e293b');
+          px(8, 5, 8, 10, '#0f766e'); // soul-furnace glow
+          px(10, 7, 4, 6, '#5eead4');
+          px(11, 8, 2, 3, '#ffffff');
+          // Heavy ivory rib bars across chest
+          px(6, 5, 12, 2, '#f1f5f9');
+          px(7, 9, 10, 2, '#e2e8f0');
+          px(7, 13, 10, 2, '#cbd5e1');
+          px(6, 16, 12, 3, '#334155');
+        }),
+        x: 26, y: 29, pivotX: 12, pivotY: 11,
+      },
+      head: {
+        canvas: makePartCanvas(20, 20, (px) => {
+          // Horned bone-iron crown + blazing cyan skull eyes
+          px(2, 0, 3, 6, '#94a3b8');
+          px(15, 0, 3, 6, '#94a3b8');
+          px(4, 2, 12, 4, '#334155');
+          px(6, 1, 8, 3, '#2dd4bf'); // crown jewel
+          px(4, 5, 12, 10, '#f8fafc');
+          px(5, 14, 10, 4, '#cbd5e1');
+          px(6, 9, 3, 3, '#2dd4bf');
+          px(11, 9, 3, 3, '#2dd4bf');
+          px(7, 9, 1, 1, '#ffffff');
+          px(12, 9, 1, 1, '#ffffff');
+        }),
+        x: 26, y: 14, pivotX: 10, pivotY: 16,
+      },
+      weapon: {
+        canvas: makePartCanvas(14, 30, (px) => {
+          // Massive jagged rune-etched bone greatsword
+          px(5, 1, 4, 20, '#64748b');
+          px(6, 0, 2, 20, '#f8fafc');
+          px(4, 5, 2, 4, '#2dd4bf'); // glowing soul rune notches
+          px(8, 10, 2, 4, '#5eead4');
+          px(6, 3, 2, 12, '#99f6e4');
+          px(2, 20, 10, 3, '#334155'); // broad crossguard
+          px(5, 23, 4, 5, '#475569');
+          px(4, 27, 6, 3, '#2dd4bf'); // glowing skull pommel
+        }),
+        x: 40, y: 27, pivotX: 7, pivotY: 22,
+      },
+    };
   } else {
-    // skeleton: Autonomous 1.625x Skeleton Minion
+    // skeleton: Autonomous 1.625x Bone Vanguard Skeleton Minion
     rig = {
       legL: {
         canvas: makePartCanvas(8, 14, (px) => {
@@ -1375,6 +1534,7 @@ export function getCompanionPartRig(companionId) {
       weapon: {
         canvas: makePartCanvas(10, 22, (px) => {
           px(4, 2, 2, 13, '#94a3b8');
+          px(5, 2, 1, 12, '#99f6e4');
           px(2, 15, 6, 2, '#64748b');
           px(4, 17, 2, 3, '#475569');
         }),
@@ -1392,60 +1552,148 @@ export function getCompanionPartRig(companionId) {
  * Ragnarok Online-style poses and grounded contact shadow.
  */
 export function drawCompanionArticulated(ctx, companionId, poseInput = {}, options = {}) {
-  if (companionId === 'pet_falcon') {
-    const strip = getLoadedCompanionStrip('pet_falcon');
-    if (strip) {
-      const pose = computeHeroPose(poseInput, options.time || 0, options);
-      const sizePx = options.sizePx || Math.round(55 * HERO_RENDER_SCALE);
-      const scale = sizePx / HERO_SPRITE_BASE_PX;
-      const x = Math.round(options.x || 0);
-      const y = Math.round(options.y || 0);
-      const t = options.time || 0;
-      const isStrike = pose.state === 'attack' || pose.state === 'strike' || pose.state === 'dash';
-      const flapCycle = [0, 1, 2, 1];
-      const frameIdx = isStrike ? 3 : flapCycle[Math.floor(t * 7.5) % flapCycle.length];
-      const fw = Math.floor(strip.img.naturalWidth / strip.frames);
-      const fh = strip.img.naturalHeight;
-      const hoverPx = Math.round((Math.sin(t * 5.2) * 3.5 + 14) * scale * 0.65);
-      const drawSize = Math.max(24, Math.round(sizePx * 0.98));
+  const loadedCompanion = getLoadedCompanionStrip(companionId);
+  if (loadedCompanion && companionId === 'pet_falcon') {
+    const strip = loadedCompanion;
+    const pose = computeHeroPose(poseInput, options.time || 0, options);
+    const sizePx = options.sizePx || Math.round(55 * HERO_RENDER_SCALE);
+    const scale = sizePx / HERO_SPRITE_BASE_PX;
+    const x = Math.round(options.x || 0);
+    const y = Math.round(options.y || 0);
+    const t = options.time || 0;
+    const isStrike = pose.state === 'attack' || pose.state === 'strike' || pose.state === 'dash';
+    const flapCycle = [0, 1, 2, 1];
+    const frameIdx = isStrike ? 3 : flapCycle[Math.floor(t * 7.5) % flapCycle.length];
+    const fw = Math.floor(strip.img.naturalWidth / strip.frames);
+    const fh = strip.img.naturalHeight;
+    const hoverPx = Math.round((Math.sin(t * 5.2) * 3.5 + 14) * scale * 0.65);
+    const drawSize = Math.max(24, Math.round(sizePx * 0.98));
 
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      if (options.drawShadow !== false) {
-        const shadowScale = Math.max(0.55, 0.88 - (pose.zHeight || 0) * 0.02);
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
-        ctx.beginPath();
-        ctx.ellipse(
-          x,
-          y + 2,
-          Math.round(sizePx * 0.27 * shadowScale),
-          Math.round(sizePx * 0.12 * shadowScale),
-          0,
-          0,
-          Math.PI * 2
-        );
-        ctx.fill();
-      }
-
-      const drawY = Math.round(y - (pose.hop + pose.zHeight) * scale - hoverPx);
-      const srcImg = pose.hitFlash && strip.flashCanvas ? strip.flashCanvas : strip.img;
-      ctx.translate(x, drawY);
-      ctx.scale(pose.flip ? -1 : 1, 1);
-      if (isStrike) ctx.rotate(0.14);
-      ctx.drawImage(
-        srcImg,
-        frameIdx * fw,
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (options.drawShadow !== false) {
+      const shadowScale = Math.max(0.55, 0.88 - (pose.zHeight || 0) * 0.02);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+      ctx.beginPath();
+      ctx.ellipse(
+        x,
+        y + 2,
+        Math.round(sizePx * 0.27 * shadowScale),
+        Math.round(sizePx * 0.12 * shadowScale),
         0,
-        fw,
-        fh,
-        Math.round(-drawSize * 0.5),
-        Math.round(-drawSize * 0.72),
-        drawSize,
-        drawSize
+        0,
+        Math.PI * 2
       );
-      ctx.restore();
-      return;
+      ctx.fill();
     }
+
+    const drawY = Math.round(y - (pose.hop + pose.zHeight) * scale - hoverPx);
+    const srcImg = pose.hitFlash && strip.flashCanvas ? strip.flashCanvas : strip.img;
+    ctx.translate(x, drawY);
+    ctx.scale(pose.flip ? -1 : 1, 1);
+    if (isStrike) ctx.rotate(0.14);
+    ctx.drawImage(
+      srcImg,
+      frameIdx * fw,
+      0,
+      fw,
+      fh,
+      Math.round(-drawSize * 0.5),
+      Math.round(-drawSize * 0.72),
+      drawSize,
+      drawSize
+    );
+    ctx.restore();
+    return;
+  }
+
+  if (loadedCompanion && (loadedCompanion.cfg?.walkStrip || loadedCompanion.frames === 1)) {
+    const pose = computeHeroPose(poseInput, options.time || 0, options);
+    const cfg = loadedCompanion.cfg || {};
+    const sizePx = options.sizePx || Math.round(55 * HERO_RENDER_SCALE);
+    const scale = sizePx / HERO_SPRITE_BASE_PX;
+    const x = Math.round(options.x || 0);
+    const y = Math.round(options.y || 0);
+    const t = options.time || 0;
+    const frames = loadedCompanion.frames || 1;
+    const fw = Math.floor((loadedCompanion.img.naturalWidth || 168) / frames);
+    const fh = loadedCompanion.img.naturalHeight || 168;
+    const drawH = Math.max(24, Math.round(sizePx * (cfg.heightMult || 1.06)));
+    const drawW = Math.max(20, Math.round(drawH * (fw / fh)));
+
+    const isStrike = pose.state === 'attack' || pose.state === 'strike' || (poseInput.lungeTimer || 0) > 0;
+    const isMoving =
+      Boolean(poseInput.isMoving) ||
+      (poseInput.walkPhase || 0) > 0 ||
+      pose.state === 'walk' ||
+      pose.state === 'run';
+    let frameIdx = 0;
+    if (frames >= 4 && cfg.walkStrip) {
+      if (isStrike) {
+        frameIdx = 3;
+      } else if (isMoving) {
+        const walkCycle = [0, 1, 0, 2];
+        const phase = poseInput.walkPhase > 0 ? poseInput.walkPhase : t * 11;
+        frameIdx = walkCycle[Math.floor(phase / 1.55) % walkCycle.length];
+      } else {
+        frameIdx = 0;
+      }
+    }
+
+    // Subtle ground hop on mid-stride frames (1 & 2) + crisp breath when standing
+    const stepHop = isMoving && (frameIdx === 1 || frameIdx === 2) ? 2.2 : 0;
+    const breathSy = isStrike ? 0.97 : isMoving ? 1.0 : 1 + Math.sin(t * 3.6 + x * 0.05) * 0.015;
+    const breathSx = isStrike ? 1.04 : isMoving ? 1.0 : 1 - Math.sin(t * 3.6 + x * 0.05) * 0.012;
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    if (options.drawShadow !== false) {
+      const shadowScale = Math.max(0.55, 1 - (pose.hop + pose.zHeight + stepHop) * 0.018);
+      const sMult = cfg.shadowScale || 0.28;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(
+        x,
+        y + 2,
+        Math.round(sizePx * sMult * shadowScale),
+        Math.round(sizePx * sMult * 0.44 * shadowScale),
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.24)';
+      ctx.beginPath();
+      ctx.ellipse(
+        x,
+        y + 2,
+        Math.round(sizePx * sMult * 0.72 * shadowScale),
+        Math.round(sizePx * sMult * 0.30 * shadowScale),
+        0,
+        0,
+        Math.PI * 2
+      );
+      ctx.fill();
+    }
+
+    const footOffset = cfg.footOffsetPx || 2;
+    const drawY = Math.round(y + footOffset - (pose.hop + pose.zHeight) * scale - stepHop);
+    const srcImg = pose.hitFlash && loadedCompanion.flashCanvas ? loadedCompanion.flashCanvas : loadedCompanion.img;
+    ctx.translate(x, drawY);
+    ctx.scale((pose.flip ? -1 : 1) * pose.sx * breathSx, pose.sy * breathSy);
+    ctx.drawImage(
+      srcImg,
+      frameIdx * fw,
+      0,
+      fw,
+      fh,
+      Math.round(-drawW * 0.5),
+      -drawH,
+      drawW,
+      drawH
+    );
+    ctx.restore();
+    return;
   }
 
   const rig = getCompanionPartRig(companionId);

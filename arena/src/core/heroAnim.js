@@ -31,7 +31,32 @@ export const HERO_ANIM_TIMINGS = Object.freeze({
   cast: Object.freeze({ windup: 0.110, active: 0.160, recover: 0.135 }),
   spin: Object.freeze({ windup: 0.050, active: 0.260, recover: 0.100 }),
   backstep: Object.freeze({ windup: 0, active: 0, recover: 0.170 }),
+  overhead_slam: Object.freeze({ windup: 0.140, active: 0.180, recover: 0.160 }),
+  shield_thrust: Object.freeze({ windup: 0.080, active: 0.170, recover: 0.130 }),
+  bow_draw: Object.freeze({ windup: 0.130, active: 0.135, recover: 0.115 }),
+  war_cry: Object.freeze({ windup: 0.080, active: 0.240, recover: 0.140 }),
+  channel_hover: Object.freeze({ windup: 0.110, active: 0.280, recover: 0.150 }),
+  ground_plant: Object.freeze({ windup: 0.095, active: 0.170, recover: 0.125 }),
+  flurry_cross: Object.freeze({ windup: 0.060, active: 0.220, recover: 0.110 }),
+  throw_cast: Object.freeze({ windup: 0.090, active: 0.145, recover: 0.115 }),
 });
+
+export const HERO_SKILL_STANCES = Object.freeze([
+  'lunge_forward',
+  'cast_raise',
+  'spin_360',
+  'backstep',
+  'overhead_slam',
+  'shield_thrust',
+  'bow_draw',
+  'war_cry',
+  'channel_hover',
+  'ground_plant',
+  'flurry_cross',
+  'throw_cast',
+]);
+
+const CAST_STANCES = new Set(['cast', 'war_cry', 'channel_hover', 'ground_plant']);
 
 function clampSpeedMult(mult) {
   const m = Number.isFinite(mult) && mult > 0 ? mult : 1;
@@ -85,6 +110,7 @@ export function initHeroAnimState(actor) {
   if (!actor || typeof actor !== 'object') return actor;
   actor.motionState = 'idle';
   actor.motionAction = 'none';
+  actor.motionStance = 'none';
   actor.motionTimer = 0;
   actor.motionDur = 0.2;
   actor.motionPhaseT = 0;
@@ -106,7 +132,7 @@ export function initHeroAnimState(actor) {
  * Begins an anticipation -> release -> recover action sequence on an actor.
  * Visual forward lunge waits until windup completes so anticipation reads clearly.
  * @param {object} actor
- * @param {string} motion - 'lunge_forward' | 'cast_raise' | 'spin_360' | 'backstep'
+ * @param {string} motion - Any stance in HERO_SKILL_STANCES
  * @param {{ x: number, y: number }} [dir]
  * @param {{ atkSpeedMult?: number }} [options]
  */
@@ -114,6 +140,7 @@ export function startHeroActionMotion(actor, motion, dir = { x: 1, y: 0 }, optio
   if (!actor) return;
   const speedScale = 1 / clampSpeedMult(options.atkSpeedMult);
   actor.actionSpeedScale = speedScale;
+  actor.motionStance = motion || 'lunge_forward';
 
   if (motion === 'lunge_forward') {
     const t = HERO_ANIM_TIMINGS.attack;
@@ -172,6 +199,33 @@ export function startHeroActionMotion(actor, motion, dir = { x: 1, y: 0 }, optio
     actor.pendingLungeX = 0;
     actor.pendingLungeY = 0;
     actor.pendingLungeDur = 0;
+  } else if (HERO_ANIM_TIMINGS[motion]) {
+    const t = HERO_ANIM_TIMINGS[motion];
+    const windupDur = Math.max(0.045, t.windup * speedScale);
+    const activeDur = Math.max(0.10, t.active * speedScale);
+    actor.motionAction = motion;
+    actor.motionState = 'windup';
+    actor.motionDur = windupDur;
+    actor.motionTimer = windupDur;
+    actor.motionPhaseT = 0;
+    actor.comboStep = ((actor.comboStep || 0) + 1) % 2;
+    actor.castRaiseTimer = CAST_STANCES.has(motion) ? windupDur + activeDur : 0;
+    actor.lungeTimer = 0;
+
+    // Stance-tuned micro-lunge impulse on active release
+    const lungeMag =
+      motion === 'overhead_slam'
+        ? 0.44
+        : motion === 'shield_thrust'
+          ? 0.48
+          : motion === 'flurry_cross'
+            ? 0.34
+            : motion === 'throw_cast'
+              ? 0.22
+              : 0;
+    actor.pendingLungeX = (dir?.x || 0) * lungeMag;
+    actor.pendingLungeY = (dir?.y || 0) * lungeMag;
+    actor.pendingLungeDur = lungeMag > 0 ? activeDur : 0;
   }
 
   actor.animFrame = resolveStripFrameFromState(actor.motionState, actor.strideStep || 0, 0);
@@ -206,10 +260,11 @@ export function tickHeroAnimState(actor, dt) {
     if (actor.motionTimer === 0) {
       const scale = actor.actionSpeedScale || 1;
       const action = actor.motionAction || 'none';
+      const timingDef = HERO_ANIM_TIMINGS[action] || HERO_ANIM_TIMINGS.attack;
 
       if (actor.motionState === 'windup') {
-        if (action === 'cast') {
-          const dur = Math.max(0.09, HERO_ANIM_TIMINGS.cast.active * scale);
+        if (CAST_STANCES.has(action)) {
+          const dur = Math.max(0.09, timingDef.active * scale);
           actor.motionState = 'cast';
           actor.motionDur = dur;
           actor.motionTimer = dur;
@@ -222,31 +277,34 @@ export function tickHeroAnimState(actor, dt) {
           actor.spinDur = dur;
           actor.spinType = 'horizontal';
         } else {
-          const dur = Math.max(0.08, HERO_ANIM_TIMINGS.attack.active * scale);
+          const dur = Math.max(0.08, timingDef.active * scale);
           actor.motionState = 'strike';
           actor.motionDur = dur;
           actor.motionTimer = dur;
-          actor.lungeTimer = actor.pendingLungeDur || dur;
-          actor.lungeDur = actor.lungeTimer;
-          actor.lungeX = actor.pendingLungeX || 0;
-          actor.lungeY = actor.pendingLungeY || 0;
+          if ((actor.pendingLungeDur || 0) > 0) {
+            actor.lungeTimer = actor.pendingLungeDur;
+            actor.lungeDur = actor.lungeTimer;
+            actor.lungeX = actor.pendingLungeX || 0;
+            actor.lungeY = actor.pendingLungeY || 0;
+          }
           actor.pendingLungeX = 0;
           actor.pendingLungeY = 0;
           actor.pendingLungeDur = 0;
         }
       } else if (actor.motionState === 'strike' || actor.motionState === 'cast') {
-        const timingDef = HERO_ANIM_TIMINGS[action] || HERO_ANIM_TIMINGS.attack;
         const recDur = Math.max(0.08, timingDef.recover * scale);
         actor.motionState = 'recover';
         actor.motionDur = recDur;
         actor.motionTimer = recDur;
       } else {
         actor.motionAction = 'none';
+        actor.motionStance = 'none';
         actor.motionState = resolveLocomotionState(actor);
       }
     }
   } else {
     actor.motionAction = 'none';
+    actor.motionStance = 'none';
     actor.motionState = resolveLocomotionState(actor);
   }
 

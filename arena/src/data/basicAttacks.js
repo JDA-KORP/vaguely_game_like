@@ -86,7 +86,7 @@ export const BASIC_ATTACKS = Object.freeze({
     kind: 'ranged_arrow',
     cost: 0,
     cooldown: 0.24,
-    motion: 'lunge_forward',
+    motion: 'bow_draw',
     primitives: Object.freeze([
       Object.freeze({
         type: 'projectile_volley',

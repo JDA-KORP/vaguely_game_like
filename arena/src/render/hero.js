@@ -950,16 +950,305 @@ function drawPixelDot(ctx, px, py, size, col, outline = '#090a10') {
   ctx.fillRect(x - half, y - half, s, s);
 }
 
-function drawPixelWindupCue(ctx, spec, scaleRatio, isCast, phaseT) {
+/**
+ * Computes discrete body, air-lift, weapon, and offhand offsets for each shared skill stance.
+ * Keeps integer pixel alignment and zero rubbery squash/stretch.
+ */
+function resolveStanceTransform(stance, state, t, tClock, scaleRatio) {
+  const out = {
+    ox: 0,
+    oy: 0,
+    liftPx: 0,
+    mainDx: 0,
+    mainDy: 0,
+    mainRot: 0,
+    offDx: 0,
+    offDy: 0,
+    offRot: 0,
+    afterimageDx: 0,
+  };
+  if (!stance || stance === 'none') return out;
+  const p = clamp01(t || 0);
+  const s = scaleRatio || 1;
+
+  if (stance === 'overhead_slam') {
+    if (state === 'windup') {
+      const arc = Math.sin(p * Math.PI * 0.5);
+      out.ox = -2;
+      out.liftPx = Math.round(9 * arc);
+      out.mainDx = Math.round(-4 * s);
+      out.mainDy = Math.round((-8 - 4 * arc) * s);
+      out.mainRot = -1.25;
+      out.offDy = Math.round(-3 * s);
+      out.offRot = -0.35;
+    } else if (state === 'strike' || state === 'attack') {
+      const drop = Math.max(0, 1 - p * 2.2);
+      out.ox = 5;
+      out.oy = drop > 0 ? 0 : 2;
+      out.liftPx = Math.round(9 * drop);
+      out.mainDx = Math.round(6 * s);
+      out.mainDy = Math.round((4 - 9 * drop) * s);
+      out.mainRot = 1.05 - 1.5 * drop;
+      out.offDx = Math.round(-2 * s);
+      out.offRot = 0.25;
+    } else if (state === 'recover') {
+      const back = 1 - p;
+      out.ox = Math.round(3 * back);
+      out.oy = Math.round(2 * back);
+      out.mainDx = Math.round(4 * back * s);
+      out.mainDy = Math.round(3 * back * s);
+      out.mainRot = 0.7 * back;
+    }
+  } else if (stance === 'shield_thrust') {
+    if (state === 'windup') {
+      out.ox = -3;
+      out.oy = 1;
+      out.offDx = Math.round(-2 * s);
+      out.offRot = -0.25;
+      out.mainDx = Math.round(-4 * s);
+      out.mainRot = -0.45;
+    } else if (state === 'strike' || state === 'attack') {
+      out.ox = 6;
+      out.oy = 0;
+      out.offDx = Math.round(8 * s);
+      out.offDy = Math.round(-1 * s);
+      out.offRot = 0.22;
+      out.mainDx = Math.round(2 * s);
+      out.mainRot = -0.25;
+      out.afterimageDx = -7;
+    } else if (state === 'recover') {
+      const back = 1 - p;
+      out.ox = Math.round(4 * back);
+      out.offDx = Math.round(5 * back * s);
+      out.offRot = 0.16 * back;
+    }
+  } else if (stance === 'bow_draw') {
+    if (state === 'windup') {
+      out.ox = -3;
+      out.oy = 1;
+      out.mainDx = Math.round(3 * s);
+      out.mainDy = Math.round(-2 * s);
+      out.mainRot = -0.18;
+      out.offDx = Math.round(-3 * s);
+      out.offDy = Math.round(-2 * s);
+    } else if (state === 'strike' || state === 'attack') {
+      out.ox = 2;
+      out.oy = 0;
+      out.mainDx = Math.round(5 * s);
+      out.mainDy = Math.round(-2 * s);
+      out.mainRot = 0.12;
+      out.offDx = Math.round(-2 * s);
+    } else if (state === 'recover') {
+      const back = 1 - p;
+      out.ox = Math.round(-1 * back);
+      out.mainDx = Math.round(2 * back * s);
+    }
+  } else if (stance === 'war_cry') {
+    if (state === 'windup') {
+      out.ox = -1;
+      out.oy = 2;
+      out.mainDy = Math.round(2 * s);
+      out.offDy = Math.round(2 * s);
+    } else if (state === 'cast' || state === 'strike') {
+      const pulse = Math.sin(p * Math.PI);
+      out.ox = 0;
+      out.oy = -2;
+      out.liftPx = Math.round(2 * pulse);
+      out.mainDx = Math.round(3 * s);
+      out.mainDy = Math.round(-7 * s);
+      out.mainRot = -0.85;
+      out.offDx = Math.round(-3 * s);
+      out.offDy = Math.round(-5 * s);
+      out.offRot = 0.35;
+    } else if (state === 'recover') {
+      const back = 1 - p;
+      out.mainDy = Math.round(-4 * back * s);
+      out.mainRot = -0.45 * back;
+      out.offDy = Math.round(-3 * back * s);
+    }
+  } else if (stance === 'channel_hover') {
+    const hoverBob = Math.round(Math.sin(tClock * 11) * 1.5);
+    if (state === 'windup') {
+      out.liftPx = Math.round(4 * p);
+      out.mainDy = Math.round(-4 * p * s);
+      out.offDy = Math.round(-4 * p * s);
+      out.mainRot = -0.5 * p;
+    } else if (state === 'cast' || state === 'strike') {
+      out.liftPx = 7 + hoverBob;
+      out.mainDx = Math.round(2 * s);
+      out.mainDy = Math.round(-7 * s);
+      out.mainRot = -0.95;
+      out.offDx = Math.round(-2 * s);
+      out.offDy = Math.round(-6 * s);
+      out.offRot = 0.45;
+    } else if (state === 'recover') {
+      const back = 1 - p;
+      out.liftPx = Math.round(6 * back);
+      out.mainDy = Math.round(-5 * back * s);
+      out.mainRot = -0.6 * back;
+      out.offDy = Math.round(-4 * back * s);
+    }
+  } else if (stance === 'ground_plant') {
+    if (state === 'windup') {
+      out.ox = 1;
+      out.oy = -1;
+      out.mainDy = Math.round(-5 * s);
+      out.mainRot = -0.65;
+    } else if (state === 'cast' || state === 'strike') {
+      out.ox = 3;
+      out.oy = 3;
+      out.mainDx = Math.round(4 * s);
+      out.mainDy = Math.round(6 * s);
+      out.mainRot = 0.95;
+      out.offDy = Math.round(3 * s);
+    } else if (state === 'recover') {
+      const back = 1 - p;
+      out.ox = Math.round(2 * back);
+      out.oy = Math.round(2 * back);
+      out.mainDy = Math.round(4 * back * s);
+      out.mainRot = 0.55 * back;
+    }
+  } else if (stance === 'flurry_cross') {
+    if (state === 'windup') {
+      out.ox = -3;
+      out.oy = 1;
+      out.mainDx = Math.round(-4 * s);
+      out.mainRot = -0.95;
+      out.offDx = Math.round(3 * s);
+      out.offRot = 0.65;
+    } else if (state === 'strike' || state === 'attack') {
+      const secondBeat = p >= 0.5;
+      out.ox = secondBeat ? 6 : 4;
+      out.oy = secondBeat ? -1 : 1;
+      out.mainDx = Math.round((secondBeat ? 2 : 6) * s);
+      out.mainRot = secondBeat ? -0.55 : 1.05;
+      out.offDx = Math.round((secondBeat ? 6 : -1) * s);
+      out.offRot = secondBeat ? -0.95 : 0.45;
+      out.afterimageDx = secondBeat ? -9 : -6;
+    } else if (state === 'recover') {
+      const back = 1 - p;
+      out.ox = Math.round(3 * back);
+      out.mainRot = 0.4 * back;
+    }
+  } else if (stance === 'throw_cast') {
+    if (state === 'windup') {
+      out.ox = -4;
+      out.oy = 0;
+      out.mainDx = Math.round(-5 * s);
+      out.mainDy = Math.round(-5 * s);
+      out.mainRot = -1.15;
+    } else if (state === 'strike' || state === 'attack') {
+      out.ox = 4;
+      out.oy = 0;
+      out.mainDx = Math.round(6 * s);
+      out.mainDy = Math.round(1 * s);
+      out.mainRot = 0.85;
+      out.offDx = Math.round(-3 * s);
+    } else if (state === 'recover') {
+      const back = 1 - p;
+      out.ox = Math.round(2 * back);
+      out.mainDx = Math.round(3 * back * s);
+      out.mainRot = 0.5 * back;
+    }
+  }
+
+  return out;
+}
+
+function drawPixelWindupCue(ctx, spec, scaleRatio, isCast, phaseT, stance = 'none') {
   const { vfx } = spec;
   const u = Math.max(1, Math.round(scaleRatio));
+  const p = clamp01(phaseT);
+
+  if (stance === 'overhead_slam') {
+    // High overhead rising impact spark above lifted weapon
+    const cx = Math.round(2 * scaleRatio);
+    const cy = Math.round((-82 - 6 * p) * scaleRatio);
+    const arm = Math.round((4 + 3 * p) * scaleRatio);
+    ctx.fillStyle = vfx.outline;
+    ctx.fillRect(cx - arm - 1, cy - 1, arm * 2 + 2, 3);
+    ctx.fillRect(cx - 1, cy - arm - 1, 3, arm * 2 + 2);
+    ctx.fillStyle = vfx.bright;
+    ctx.fillRect(cx - arm, cy, arm * 2, 1);
+    ctx.fillRect(cx, cy - arm, 1, arm * 2);
+    drawPixelDot(ctx, cx, cy, u * 2, '#ffffff', vfx.outline);
+    return;
+  }
+
+  if (stance === 'shield_thrust') {
+    // Tight guard glint right in front of shield rim
+    const cx = Math.round(16 * scaleRatio);
+    const cy = Math.round(-48 * scaleRatio);
+    const span = Math.round((5 + 3 * p) * scaleRatio);
+    ctx.fillStyle = vfx.outline;
+    ctx.fillRect(cx - 2, cy - span - 1, 4, span * 2 + 2);
+    ctx.fillStyle = vfx.bright;
+    ctx.fillRect(cx - 1, cy - span, 2, span * 2);
+    drawPixelDot(ctx, cx + Math.round(3 * scaleRatio), cy, u * 2, '#ffffff', vfx.outline);
+    return;
+  }
+
+  if (stance === 'bow_draw') {
+    // Converging nock-tension starburst at the draw string
+    const cx = Math.round(22 * scaleRatio);
+    const cy = Math.round(-56 * scaleRatio);
+    const pull = Math.round((11 - 7 * p) * scaleRatio);
+    drawPixelDot(ctx, cx - pull, cy, u * 2, vfx.mid, vfx.outline);
+    drawPixelDot(ctx, cx, cy - Math.round(pull * 0.7), u * 2, vfx.bright, vfx.outline);
+    drawPixelDot(ctx, cx, cy + Math.round(pull * 0.7), u * 2, vfx.bright, vfx.outline);
+    drawPixelDot(ctx, cx, cy, u * 2, '#ffffff', vfx.outline);
+    return;
+  }
+
+  if (stance === 'war_cry') {
+    // Gathering inward battle sparks around chest
+    const cx = Math.round(2 * scaleRatio);
+    const cy = Math.round(-54 * scaleRatio);
+    const r = Math.round((18 - 10 * p) * scaleRatio);
+    for (let i = 0; i < 4; i++) {
+      const ang = i * (Math.PI * 0.5) + 0.4;
+      drawPixelDot(ctx, cx + Math.cos(ang) * r, cy + Math.sin(ang) * r * 0.65, u * 2, vfx.bright, vfx.outline);
+    }
+    return;
+  }
+
+  if (stance === 'channel_hover') {
+    // Orbiting hover runes rising around torso
+    const cx = Math.round(0);
+    const cy = Math.round(-52 * scaleRatio);
+    const rx = Math.round(18 * scaleRatio);
+    const ry = Math.round(7 * scaleRatio);
+    for (let i = 0; i < 4; i++) {
+      const ang = i * (Math.PI * 0.5) + p * 2.6;
+      drawPixelDot(
+        ctx,
+        cx + Math.cos(ang) * rx,
+        cy + Math.sin(ang) * ry,
+        u * 2,
+        i % 2 === 0 ? vfx.bright : vfx.mid,
+        vfx.outline
+      );
+    }
+    return;
+  }
+
+  if (stance === 'ground_plant') {
+    // Downward targeting sigil glint near the floor
+    const cx = Math.round(14 * scaleRatio);
+    const cy = Math.round((-14 + 6 * p) * scaleRatio);
+    drawPixelDot(ctx, cx, cy, u * 2, vfx.bright, vfx.outline);
+    drawPixelDot(ctx, cx - Math.round(5 * scaleRatio), cy + Math.round(2 * scaleRatio), u, vfx.mid, vfx.outline);
+    drawPixelDot(ctx, cx + Math.round(5 * scaleRatio), cy + Math.round(2 * scaleRatio), u, vfx.mid, vfx.outline);
+    return;
+  }
+
   if (isCast) {
     // 4 converging pixel runes pulling toward lead casting hands
     const cx = Math.round(20 * scaleRatio);
     const cy = Math.round(-56 * scaleRatio);
-    const radius = Math.round((15 - 10 * clamp01(phaseT)) * scaleRatio);
+    const radius = Math.round((15 - 10 * p) * scaleRatio);
     for (let i = 0; i < 4; i++) {
-      const ang = i * (Math.PI * 0.5) + phaseT * 1.6;
+      const ang = i * (Math.PI * 0.5) + p * 1.6;
       const mx = cx + Math.cos(ang) * radius;
       const my = cy + Math.sin(ang) * (radius * 0.62);
       drawPixelDot(ctx, mx, my, u * 2, i % 2 === 0 ? vfx.mid : vfx.bright, vfx.outline);
@@ -969,7 +1258,7 @@ function drawPixelWindupCue(ctx, spec, scaleRatio, isCast, phaseT) {
     // Tight coiled strike glint behind shoulder/fist
     const cx = Math.round(-10 * scaleRatio);
     const cy = Math.round(-58 * scaleRatio);
-    const arm = Math.round((3 + 2 * clamp01(phaseT)) * scaleRatio);
+    const arm = Math.round((3 + 2 * p) * scaleRatio);
     ctx.fillStyle = vfx.outline;
     ctx.fillRect(cx - arm - 1, cy - 1, arm * 2 + 2, 3);
     ctx.fillRect(cx - 1, cy - arm - 1, 3, arm * 2 + 2);
@@ -984,6 +1273,179 @@ function drawPixelWindupCue(ctx, spec, scaleRatio, isCast, phaseT) {
 function drawPixelCombatActionCue(ctx, spec, scaleRatio, pose, poseInput) {
   const { vfx, archetype } = spec;
   const phaseT = clamp01(pose.t || 0);
+  const stance = poseInput?.motionStance || poseInput?.motionAction || 'none';
+  const u = Math.max(1, Math.round(scaleRatio));
+
+  if (stance === 'overhead_slam') {
+    // Vertical downward shock streak + floor-level impact sparks
+    const cx = Math.round(18 * scaleRatio);
+    const topY = Math.round(-76 * scaleRatio);
+    const botY = Math.round(-6 * scaleRatio);
+    const curY = Math.round(topY + (botY - topY) * clamp01(phaseT * 1.9));
+    const h = Math.max(6, Math.round(28 * scaleRatio * (1 - phaseT * 0.55)));
+    ctx.fillStyle = vfx.outline;
+    ctx.fillRect(cx - u - 1, curY - h - 1, u * 2 + 2, h + 2);
+    ctx.fillStyle = vfx.mid;
+    ctx.fillRect(cx - u, curY - h, u * 2, h);
+    ctx.fillStyle = vfx.bright;
+    ctx.fillRect(cx, curY - Math.round(h * 0.7), Math.max(1, u), Math.round(h * 0.7));
+    if (phaseT > 0.25) {
+      const spread = Math.round((8 + 18 * phaseT) * scaleRatio);
+      drawPixelDot(ctx, cx - spread, botY, u * 2, vfx.bright, vfx.outline);
+      drawPixelDot(ctx, cx + spread, botY, u * 2, vfx.bright, vfx.outline);
+      drawPixelDot(ctx, cx - Math.round(spread * 0.5), botY - Math.round(5 * scaleRatio), u * 2, '#ffffff', vfx.outline);
+      drawPixelDot(ctx, cx + Math.round(spread * 0.5), botY - Math.round(5 * scaleRatio), u * 2, '#ffffff', vfx.outline);
+    }
+    return;
+  }
+
+  if (stance === 'shield_thrust') {
+    // Forward kinetic chevron barrier in front of the thrusting shield
+    const cx = Math.round((24 + 8 * phaseT) * scaleRatio);
+    const cy = Math.round(-48 * scaleRatio);
+    const span = Math.round(16 * scaleRatio);
+    for (let i = -3; i <= 3; i++) {
+      const dy = Math.round((i / 3) * span);
+      const dx = -Math.abs(i) * Math.round(2.5 * scaleRatio);
+      drawPixelDot(
+        ctx,
+        cx + dx,
+        cy + dy,
+        Math.abs(i) <= 1 ? u * 3 : u * 2,
+        Math.abs(i) <= 1 ? vfx.bright : vfx.mid,
+        vfx.outline
+      );
+    }
+    return;
+  }
+
+  if (stance === 'bow_draw') {
+    // High-velocity arrow release flare + horizontal launch streak
+    const ox = Math.round(26 * scaleRatio);
+    const oy = Math.round(-56 * scaleRatio);
+    const len = Math.round((16 + 22 * phaseT) * scaleRatio);
+    ctx.fillStyle = vfx.outline;
+    ctx.fillRect(ox - 1, oy - 2, len + 4, 4);
+    ctx.fillStyle = vfx.mid;
+    ctx.fillRect(ox, oy - 1, len, 2);
+    ctx.fillStyle = vfx.bright;
+    ctx.fillRect(ox + Math.round(len * 0.4), oy - 1, Math.round(len * 0.6), 2);
+    drawPixelDot(ctx, ox + len + 2, oy, u * 2, '#ffffff', vfx.outline);
+    // Small release cross-flare at bow limb
+    const f = Math.max(2, Math.round((7 - 4 * phaseT) * scaleRatio));
+    ctx.fillStyle = vfx.bright;
+    ctx.fillRect(ox - 1, oy - f, 2, f * 2);
+    return;
+  }
+
+  if (stance === 'war_cry') {
+    // Expanding twin pixel shout-wave arcs + rising battle sparks
+    const cx = Math.round(2 * scaleRatio);
+    const cy = Math.round(-58 * scaleRatio);
+    const rx = Math.round((14 + 22 * phaseT) * scaleRatio);
+    const ry = Math.round((7 + 10 * phaseT) * scaleRatio);
+    for (let i = 0; i < 8; i++) {
+      const ang = (i / 8) * Math.PI * 2;
+      drawPixelDot(
+        ctx,
+        cx + Math.cos(ang) * rx,
+        cy + Math.sin(ang) * ry - phaseT * 5 * scaleRatio,
+        i % 2 === 0 ? u * 2 : u,
+        i % 2 === 0 ? vfx.bright : vfx.mid,
+        vfx.outline
+      );
+    }
+    return;
+  }
+
+  if (stance === 'channel_hover') {
+    // Orbiting pixel rune ring + vertical ascending diamond sparks while hovering
+    const cx = Math.round(0);
+    const cy = Math.round(-48 * scaleRatio);
+    const rx = Math.round(22 * scaleRatio);
+    const ry = Math.round(8 * scaleRatio);
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2 + phaseT * 4.2;
+      drawPixelDot(
+        ctx,
+        cx + Math.cos(ang) * rx,
+        cy + Math.sin(ang) * ry,
+        i % 2 === 0 ? u * 2 : u,
+        i % 2 === 0 ? vfx.bright : vfx.mid,
+        vfx.outline
+      );
+    }
+    drawPixelDot(ctx, Math.round(-12 * scaleRatio), Math.round((-68 - 10 * phaseT) * scaleRatio), u * 2, '#ffffff', vfx.outline);
+    drawPixelDot(ctx, Math.round(12 * scaleRatio), Math.round((-64 - 12 * phaseT) * scaleRatio), u * 2, vfx.bright, vfx.outline);
+    return;
+  }
+
+  if (stance === 'ground_plant') {
+    // Ground-level isometric pixel sigil burst beneath the front foot
+    const cx = Math.round(16 * scaleRatio);
+    const cy = Math.round(-6 * scaleRatio);
+    const rx = Math.round((8 + 18 * phaseT) * scaleRatio);
+    const ry = Math.round((4 + 7 * phaseT) * scaleRatio);
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2 + 0.3;
+      drawPixelDot(
+        ctx,
+        cx + Math.cos(ang) * rx,
+        cy + Math.sin(ang) * ry,
+        u * 2,
+        i % 2 === 0 ? vfx.bright : vfx.mid,
+        vfx.outline
+      );
+    }
+    drawPixelDot(ctx, cx, cy, u * 2, '#ffffff', vfx.outline);
+    return;
+  }
+
+  if (stance === 'flurry_cross') {
+    // Rapid twin diagonal X-slash pixel strokes
+    const cx = Math.round(18 * scaleRatio);
+    const cy = Math.round(-52 * scaleRatio);
+    const span = Math.round(18 * scaleRatio);
+    const strokeA = clamp01(phaseT * 2.2);
+    const strokeB = clamp01((phaseT - 0.38) * 2.2);
+    for (let i = 0; i <= 7; i++) {
+      const f = i / 7;
+      if (f <= strokeA) {
+        const sx = cx - span + f * span * 2;
+        const sy = cy - span * 0.8 + f * span * 1.6;
+        drawPixelDot(ctx, sx, sy, f > strokeA - 0.2 ? u * 3 : u * 2, f > strokeA - 0.2 ? '#ffffff' : vfx.bright, vfx.outline);
+      }
+      if (strokeB > 0 && f <= strokeB) {
+        const sx = cx - span + f * span * 2;
+        const sy = cy + span * 0.8 - f * span * 1.6;
+        drawPixelDot(ctx, sx, sy, f > strokeB - 0.2 ? u * 3 : u * 2, f > strokeB - 0.2 ? '#ffffff' : vfx.mid, vfx.outline);
+      }
+    }
+    return;
+  }
+
+  if (stance === 'throw_cast') {
+    // Crisp overhand launch arc + leading speed star
+    const cx = Math.round(16 * scaleRatio);
+    const cy = Math.round(-56 * scaleRatio);
+    const r = Math.round(19 * scaleRatio);
+    const prog = clamp01(phaseT * 1.5 + 0.2);
+    for (let i = 0; i <= 6; i++) {
+      const f = i / 6;
+      if (f > prog) break;
+      const ang = -1.6 + f * 1.75;
+      drawPixelDot(
+        ctx,
+        cx + Math.cos(ang) * r,
+        cy + Math.sin(ang) * r * 0.72,
+        f > prog - 0.2 ? u * 3 : u * 2,
+        f > prog - 0.2 ? '#ffffff' : vfx.bright,
+        vfx.outline
+      );
+    }
+    return;
+  }
+
   const isCast =
     pose.state === 'cast' ||
     poseInput?.motionAction === 'cast' ||
@@ -1191,10 +1653,25 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
   const frameIndex = frameCount > 1 ? rawIdx % frameCount : 0;
   const sxSlice = frameIndex * frameW;
 
+  const activeStance = poseInput?.motionStance || poseInput?.motionAction || 'none';
+  const stanceTf = resolveStanceTransform(activeStance, pose.state, pose.t, tClock, scaleRatio);
+  const hasCustomStance =
+    activeStance !== 'none' &&
+    activeStance !== 'attack' &&
+    activeStance !== 'cast' &&
+    activeStance !== 'spin' &&
+    activeStance !== 'backstep' &&
+    activeStance !== 'lunge_forward' &&
+    activeStance !== 'cast_raise' &&
+    activeStance !== 'spin_360';
+
   // Crisp discrete integer anchor offsets kept firmly grounded on the floor
   let ox = 0;
   let oy = 0;
-  if (pose.state === 'idle') {
+  if (hasCustomStance && (pose.state === 'windup' || pose.state === 'strike' || pose.state === 'cast' || pose.state === 'recover')) {
+    ox = stanceTf.ox;
+    oy = stanceTf.oy;
+  } else if (pose.state === 'idle') {
     oy = 0;
   } else if (pose.state === 'walk') {
     if (pose.strideStep === 0) ox = -1;
@@ -1225,13 +1702,14 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
 
   const scaledOx = Math.round(ox * scaleRatio);
   const scaledOy = Math.round(oy * scaleRatio);
+  const effectiveLift = (pose.zHeight || 0) + (stanceTf.liftPx || 0);
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
 
   // Grounded two-layer floor contact shadow directly beneath the hero's boots
   if (options.drawShadow !== false) {
-    const shadowScale = Math.max(0.68, 1 - Math.max(0, (pose.zHeight || 0) + Math.max(0, -oy)) * 0.015);
+    const shadowScale = Math.max(0.62, 1 - Math.max(0, effectiveLift + Math.max(0, -oy)) * 0.018);
     const outerRx = Math.max(12, Math.round(sizePx * 0.27 * shadowScale));
     const outerRy = Math.max(5, Math.round(sizePx * 0.105 * shadowScale));
     const innerRx = Math.max(9, Math.round(sizePx * 0.20 * shadowScale));
@@ -1249,7 +1727,7 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
   }
 
   const baseAlpha = pose.stealth ? 0.52 : 1;
-  const baseY = Math.round(y - (pose.zHeight || 0) * scaleRatio);
+  const baseY = Math.round(y - effectiveLift * scaleRatio);
   const facingDir = pose.flip ? -1 : 1;
   const rollRot =
     poseInput?.spinTimer > 0 && poseInput?.spinType === 'roll' ? pose.bodyRot || 0 : 0;
@@ -1319,8 +1797,9 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
     } else if (showOffWeapon && !offInFront && handAnchor?.off) {
       drawAnchoredGearSprite(ctx, offKey, handAnchor.off, drawX, drawTopY, drawW, drawH, useFlash, offItem, {
         baseFlip: spec.baseFlip,
-        rotOffset: offRotOffset,
-        dyPx: offFloatDy,
+        rotOffset: offRotOffset + (spec.baseFlip ? -stanceTf.offRot : stanceTf.offRot),
+        dxPx: spec.baseFlip ? -stanceTf.offDx : stanceTf.offDx,
+        dyPx: offFloatDy + stanceTf.offDy,
       });
     }
 
@@ -1368,6 +1847,9 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
     if (showMainWeapon && mainKey) {
       drawAnchoredGearSprite(ctx, mainKey, handAnchor.main, drawX, drawTopY, drawW, drawH, useFlash, mainItem, {
         baseFlip: spec.baseFlip,
+        rotOffset: spec.baseFlip ? -stanceTf.mainRot : stanceTf.mainRot,
+        dxPx: spec.baseFlip ? -stanceTf.mainDx : stanceTf.mainDx,
+        dyPx: stanceTf.mainDy,
       });
     }
 
@@ -1375,8 +1857,9 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
     if (showOffWeapon && offInFront && handAnchor?.off) {
       drawAnchoredGearSprite(ctx, offKey, handAnchor.off, drawX, drawTopY, drawW, drawH, useFlash, offItem, {
         baseFlip: spec.baseFlip,
-        rotOffset: offRotOffset,
-        dyPx: offFloatDy,
+        rotOffset: offRotOffset + (spec.baseFlip ? -stanceTf.offRot : stanceTf.offRot),
+        dxPx: spec.baseFlip ? -stanceTf.offDx : stanceTf.offDx,
+        dyPx: offFloatDy + stanceTf.offDy,
       });
     }
     ctx.restore();
@@ -1384,7 +1867,7 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
     // Procedural windup anticipation, release slash/cast bursts, and hit impact sparks
     if (!useFlash && alphaMult >= 0.99) {
       if (pose.state === 'windup') {
-        drawPixelWindupCue(ctx, spec, scaleRatio, poseInput?.motionAction === 'cast', pose.t);
+        drawPixelWindupCue(ctx, spec, scaleRatio, poseInput?.motionAction === 'cast', pose.t, activeStance);
       } else if (
         pose.state === 'attack' ||
         pose.state === 'strike' ||
@@ -1400,9 +1883,11 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
     ctx.restore();
   };
 
-  // Dash ghost afterimage behind travel direction
+  // Dash or high-velocity stance ghost afterimage behind travel direction
   if (pose.state === 'dash') {
     drawBodyAt(x - facingDir * Math.round(9 * scaleRatio), baseY, 0.28, false);
+  } else if (stanceTf.afterimageDx) {
+    drawBodyAt(x + facingDir * Math.round(stanceTf.afterimageDx * scaleRatio), baseY, 0.26, false);
   }
 
   drawBodyAt(x, baseY, 1, Boolean(pose.hitFlash || pose.state === 'hit'));

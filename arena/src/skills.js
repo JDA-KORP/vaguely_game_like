@@ -24,6 +24,30 @@ import {
   WITCH_BUILD_PRESETS,
   resolveWitchLoadout,
 } from './data/witchBuild.js';
+import {
+  CLERIC_SKILL_POOL,
+  CLERIC_SKILL_MAP,
+  CLERIC_BUILD_PRESETS,
+  resolveClericLoadout,
+} from './data/clericBuild.js';
+import {
+  ASSASSIN_SKILL_POOL,
+  ASSASSIN_SKILL_MAP,
+  ASSASSIN_BUILD_PRESETS,
+  resolveAssassinLoadout,
+} from './data/assassinBuild.js';
+import {
+  NECROMANCER_SKILL_POOL,
+  NECROMANCER_SKILL_MAP,
+  NECROMANCER_BUILD_PRESETS,
+  resolveNecromancerLoadout,
+} from './data/necromancerBuild.js';
+import {
+  PALADIN_SKILL_POOL,
+  PALADIN_SKILL_MAP,
+  PALADIN_BUILD_PRESETS,
+  resolvePaladinLoadout,
+} from './data/paladinBuild.js';
 
 export {
   WARRIOR_SKILL_POOL,
@@ -37,6 +61,22 @@ export {
   WITCH_SKILL_MAP,
   WITCH_BUILD_PRESETS,
   resolveWitchLoadout,
+  CLERIC_SKILL_POOL,
+  CLERIC_SKILL_MAP,
+  CLERIC_BUILD_PRESETS,
+  resolveClericLoadout,
+  ASSASSIN_SKILL_POOL,
+  ASSASSIN_SKILL_MAP,
+  ASSASSIN_BUILD_PRESETS,
+  resolveAssassinLoadout,
+  NECROMANCER_SKILL_POOL,
+  NECROMANCER_SKILL_MAP,
+  NECROMANCER_BUILD_PRESETS,
+  resolveNecromancerLoadout,
+  PALADIN_SKILL_POOL,
+  PALADIN_SKILL_MAP,
+  PALADIN_BUILD_PRESETS,
+  resolvePaladinLoadout,
 };
 
 export const SKILL_UNLOCK_LEVELS = [1, 2, 4, 6];
@@ -79,6 +119,62 @@ export function getWitchSkillsForLoadout(skillIds) {
   const resolved = resolveWitchLoadout(skillIds);
   return resolved.map((id, idx) => {
     const def = WITCH_SKILL_MAP[id] || WITCH_SKILL_POOL[idx];
+    return { ...def };
+  });
+}
+
+/**
+ * Resolves a Cleric loadout preset or array of up to 4 skill IDs into
+ * the active 4-skill definition list from CLERIC_SKILL_POOL.
+ * @param {string|string[]} [skillIds]
+ * @returns {object[]}
+ */
+export function getClericSkillsForLoadout(skillIds) {
+  const resolved = resolveClericLoadout(skillIds);
+  return resolved.map((id, idx) => {
+    const def = CLERIC_SKILL_MAP[id] || CLERIC_SKILL_POOL[idx];
+    return { ...def };
+  });
+}
+
+/**
+ * Resolves an Assassin loadout preset or array of up to 4 skill IDs into
+ * the active 4-skill definition list from ASSASSIN_SKILL_POOL.
+ * @param {string|string[]} [skillIds]
+ * @returns {object[]}
+ */
+export function getAssassinSkillsForLoadout(skillIds) {
+  const resolved = resolveAssassinLoadout(skillIds);
+  return resolved.map((id, idx) => {
+    const def = ASSASSIN_SKILL_MAP[id] || ASSASSIN_SKILL_POOL[idx];
+    return { ...def };
+  });
+}
+
+/**
+ * Resolves a Necromancer loadout preset or array of up to 4 skill IDs into
+ * the active 4-skill definition list from NECROMANCER_SKILL_POOL.
+ * @param {string|string[]} [skillIds]
+ * @returns {object[]}
+ */
+export function getNecromancerSkillsForLoadout(skillIds) {
+  const resolved = resolveNecromancerLoadout(skillIds);
+  return resolved.map((id, idx) => {
+    const def = NECROMANCER_SKILL_MAP[id] || NECROMANCER_SKILL_POOL[idx];
+    return { ...def };
+  });
+}
+
+/**
+ * Resolves a Paladin loadout preset or array of up to 4 skill IDs into
+ * the active 4-skill definition list from PALADIN_SKILL_POOL.
+ * @param {string|string[]} [skillIds]
+ * @returns {object[]}
+ */
+export function getPaladinSkillsForLoadout(skillIds) {
+  const resolved = resolvePaladinLoadout(skillIds);
+  return resolved.map((id, idx) => {
+    const def = PALADIN_SKILL_MAP[id] || PALADIN_SKILL_POOL[idx];
     return { ...def };
   });
 }
@@ -205,7 +301,7 @@ export const CLASS_DEFS = {
       motion: 'lunge_forward',
       ...SKILL_RESOURCE_RULES.cleric_primary,
       primitives: [
-        { type: 'arc_sweep', radius: 2.3, angleSpan: 1.65, colorStart: '#fef08a', colorEnd: '#f5c542', dmgMult: 1.0, kb: 3.8 },
+        { type: 'arc_sweep', radius: 2.35, angleSpan: 1.75, slashStyle: 'solar_mace', colorStart: '#fef08a', colorEnd: '#f5c542', dmgMult: 0.94, intScale: 0.30, kb: 3.8 },
       ],
     },
     dash: {
@@ -217,52 +313,8 @@ export const CLASS_DEFS = {
       invuln: 0.28,
       color: '#f5c542',
     },
-    skills: [
-      {
-        id: 'direct_heal',
-        name: 'Direct Heal',
-        cooldown: 2.4,
-        unlockLevel: 1,
-        motion: 'cast_raise',
-        ...SKILL_RESOURCE_RULES.direct_heal,
-        primitives: [
-          { type: 'direct_heal', baseHeal: 28, intScale: 1.65, radius: 4.2, color: '#fde047', applyToPartner: true, label: 'DIRECT HEAL' },
-        ],
-      },
-      {
-        id: 'divine_blessing',
-        name: 'Divine Blessing',
-        cooldown: 5.0,
-        unlockLevel: 2,
-        motion: 'cast_raise',
-        ...SKILL_RESOURCE_RULES.divine_blessing,
-        primitives: [
-          { type: 'single_target_buff', buffType: 'divineBlessing', allStatsPct: 0.10, duration: 8.0, radius: 4.5, color: '#f5c542', label: '+10% ALL STATS' },
-        ],
-      },
-      {
-        id: 'ranged_smite',
-        name: 'Ranged Smite',
-        cooldown: 2.2,
-        unlockLevel: 4,
-        motion: 'cast_raise',
-        ...SKILL_RESOURCE_RULES.ranged_smite,
-        primitives: [
-          { type: 'projectile_volley', count: 1, spread: 0, speed: 13.8, icon: 'sunlance', color: '#fde047', trailColor: '#fef9c3', dmgMult: 1.65, intScale: 0.85, proc: { type: 'burn', chance: 1.0, label: 'BURN' }, life: 1.15 },
-        ],
-      },
-      {
-        id: 'holy_pillars',
-        name: 'Holy Pillars',
-        cooldown: 4.6,
-        unlockLevel: 6,
-        motion: 'cast_raise',
-        ...SKILL_RESOURCE_RULES.holy_pillars,
-        primitives: [
-          { type: 'aura_ring', radius: 3.6, color: '#f59e0b', orbitType: 'holy_pillars', orbitCount: 4, duration: 5.8, dmgMult: 0.95, label: 'HOLY PILLARS' },
-        ],
-      },
-    ],
+    skillPool: CLERIC_SKILL_POOL,
+    skills: getClericSkillsForLoadout(CLERIC_BUILD_PRESETS.hybrid),
   },
 
   assassin: {
@@ -277,7 +329,18 @@ export const CLASS_DEFS = {
       motion: 'lunge_forward',
       ...SKILL_RESOURCE_RULES.assassin_primary,
       primitives: [
-        { type: 'arc_sweep', radius: 2.15, angleSpan: 2.1, colorStart: '#f8fafc', colorEnd: '#fb7185', dmgMult: 0.95, kb: 2.8 },
+        {
+          type: 'arc_sweep',
+          radius: 2.2,
+          angleSpan: 2.1,
+          slashStyle: 'twin_fang',
+          colorStart: '#f8fafc',
+          colorEnd: '#fb7185',
+          dmgMult: 0.95,
+          stealthBonus: 0.35,
+          stealthForceCrit: true,
+          kb: 2.6,
+        },
       ],
     },
     dash: {
@@ -290,55 +353,8 @@ export const CLASS_DEFS = {
       color: '#fb7185',
       ...SKILL_RESOURCE_RULES.assassin_dash,
     },
-    skills: [
-      {
-        id: 'razor_spray',
-        name: 'Razor Spray',
-        cooldown: 2.0,
-        unlockLevel: 1,
-        motion: 'spin_360',
-        ...SKILL_RESOURCE_RULES.razor_spray,
-        primitives: [
-          { type: 'projectile_volley', count: 8, spread: Math.PI * 2, speed: 11.4, icon: 'dagger', color: '#e2e8f0', trailColor: '#4ade80', dmgMult: 0.95, proc: { type: 'poison', chance: 1.0, label: 'POISON' }, life: 0.8 },
-        ],
-      },
-      {
-        id: 'blindside',
-        name: 'Blindside',
-        cooldown: 2.5,
-        unlockLevel: 2,
-        motion: 'blink_teleport',
-        blinkBehindTarget: true,
-        invuln: 0.35,
-        color: '#fb7185',
-        ...SKILL_RESOURCE_RULES.blindside,
-        primitives: [
-          { type: 'arc_sweep', radius: 2.4, angleSpan: 2.2, colorStart: '#f43f5e', colorEnd: '#f5c542', dmgMult: 1.9, forceCrit: true, kb: 3.0 },
-        ],
-      },
-      {
-        id: 'smoke_bomb',
-        name: 'Smoke Bomb',
-        cooldown: 4.2,
-        unlockLevel: 4,
-        motion: 'backstep',
-        ...SKILL_RESOURCE_RULES.smoke_bomb,
-        primitives: [
-          { type: 'ground_zone', zoneType: 'smoke', radius: 3.0, duration: 4.8, tickRate: 0.5, color: '#64748b', stealthDodge: true, slow: true, label: 'SMOKE VEIL' },
-        ],
-      },
-      {
-        id: 'deadly_strikes',
-        name: 'Deadly Strikes',
-        cooldown: 3.8,
-        unlockLevel: 6,
-        motion: 'lunge_forward',
-        ...SKILL_RESOURCE_RULES.deadly_strikes,
-        primitives: [
-          { type: 'multi_slash', hits: 4, radius: 2.9, dmgMult: 0.85, color: '#fb7185' },
-        ],
-      },
-    ],
+    skillPool: ASSASSIN_SKILL_POOL,
+    skills: getAssassinSkillsForLoadout(ASSASSIN_BUILD_PRESETS.hybrid),
   },
 
   necromancer: {
@@ -348,11 +364,23 @@ export const CLASS_DEFS = {
     color: '#2dd4bf',
     resource: CLASS_RESOURCES.necromancer,
     primary: {
-      name: 'Psychic Bolt',
+      name: 'Soul Bolt',
       cooldown: 0.25,
       motion: 'cast_raise',
       primitives: [
-        { type: 'projectile_volley', count: 1, spread: 0, speed: 12.0, icon: 'bolt', color: '#2dd4bf', trailColor: '#99f6e4', dmgMult: 1.0, life: 1.1 },
+        {
+          type: 'projectile_volley',
+          count: 1,
+          spread: 0,
+          speed: 13.0,
+          icon: 'soul_bolt',
+          color: '#2dd4bf',
+          trailColor: '#99f6e4',
+          dmgMult: 0.95,
+          intScale: 0.35,
+          soulMark: 5.0,
+          life: 1.15,
+        },
       ],
     },
     dash: {
@@ -364,54 +392,8 @@ export const CLASS_DEFS = {
       invuln: 0.32,
       color: '#2dd4bf',
     },
-    skills: [
-      {
-        id: 'wake_the_dead',
-        name: 'Wake the Dead',
-        cooldown: 1.6,
-        unlockLevel: 1,
-        motion: 'cast_raise',
-        requiresCorpse: true,
-        ...SKILL_RESOURCE_RULES.wake_the_dead,
-        primitives: [
-          { type: 'summon_or_detonate', mode: 'summon_skeleton', range: 7.0, maxMinions: 4, color: '#2dd4bf' },
-        ],
-      },
-      {
-        id: 'ossuary_ward',
-        name: 'Ossuary Ward',
-        cooldown: 4.2,
-        unlockLevel: 2,
-        motion: 'cast_raise',
-        ...SKILL_RESOURCE_RULES.ossuary_ward,
-        primitives: [
-          { type: 'aura_ring', radius: 2.35, color: '#e2e8f0', orbitType: 'ossuary_ward', orbitCount: 4, duration: 6.5, dmgMult: 0.75, kb: 4.2, label: 'BONE SHIELD' },
-        ],
-      },
-      {
-        id: 'wither_toll',
-        name: 'Wither Toll',
-        cooldown: 3.2,
-        unlockLevel: 4,
-        motion: 'cast_raise',
-        ...SKILL_RESOURCE_RULES.wither_toll,
-        primitives: [
-          { type: 'ground_zone', zoneType: 'wither', targetAim: true, radius: 3.2, duration: 5.2, tickRate: 0.55, color: '#14b8a6', dmgMult: 0.5, slow: true, armorShred: true, label: 'WITHER' },
-        ],
-      },
-      {
-        id: 'marrow_detonation',
-        name: 'Marrow Detonation',
-        cooldown: 3.0,
-        unlockLevel: 6,
-        motion: 'cast_raise',
-        requiresCorpseOrMinion: true,
-        ...SKILL_RESOURCE_RULES.marrow_detonation,
-        primitives: [
-          { type: 'summon_or_detonate', mode: 'marrow_detonate', range: 8.0, radius: 3.8, color: '#dc2626', dmgMult: 2.9, kb: 7.8, shake: 8 },
-        ],
-      },
-    ],
+    skillPool: NECROMANCER_SKILL_POOL,
+    skills: getNecromancerSkillsForLoadout(NECROMANCER_BUILD_PRESETS.hybrid),
   },
 
   paladin: {
@@ -425,65 +407,34 @@ export const CLASS_DEFS = {
       cooldown: 0.25,
       motion: 'lunge_forward',
       primitives: [
-        { type: 'arc_sweep', radius: 2.45, angleSpan: 2.1, colorStart: '#fef08a', colorEnd: '#fbbf24', dmgMult: 1.0, kb: 4.4 },
+        {
+          type: 'arc_sweep',
+          radius: 2.5,
+          angleSpan: 2.05,
+          slashStyle: 'holy_cleave',
+          colorStart: '#fef08a',
+          colorEnd: '#fbbf24',
+          dmgMult: 1.0,
+          defScale: 0.28,
+          kb: 4.2,
+        },
       ],
     },
     dash: {
       name: 'Shield Charge',
       cooldown: 0.9,
       motion: 'lunge_forward',
-      speed: 14.2,
+      speed: 14.4,
       duration: 0.19,
       invuln: 0.34,
       color: '#fbbf24',
-      ramDmgMult: 0.75,
-      ramKb: 6.4,
+      bashRadius: 1.35,
+      bashStun: 0.55,
+      bashShred: 3.0,
+      ramDmgMult: 0.85,
+      ramKb: 6.0,
     },
-    skills: [
-      {
-        id: 'shield_bash',
-        name: 'Shield Bash',
-        cooldown: 1.8,
-        unlockLevel: 1,
-        motion: 'lunge_forward',
-        ...SKILL_RESOURCE_RULES.shield_bash,
-        primitives: [
-          { type: 'arc_sweep', radius: 2.8, angleSpan: 1.85, colorStart: '#fde047', colorEnd: '#d97706', dmgMult: 1.45, kb: 7.4, stun: 1.35, shake: 4 },
-        ],
-      },
-      {
-        id: 'judgment_strike',
-        name: 'Judgment Strike',
-        cooldown: 2.6,
-        unlockLevel: 2,
-        motion: 'cast_raise',
-        ...SKILL_RESOURCE_RULES.judgment_strike,
-        primitives: [
-          { type: 'ground_zone', zoneType: 'hallowed', targetAim: true, radius: 3.1, duration: 3.6, tickRate: 0.55, color: '#fbbf24', dmgMult: 1.15, slow: true, proc: { type: 'burn', chance: 1.0, label: 'BURN' }, label: 'JUDGMENT' },
-        ],
-      },
-      {
-        id: 'sanctuary_aura',
-        name: 'Sanctuary Aura',
-        cooldown: 4.8,
-        unlockLevel: 4,
-        motion: 'cast_raise',
-        ...SKILL_RESOURCE_RULES.sanctuary_aura,
-        primitives: [
-          { type: 'aura_ring', radius: 4.0, color: '#fde047', buffType: 'aegis', duration: 6.5, healPct: 0.15, applyToPartner: true, label: 'AEGIS + SHIELD' },
-        ],
-      },
-      {
-        id: 'heavenly_verdict',
-        name: 'Heavenly Verdict',
-        cooldown: 3.8,
-        unlockLevel: 6,
-        motion: 'cast_raise',
-        ...SKILL_RESOURCE_RULES.heavenly_verdict,
-        primitives: [
-          { type: 'aura_ring', radius: 4.2, color: '#fbbf24', dmgMult: 2.35, kb: 7.8, stun: 1.6, shake: 7, proc: { type: 'burn', chance: 1.0, label: 'BURN' }, label: 'VERDICT' },
-        ],
-      },
-    ],
+    skillPool: PALADIN_SKILL_POOL,
+    skills: getPaladinSkillsForLoadout(PALADIN_BUILD_PRESETS.hybrid),
   },
 };

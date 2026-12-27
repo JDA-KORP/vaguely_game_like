@@ -25,7 +25,7 @@ export const WITCH_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['hex', 'zone', 'slow', 'weaken']),
     cooldown: 3.0,
     unlockLevel: 1,
-    motion: 'cast_raise',
+    motion: 'ground_plant',
     ...SKILL_RESOURCE_RULES.miasma,
     description: 'Cursed violet mist (ATK + INT) that Slows, Weakens, and applies Hex (+18% spell dmg taken; Black Cat prioritizes Hexed foes).',
     primitives: Object.freeze([
@@ -55,7 +55,7 @@ export const WITCH_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['hex', 'mana_return', 'pierce']),
     cooldown: 1.8,
     unlockLevel: 2,
-    motion: 'cast_raise',
+    motion: 'throw_cast',
     ...SKILL_RESOURCE_RULES.hex_bolt,
     description: 'Fires 3 shadow-hex orbs (ATK + INT) that pierce once and apply Hex; hitting already-Hexed foes restores +8 Mana.',
     primitives: Object.freeze([
@@ -85,7 +85,7 @@ export const WITCH_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['generator', 'shield', 'familiar', 'hex']),
     cooldown: 5.8,
     unlockLevel: 4,
-    motion: 'cast_raise',
+    motion: 'channel_hover',
     ...SKILL_RESOURCE_RULES.familiars_pact,
     description: 'Restores +25 Mana, wraps you in an Arcane Ward shield, and commands your Black Cat to shadow-leap with an AoE Hex Slash.',
     primitives: Object.freeze([
@@ -112,7 +112,7 @@ export const WITCH_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['aoe', 'hex_payoff', 'detonate']),
     cooldown: 3.8,
     unlockLevel: 6,
-    motion: 'cast_raise',
+    motion: 'channel_hover',
     ...SKILL_RESOURCE_RULES.spiritual_rupture,
     description: 'Implodes an arcane rune sigil (ATK + INT); deals +35% bonus damage and spreads Hex to survivors if foes are Hexed or Chilled.',
     primitives: Object.freeze([
@@ -145,7 +145,7 @@ export const WITCH_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['frost', 'chill', 'crit', 'pierce']),
     cooldown: 1.6,
     unlockLevel: 1,
-    motion: 'cast_raise',
+    motion: 'throw_cast',
     ...SKILL_RESOURCE_RULES.frost_lance,
     description: 'Launches a razor crystalline icicle (ATK + INT, +18% Crit) that Chills (3.5s) and pierces through already-Chilled enemies.',
     primitives: Object.freeze([
@@ -176,7 +176,7 @@ export const WITCH_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['lightning', 'chain', 'combo_payoff']),
     cooldown: 2.2,
     unlockLevel: 2,
-    motion: 'cast_raise',
+    motion: 'throw_cast',
     ...SKILL_RESOURCE_RULES.conductive_arc,
     description: 'Fires a crackling storm orb (ATK + INT) chaining up to 4 foes; +30% Conduct dmg & +1 chain bounce vs Chilled or Hexed targets.',
     primitives: Object.freeze([
@@ -206,7 +206,7 @@ export const WITCH_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['frost', 'nova', 'freeze', 'combo_payoff']),
     cooldown: 3.2,
     unlockLevel: 4,
-    motion: 'cast_raise',
+    motion: 'spin_360',
     ...SKILL_RESOURCE_RULES.ice_burst,
     description: 'Erupts a ring of jagged ice spikes (ATK + INT) that knocks back, Chills, and Freezes (1.1s stun) already-Chilled or Hexed foes.',
     primitives: Object.freeze([
@@ -234,7 +234,7 @@ export const WITCH_SKILL_POOL = Object.freeze([
     synergyTags: Object.freeze(['lightning', 'aoe', 'combo_payoff']),
     cooldown: 3.8,
     unlockLevel: 6,
-    motion: 'cast_raise',
+    motion: 'channel_hover',
     ...SKILL_RESOURCE_RULES.tempest_surge,
     description: 'Calls down jagged sky-to-ground lightning across an arcane storm zone (ATK + INT); +30% bonus dmg vs Chilled or Hexed targets.',
     primitives: Object.freeze([
