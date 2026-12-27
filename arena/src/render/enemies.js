@@ -15,32 +15,20 @@ import sunWispUrl from '../../assets/sprites/map1/sun_wisp.png';
 import taintedGelUrl from '../../assets/sprites/map1/tainted_gel.png';
 import possessedBlightedGelUrl from '../../assets/sprites/map1/possessed_blighted_gel.png';
 import earlyEdgeHellScabUrl from '../../assets/sprites/map1/early_edge_hell_scab.png';
-import crawlerFrontUrl from '../../assets/sprites/towershit/crawler_front.png';
-import crawlerBackUrl from '../../assets/sprites/towershit/crawler_back.png';
-import crawlerLeftUrl from '../../assets/sprites/towershit/crawler_left.png';
-import crawlerRightUrl from '../../assets/sprites/towershit/crawler_right.png';
-import stalkerFrontUrl from '../../assets/sprites/towershit/stalker_front.png';
-import stalkerBackUrl from '../../assets/sprites/towershit/stalker_back.png';
-import stalkerLeftUrl from '../../assets/sprites/towershit/stalker_left.png';
-import stalkerRightUrl from '../../assets/sprites/towershit/stalker_right.png';
-import clericFrontUrl from '../../assets/sprites/towershit/cleric_front.png';
-import clericBackUrl from '../../assets/sprites/towershit/cleric_back.png';
-import clericLeftUrl from '../../assets/sprites/towershit/cleric_left.png';
-import clericRightUrl from '../../assets/sprites/towershit/cleric_right.png';
-import bruteFrontUrl from '../../assets/sprites/towershit/brute_front.png';
-import bruteBackUrl from '../../assets/sprites/towershit/brute_back.png';
-import bruteLeftUrl from '../../assets/sprites/towershit/brute_left.png';
-import bruteRightUrl from '../../assets/sprites/towershit/brute_right.png';
-import warlordFrontUrl from '../../assets/sprites/towershit/warlord_front.png';
-import warlordBackUrl from '../../assets/sprites/towershit/warlord_back.png';
-import warlordLeftUrl from '../../assets/sprites/towershit/warlord_left.png';
-import warlordRightUrl from '../../assets/sprites/towershit/warlord_right.png';
-import catapultFrontUrl from '../../assets/sprites/towershit/catapult_front.png';
-import catapultBackUrl from '../../assets/sprites/towershit/catapult_back.png';
-import catapultLeftUrl from '../../assets/sprites/towershit/catapult_left.png';
-import catapultRightUrl from '../../assets/sprites/towershit/catapult_right.png';
-import tsMageUrl from '../../assets/sprites/towershit/mage.png';
-import tsWolfUrl from '../../assets/sprites/towershit/wolf.png';
+import clericFrontUrl from '../../assets/sprites/enemies/cleric_front.png';
+import clericBackUrl from '../../assets/sprites/enemies/cleric_back.png';
+import clericLeftUrl from '../../assets/sprites/enemies/cleric_left.png';
+import clericRightUrl from '../../assets/sprites/enemies/cleric_right.png';
+import bruteFrontUrl from '../../assets/sprites/enemies/brute_front.png';
+import bruteBackUrl from '../../assets/sprites/enemies/brute_back.png';
+import bruteLeftUrl from '../../assets/sprites/enemies/brute_left.png';
+import bruteRightUrl from '../../assets/sprites/enemies/brute_right.png';
+import warlordFrontUrl from '../../assets/sprites/enemies/warlord_front.png';
+import warlordBackUrl from '../../assets/sprites/enemies/warlord_back.png';
+import warlordLeftUrl from '../../assets/sprites/enemies/warlord_left.png';
+import warlordRightUrl from '../../assets/sprites/enemies/warlord_right.png';
+import tsMageUrl from '../../assets/sprites/enemies/mage.png';
+import tsWolfUrl from '../../assets/sprites/enemies/wolf.png';
 import boarUrl from '../../assets/sprites/enemies/boar.png';
 import beeUrl from '../../assets/sprites/enemies/bee.png';
 import scavengerUrl from '../../assets/sprites/enemies/scavenger.png';
@@ -83,12 +71,10 @@ export const ENEMY_HEIGHT_TABLE_M = Object.freeze({
   boar: 1.22,
   possessed_blighted_gel: 1.28,
   ts_wolf: 1.22,
-  ts_crawler: 1.28,
 
   // Early Edge / Humanoid / Undead / Hounds (1.35m – 1.90m)
   early_edge_hell_scab: 1.48,
   hell_scab: 1.48,
-  ts_stalker: 1.48,
   scavenger: 1.64,
   zombie: 1.70,
   ts_cleric: 1.74,
@@ -110,7 +96,6 @@ export const ENEMY_HEIGHT_TABLE_M = Object.freeze({
 
   // Heavy Brutes (2.65m – 2.95m)
   brute: 2.68,
-  ts_catapult: 2.68,
   ts_warlord: 2.72,
   pit_brute: 2.76,
 
@@ -205,13 +190,10 @@ const ARCHETYPE_BASE_PALETTES = Object.freeze({
   wolf: Object.freeze({ shadow: '#334155', mid: '#475569', rim: '#94a3b8', accent: '#e2e8f0', eye: '#fde047' }),
   wraith: Object.freeze({ shadow: '#1e1b4b', mid: '#3730a3', rim: '#818cf8', accent: '#c7d2fe', eye: '#67e8f9' }),
   golem: Object.freeze({ shadow: '#292524', mid: '#57534e', rim: '#a8a29e', accent: '#38bdf8', eye: '#38bdf8' }),
-  ts_crawler: Object.freeze({ outline: '#1b141a', shadow: '#2f4522', mid: '#5e8537', rim: '#99c255', accent: '#991b1b', eye: '#fde047' }),
   ts_wolf: Object.freeze({ outline: '#1b141a', shadow: '#1c242b', mid: '#33414e', rim: '#64748b', accent: '#22c55e', eye: '#4ade80' }),
-  ts_stalker: Object.freeze({ outline: '#1b141a', shadow: '#2c3d22', mid: '#557538', rim: '#8ab05c', accent: '#b91c1c', eye: '#fbbf24' }),
   ts_cleric: Object.freeze({ outline: '#1b141a', shadow: '#451215', mid: '#7f1d1d', rim: '#b91c1c', accent: '#fb923c', eye: '#fde047' }),
   ts_brute: Object.freeze({ outline: '#1b141a', shadow: '#29381d', mid: '#4b6633', rim: '#7ca34b', accent: '#991b1b', eye: '#ef4444' }),
   ts_warlord: Object.freeze({ outline: '#1b141a', shadow: '#27272a', mid: '#52525b', rim: '#9ca3af', accent: '#dc2626', eye: '#ef4444' }),
-  ts_catapult: Object.freeze({ outline: '#1b141a', shadow: '#3b2416', mid: '#6b4228', rim: '#9c6644', accent: '#b91c1c', eye: '#fde047' }),
   ts_mage: Object.freeze({ outline: '#1b141a', shadow: '#1e1035', mid: '#4c1d95', rim: '#9333ea', accent: '#e879f9', eye: '#c084fc' }),
 });
 
@@ -282,15 +264,14 @@ function getTierBounds(norm) {
   ) {
     return TIER_BOUNDS_M.critter;
   }
-  if (k === 'boar' || k === 'ts_wolf' || k === 'ts_crawler') return TIER_BOUNDS_M.beast;
-  if (k === 'ts_stalker') return TIER_BOUNDS_M.scab;
+  if (k === 'boar' || k === 'ts_wolf') return TIER_BOUNDS_M.beast;
   if (k === 'scavenger' || k === 'zombie' || k === 'armored_minion' || k === 'goblin' || k === 'wolf' || k === 'wraith' || k === 'ts_cleric') {
     return TIER_BOUNDS_M.humanoid;
   }
   if (k === 'pack_leader' || k === 'priest' || k === 'doom_knight' || k === 'abyssal_mage' || k === 'hell_hound' || k === 'demonic_slug' || k === 'golem' || k === 'ts_mage' || k === 'ts_brute') {
     return TIER_BOUNDS_M.elite;
   }
-  if (k === 'brute' || k === 'pit_brute' || k === 'ts_catapult' || k === 'ts_warlord') return TIER_BOUNDS_M.brute;
+  if (k === 'brute' || k === 'pit_brute' || k === 'ts_warlord') return TIER_BOUNDS_M.brute;
   return TIER_BOUNDS_M.humanoid;
 }
 
@@ -330,7 +311,6 @@ export function getEnemyWorldHeightM(enemy = {}) {
 }
 
 const WIDE_ENEMY_KEYS = new Set([
-  'ts_catapult',
   'demonic_slug',
   'golem',
   'brute',
@@ -342,7 +322,6 @@ const WIDE_ENEMY_KEYS = new Set([
   'ts_wolf',
   'wolf',
   'hell_hound',
-  'ts_crawler',
 ]);
 
 const COMPACT_ENEMY_KEYS = new Set([
@@ -363,7 +342,6 @@ const COMPACT_ENEMY_KEYS = new Set([
 function getEnemyWidthFactor(norm) {
   const k = norm.spriteKey;
   const a = norm.archetype;
-  if (k === 'ts_catapult' || a === 'ts_catapult') return 0.60;
   if (k === 'demonic_slug' || a === 'demonic_slug') return 0.58;
   if (norm.isBoss || WIDE_ENEMY_KEYS.has(k) || WIDE_ENEMY_KEYS.has(a)) return 0.56;
   if (COMPACT_ENEMY_KEYS.has(k) || COMPACT_ENEMY_KEYS.has(a)) return 0.64;
@@ -604,12 +582,9 @@ function makeDirectionalEntry(front, back, left, right) {
 }
 
 const TOWERSHIT_SPRITE_URLS = Object.freeze({
-  ts_crawler: makeDirectionalEntry(crawlerFrontUrl, crawlerBackUrl, crawlerLeftUrl, crawlerRightUrl),
-  ts_stalker: makeDirectionalEntry(stalkerFrontUrl, stalkerBackUrl, stalkerLeftUrl, stalkerRightUrl),
   ts_cleric: makeDirectionalEntry(clericFrontUrl, clericBackUrl, clericLeftUrl, clericRightUrl),
   ts_brute: makeDirectionalEntry(bruteFrontUrl, bruteBackUrl, bruteLeftUrl, bruteRightUrl),
   ts_warlord: makeDirectionalEntry(warlordFrontUrl, warlordBackUrl, warlordLeftUrl, warlordRightUrl),
-  ts_catapult: makeDirectionalEntry(catapultFrontUrl, catapultBackUrl, catapultLeftUrl, catapultRightUrl),
   ts_mage: Object.freeze({ directional: false, url: tsMageUrl }),
   ts_wolf: Object.freeze({ directional: false, url: tsWolfUrl }),
 });
@@ -916,8 +891,7 @@ function drawGroundShadow(ctx, sx, sy, widthPx, shadowScale, spriteKey = '') {
     || spriteKey === 'golem'
     || spriteKey === 'boss_monarch'
     || spriteKey === 'ts_wolf'
-    || spriteKey === 'ts_brute'
-    || spriteKey === 'ts_catapult';
+    || spriteKey === 'ts_brute';
   const isFloating = FLOATING_ENEMY_KEYS.has(spriteKey);
   const rxFactor = isWide ? 0.48 : isFloating ? 0.32 : 0.38;
   const ryFactor = isWide ? 0.18 : isFloating ? 0.13 : 0.15;
@@ -1730,11 +1704,9 @@ export function getEnemyScreenHitbox(enemy, groundX, groundY, time = 0) {
     const aspect = extEntry.img.naturalWidth / Math.max(1, extEntry.img.naturalHeight);
     drawW = Math.max(20, Math.round(renderHeightPx * aspect));
   } else {
-    const fallbackAspect = norm.spriteKey === 'ts_catapult'
-      ? 1.22
-      : norm.isBoss || WIDE_ENEMY_KEYS.has(norm.spriteKey) || COMPACT_ENEMY_KEYS.has(norm.spriteKey)
-        ? 1.05
-        : 0.88;
+    const fallbackAspect = norm.isBoss || WIDE_ENEMY_KEYS.has(norm.spriteKey) || COMPACT_ENEMY_KEYS.has(norm.spriteKey)
+      ? 1.05
+      : 0.88;
     drawW = Math.max(22, Math.round(renderHeightPx * fallbackAspect));
   }
 
