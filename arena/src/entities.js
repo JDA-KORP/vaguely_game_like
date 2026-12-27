@@ -164,7 +164,7 @@ const LEGACY_ENEMY_ALIASES = {
   'enemy-drops': 'enemy-mint_gel',
   'enemy-marin': 'enemy-slime',
   'enemy-poporing': 'enemy-slime-s2',
-  'enemy-angeling': 'enemy-wisp',
+  'enemy-angeling': 'enemy-slime',
   'enemy-hell-scab': 'enemy-hell_scab',
   'enemy-fallen-shaman': 'enemy-priest',
   'enemy-hell-imp': 'enemy-armored_minion',

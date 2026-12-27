@@ -1802,7 +1802,7 @@ export class ArenaEngine {
 
   spawnArchetypeWave(mood = this.currentZone?.mood || 'meadow') {
     const moodRosters = {
-      hub: ['enemy-slime', 'enemy-mint_gel', 'enemy-hopper', 'enemy-wisp', 'enemy-slime-s1', 'enemy-slime-s2', 'enemy-hell_scab'],
+      hub: ['enemy-slime', 'enemy-mint_gel', 'enemy-hopper', 'enemy-slime-s1', 'enemy-slime-s2', 'enemy-hell_scab'],
       meadow: ['enemy-poring', 'enemy-drops', 'enemy-marin', 'enemy-poporing', 'enemy-angeling'],
       twilight: ['enemy-fallen-shaman', 'enemy-hell-imp', 'enemy-wraith', 'enemy-ghoul'],
       hell: ['enemy-hell-hound', 'enemy-blood-fiend', 'enemy-doom-knight', 'enemy-abyssal-fiend', 'enemy-bone-horror'],

@@ -11,7 +11,6 @@ import { HERO_HEIGHT_M, RENDER_PX_PER_METER } from './renderScale.js';
 import roseGelUrl from '../../assets/sprites/map1/rose_gel.png';
 import mintGelUrl from '../../assets/sprites/map1/mint_gel.png';
 import meadowCritterUrl from '../../assets/sprites/map1/meadow_critter.png';
-import sunWispUrl from '../../assets/sprites/map1/sun_wisp.png';
 import taintedGelUrl from '../../assets/sprites/map1/tainted_gel.png';
 import possessedBlightedGelUrl from '../../assets/sprites/map1/possessed_blighted_gel.png';
 import earlyEdgeHellScabUrl from '../../assets/sprites/map1/early_edge_hell_scab.png';
@@ -63,8 +62,6 @@ export const ENEMY_HEIGHT_TABLE_M = Object.freeze({
   tainted_gel: 1.04,
   hopper: 0.84,
   meadow_critter: 0.88,
-  wisp: 0.86,
-  sun_wisp: 0.96,
   bee: 0.88,
 
   // Early Beasts (1.15m – 1.45m)
@@ -171,8 +168,6 @@ const ARCHETYPE_BASE_PALETTES = Object.freeze({
   hell_scab: Object.freeze({ outline: '#1c0c0a', shadow: '#442018', mid: '#6b3b2c', rim: '#a85538', accent: '#fb923c', eye: '#fde047' }),
   hopper: Object.freeze({ outline: '#132612', shadow: '#166534', mid: '#22c55e', rim: '#86efac', accent: '#bef264', eye: '#1b141a' }), // Emerald Hopper
   meadow_critter: Object.freeze({ outline: '#1b2611', shadow: '#3f6212', mid: '#4d7c0f', rim: '#84cc16', accent: '#a16207', eye: '#f59e0b' }),
-  wisp: Object.freeze({ outline: '#331b04', shadow: '#b45309', mid: '#f59e0b', rim: '#fde047', accent: '#fef9c3', eye: '#ffffff' }), // Golden Sun-Wisp
-  sun_wisp: Object.freeze({ outline: '#331b04', shadow: '#b45309', mid: '#f59e0b', rim: '#fde047', accent: '#fef9c3', eye: '#ffffff' }),
   bee: Object.freeze({ outline: '#1b141a', shadow: '#78350f', mid: '#eab308', rim: '#fef08a', accent: '#e0f2fe', eye: '#1b141a' }), // Amber Bee
   boar: Object.freeze({ outline: '#1e120a', shadow: '#451a03', mid: '#78350f', rim: '#b45309', accent: '#fef3c7', eye: '#f59e0b' }), // Chestnut Boar
   scavenger: Object.freeze({ outline: '#21160e', shadow: '#4a2c16', mid: '#8c5a32', rim: '#c68b59', accent: '#e7d3b8', eye: '#fde047' }), // Tawny Scavenger
@@ -260,7 +255,7 @@ function getTierBounds(norm) {
   if (
     k === 'poring' || k === 'rose_gel' || k === 'mint_gel' || k === 'slime' ||
     k === 'tainted_gel' || k === 'poporing' || k === 'hopper' ||
-    k === 'meadow_critter' || k === 'wisp' || k === 'sun_wisp' || k === 'bee'
+    k === 'meadow_critter' || k === 'bee'
   ) {
     return TIER_BOUNDS_M.critter;
   }
@@ -394,7 +389,7 @@ function resolvePalette(norm, hitFlash, activeTelegraph, time) {
     || [
       'poring', 'rose_gel', 'mint_gel', 'slime', 'tainted_gel', 'poporing',
       'possessed_blighted_gel', 'demonic_slug', 'early_edge_hell_scab', 'hell_scab',
-      'hopper', 'meadow_critter', 'wisp', 'sun_wisp', 'bee', 'boar', 'scavenger', 'hell_hound',
+      'hopper', 'meadow_critter', 'bee', 'boar', 'scavenger', 'hell_hound',
     ].includes(norm.spriteKey);
 
   let pal;
@@ -522,8 +517,6 @@ const MAP1_SPRITE_URLS = Object.freeze({
   poring: roseGelUrl,
   mint_gel: mintGelUrl,
   meadow_critter: meadowCritterUrl,
-  sun_wisp: sunWispUrl,
-  wisp: sunWispUrl,
   tainted_gel: taintedGelUrl,
   poporing: taintedGelUrl,
   possessed_blighted_gel: possessedBlightedGelUrl,
@@ -567,8 +560,6 @@ const BESPOKE_STAGE_KEYS = new Set([
 ]);
 
 const FLOATING_ENEMY_KEYS = new Set([
-  'sun_wisp',
-  'wisp',
   'bee',
   'wraith',
   'abyssal_mage',
@@ -741,9 +732,6 @@ function resolveMap1SpriteKey(norm) {
   if (norm.archetype === 'hopper' && norm.stageIdx === 0 && !norm.isCorrupted) {
     return 'meadow_critter';
   }
-  if (norm.archetype === 'wisp' || norm.spriteKey === 'wisp' || norm.spriteKey === 'sun_wisp') {
-    return 'sun_wisp';
-  }
   if (norm.archetype === 'hell_scab' || norm.spriteKey === 'early_edge_hell_scab' || norm.spriteKey === 'hell_scab') {
     return 'early_edge_hell_scab';
   }
@@ -862,9 +850,6 @@ function resolveExternalSprite(norm, enemy) {
 
 function getEnemyHoverPx(spriteKey, renderHeightPx, time) {
   if (!FLOATING_ENEMY_KEYS.has(spriteKey)) return 0;
-  if (spriteKey === 'sun_wisp' || spriteKey === 'wisp') {
-    return Math.round(renderHeightPx * 0.22) + (Math.floor(time / 0.35) % 2 === 1 ? 1 : 0);
-  }
   if (spriteKey === 'bee') {
     return Math.round(renderHeightPx * 0.24) + (Math.floor(time / 0.14) % 2 === 1 ? 2 : 0);
   }
@@ -1519,10 +1504,6 @@ function drawArchetypeGeometry(ctx, u, norm, pal, pose, time) {
   }
   if (k === 'hopper' || k === 'meadow_critter') {
     drawHopperRig(ctx, u, norm, pal, pose, time);
-    return 18;
-  }
-  if (k === 'wisp' || k === 'sun_wisp') {
-    drawWispRig(ctx, u, norm, pal, pose, time);
     return 18;
   }
   if (k === 'bee') {
