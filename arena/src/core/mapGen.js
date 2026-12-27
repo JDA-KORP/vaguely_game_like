@@ -1680,15 +1680,17 @@ export function buildDenInstanceZone({ den, parentZone, seed = 1 } = {}) {
   const numericSeed = hashSeed(`den:${den?.id || 'den'}:${parentZone?.id || 'zone'}:${seed}`);
   const rng = createRng(numericSeed);
 
-  const halfW = 17;
-  const halfH = 17;
-  const arenaSize = 34;
-  const mood = parentZone?.mood || 'meadow';
-  const primaryMood = parentZone?.primaryMood || null;
-  const secondaryMood = parentZone?.secondaryMood || null;
+  const isSecretPigDen = Boolean(den?.isSecretPigDen) || rng.next() < 0.14;
+  const halfW = isSecretPigDen ? 21 : 17;
+  const halfH = isSecretPigDen ? 21 : 17;
+  const arenaSize = isSecretPigDen ? 42 : 34;
+  const mood = isSecretPigDen ? 'meadow' : (parentZone?.mood || 'meadow');
+  const primaryMood = isSecretPigDen ? null : (parentZone?.primaryMood || null);
+  const secondaryMood = isSecretPigDen ? null : (parentZone?.secondaryMood || null);
 
-  const pool =
-    Array.isArray(den?.lineagePool) && den.lineagePool.length > 0
+  const pool = isSecretPigDen
+    ? ['pig_belted', 'pig_spotted', 'pig_sprout', 'pig_teacup']
+    : Array.isArray(den?.lineagePool) && den.lineagePool.length > 0
       ? [...den.lineagePool]
       : Array.isArray(parentZone?.archetypePool) && parentZone.archetypePool.length > 0
         ? [...parentZone.archetypePool]
@@ -1847,13 +1849,16 @@ export function buildDenInstanceZone({ den, parentZone, seed = 1 } = {}) {
     id: `den_instance:${den?.id || 'den'}`,
     ringIndex: parentZone?.ringIndex ?? parentZone?.mapIndex ?? 1,
     mapIndex: parentZone?.mapIndex ?? 1,
-    name: den?.label || `${parentZone?.name || 'Zone'} Den`,
-    subtitle: 'Instanced Elite Den · Multiple Special Packs',
+    name: isSecretPigDen ? 'Secret Pig Pasture' : (den?.label || `${parentZone?.name || 'Zone'} Den`),
+    subtitle: isSecretPigDen
+      ? 'Hidden Level · Transforming Swine & Pentagram Packs'
+      : 'Instanced Elite Den · Multiple Special Packs',
     mood,
     primaryMood,
     secondaryMood,
     isEndless: Boolean(parentZone?.isEndless),
     isDenInstance: true,
+    isSecretPigDen,
     denId: den?.id || 'den',
     parentZoneId: parentZone?.id || 'prontera_hub',
     parentZoneSeed: parentZone?.seed ?? seed,

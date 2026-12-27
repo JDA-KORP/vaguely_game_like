@@ -4,6 +4,27 @@
  */
 
 import { createRng, hashSeed } from '../core/prng.js';
+import {
+  BASE_TEMPLATES,
+  getBaseTemplate,
+  registerBaseTemplate,
+  listBaseTemplates,
+} from './baseTemplates.js';
+import {
+  BIOME_DEFS,
+  BIOME_ORDER,
+  getBiomeDef,
+} from './biomeDefs.js';
+
+export {
+  BASE_TEMPLATES,
+  getBaseTemplate,
+  registerBaseTemplate,
+  listBaseTemplates,
+  BIOME_DEFS,
+  BIOME_ORDER,
+  getBiomeDef,
+};
 
 export const ENDLESS_BIOMES = Object.freeze([
   'meadow',
@@ -48,6 +69,7 @@ export const WORLD_ARC = Object.freeze({
     name: 'Prontera Plaza',
     subtitle: 'Sunlit Sanctuary & Outer-Edge Taint',
     mood: 'hub',
+    baseTemplateId: 'prontera_plaza',
     arenaSize: 152,
     halfW: 76,
     halfH: 76,
@@ -295,6 +317,7 @@ export const WORLD_ARC = Object.freeze({
     name: 'Hollow Caverns',
     subtitle: 'Shadowed Chasms & Hulking Brutes',
     mood: 'cavern',
+    baseTemplateId: 'frontier_outpost',
     arenaSize: 164,
     halfW: 82,
     halfH: 82,
@@ -313,8 +336,8 @@ export const WORLD_ARC = Object.freeze({
     powerBudget: 8.2,
     tierMultiplier: 5.6,
     safeCoreRadius: 7.0,
-    archetypePool: Object.freeze(['scavenger', 'armored_minion', 'pack_leader', 'priest', 'brute', 'zombie', 'ts_brute', 'ts_wolf', 'ts_cleric']),
-    corruptedPool: Object.freeze(['armored_minion', 'pack_leader', 'priest', 'brute', 'zombie', 'ts_brute']),
+    archetypePool: Object.freeze(['scavenger', 'armored_minion', 'pack_leader', 'priest', 'brute', 'zombie', 'boar', 'bee', 'ts_brute', 'ts_wolf', 'ts_cleric']),
+    corruptedPool: Object.freeze(['armored_minion', 'pack_leader', 'priest', 'brute', 'zombie', 'boar', 'bee', 'ts_brute', 'ts_wolf']),
     edgeOverlapPool: Object.freeze(['slime', 'ts_warlord']),
     corruptedVariantCount: Object.freeze([2, 3]),
     denCount: Object.freeze([3, 4]),
@@ -369,8 +392,8 @@ export const WORLD_ARC = Object.freeze({
     powerBudget: 14.0,
     tierMultiplier: 8.8,
     safeCoreRadius: 7.0,
-    archetypePool: Object.freeze(['scavenger', 'armored_minion', 'pack_leader', 'priest', 'brute', 'zombie', 'ts_brute', 'ts_warlord']),
-    corruptedPool: Object.freeze(['slime', 'scavenger', 'armored_minion', 'brute', 'zombie', 'ts_warlord']),
+    archetypePool: Object.freeze(['scavenger', 'armored_minion', 'pack_leader', 'priest', 'brute', 'zombie', 'boar', 'bee', 'ts_brute', 'ts_warlord', 'ts_wolf']),
+    corruptedPool: Object.freeze(['slime', 'scavenger', 'armored_minion', 'pack_leader', 'priest', 'brute', 'zombie', 'boar', 'bee', 'ts_warlord', 'ts_wolf']),
     edgeOverlapPool: Object.freeze(['doom_knight', 'abyssal_mage', 'ts_mage']),
     corruptedVariantCount: Object.freeze([3, 4]),
     denCount: Object.freeze([3, 5]),
@@ -425,8 +448,8 @@ export const WORLD_ARC = Object.freeze({
     powerBudget: 24.0,
     tierMultiplier: 13.5,
     safeCoreRadius: 7.2,
-    archetypePool: Object.freeze(['scavenger', 'doom_knight', 'abyssal_mage', 'priest', 'pit_brute', 'ts_warlord', 'ts_mage']),
-    corruptedPool: Object.freeze(['scavenger', 'doom_knight', 'abyssal_mage', 'pit_brute', 'slime', 'ts_mage', 'ts_warlord']),
+    archetypePool: Object.freeze(['scavenger', 'doom_knight', 'abyssal_mage', 'priest', 'pit_brute', 'brute', 'zombie', 'bee', 'boar', 'ts_warlord', 'ts_mage', 'ts_wolf']),
+    corruptedPool: Object.freeze(['scavenger', 'doom_knight', 'abyssal_mage', 'priest', 'pit_brute', 'brute', 'zombie', 'bee', 'boar', 'slime', 'ts_mage', 'ts_warlord', 'ts_wolf']),
     edgeOverlapPool: Object.freeze(['brute', 'zombie', 'hopper']),
     corruptedVariantCount: Object.freeze([4, 5]),
     denCount: Object.freeze([4, 5]),
@@ -474,6 +497,34 @@ export function parseEndlessZoneId(zoneId) {
   return { isEndless: true, ringIndex, mapIndex: ringIndex };
 }
 
+/**
+ * Parses procedural zone IDs: `'endless'`, `'endless_<N>'` (N >= 8), or `'zone_<N>'` (N >= 1).
+ */
+export function parseProceduralZoneId(zoneId) {
+  if (!zoneId || typeof zoneId !== 'string') return null;
+  const endless = parseEndlessZoneId(zoneId);
+  if (endless) {
+    return { kind: 'endless', isEndless: true, ringIndex: endless.ringIndex, mapIndex: endless.mapIndex };
+  }
+  const match = /^zone_(\d+)$/.exec(zoneId);
+  if (!match) return null;
+  const ringIndex = Number(match[1]);
+  if (!Number.isFinite(ringIndex) || ringIndex < 1) return null;
+  return { kind: 'zone', isEndless: ringIndex >= 8, ringIndex, mapIndex: ringIndex };
+}
+
+/**
+ * Resolves the default pluggable base template ID for a given map depth.
+ * Depth 1 uses `prontera_plaza`; every 5 depths uses an outpost / waystation.
+ */
+export function resolveDefaultBaseTemplateId(mapIndex) {
+  const idx = Math.max(1, Math.floor(Number(mapIndex) || 1));
+  if (idx === 1) return 'prontera_plaza';
+  if (idx >= 15 && idx % 5 === 0) return 'abyssal_waystation';
+  if (idx >= 5 && idx % 5 === 0) return 'frontier_outpost';
+  return null;
+}
+
 
 
 function dedupePool(...pools) {
@@ -512,41 +563,70 @@ function blendHex(hexA, hexB, t = 0.4) {
 }
 
 /**
- * Builds a deterministic mixed-biome Outer Ring (Endless Rift) zone definition for `ringIndex >= 8`.
- * @param {number} ringIndex
- * @param {number|string} [seed=1]
- * @returns {Readonly<object>}
+ * Unified procedural zone definition builder driven by `BIOME_DEFS` and
+ * optional pluggable `BASE_TEMPLATES`.
  */
-export function buildEndlessZoneDef(ringIndex, seed = 1) {
-  const idx = Math.max(8, Math.floor(Number(ringIndex) || 8));
-  const rng = createRng(hashSeed(`endless:${idx}:${seed}`));
+export function buildZoneDef({
+  id,
+  mapIndex = 8,
+  biomeId,
+  secondaryBiomeId,
+  seed = 1,
+  baseTemplateId,
+  prevZoneId = null,
+  nextZoneId = null,
+  isEndless,
+  moodOverride,
+  nameOverride,
+  subtitleOverride,
+} = {}) {
+  const idx = Math.max(1, Math.floor(Number(mapIndex) || 1));
+  const endlessFlag = typeof isEndless === 'boolean' ? isEndless : idx >= 8;
+  const rng = createRng(hashSeed(`zone:${id || idx}:${idx}:${seed}`));
 
-  const primaryMood = rng.pick(ENDLESS_BIOMES) || 'hell';
-  const secondaryCandidates = ENDLESS_BIOMES.filter((m) => m !== primaryMood);
-  const secondaryMood = rng.pick(secondaryCandidates) || 'mire';
+  const normalizedPrimaryBiome = biomeId === 'cavern' ? 'caverns' : biomeId;
+  const primaryBiome = normalizedPrimaryBiome && BIOME_DEFS[normalizedPrimaryBiome]
+    ? BIOME_DEFS[normalizedPrimaryBiome]
+    : getBiomeDef(rng.pick(BIOME_ORDER) || 'hell');
+
+  const normalizedSecondaryBiome = secondaryBiomeId === 'cavern' ? 'caverns' : secondaryBiomeId;
+  let secondaryBiome = null;
+  if (normalizedSecondaryBiome && BIOME_DEFS[normalizedSecondaryBiome] && normalizedSecondaryBiome !== primaryBiome.id) {
+    secondaryBiome = BIOME_DEFS[normalizedSecondaryBiome];
+  } else {
+    const candidates = BIOME_ORDER.filter((m) => m !== primaryBiome.id);
+    secondaryBiome = getBiomeDef(rng.pick(candidates) || 'mire');
+  }
+
+  const primaryMood = primaryBiome.id === 'caverns' ? 'cavern' : primaryBiome.mood;
+  const secondaryMood = secondaryBiome.id === 'caverns' ? 'cavern' : secondaryBiome.mood;
 
   const primaryDef = WORLD_ARC[BIOME_TO_ZONE_ID[primaryMood]] || WORLD_ARC.hellforge_depths;
   const secondaryDef = WORLD_ARC[BIOME_TO_ZONE_ID[secondaryMood]] || WORLD_ARC.festering_mire;
 
   const depth = Math.max(0, idx - 7);
-  const recommendedLevel = 26 + depth * 5;
-  const tierMultiplier = Number((13.5 * Math.pow(1.32, depth)).toFixed(3));
-  const powerBudget = Number((24.0 * Math.pow(1.42, depth)).toFixed(3));
+  const recommendedLevel = idx >= 8 ? 26 + depth * 5 : Math.max(1, (idx - 1) * 4 + 1);
+  const tierMultiplier = idx >= 8
+    ? Number((13.5 * Math.pow(1.32, depth)).toFixed(3))
+    : Number(Math.pow(1.52, idx - 1).toFixed(3));
+  const powerBudget = idx >= 8
+    ? Number((24.0 * Math.pow(1.42, depth)).toFixed(3))
+    : Number(Math.pow(1.7, idx - 1).toFixed(3));
 
-  const hellishElites = ['doom_knight', 'abyssal_mage', 'pit_brute'];
+  const hellishElites = idx >= 6 ? ['doom_knight', 'abyssal_mage', 'pit_brute'] : [];
   const archetypePool = dedupePool(
-    primaryDef.archetypePool,
-    secondaryDef.archetypePool,
+    primaryBiome.archetypePool,
+    secondaryBiome.archetypePool,
     hellishElites
   );
   const corruptedPool = dedupePool(
-    primaryDef.corruptedPool,
-    secondaryDef.corruptedPool,
+    primaryBiome.corruptedPool,
+    secondaryBiome.corruptedPool,
     hellishElites
   );
   const edgeOverlapPool = dedupePool(
-    primaryDef.edgeOverlapPool,
-    secondaryDef.edgeOverlapPool,
+    primaryBiome.edgeOverlapPool,
+    secondaryBiome.edgeOverlapPool,
     hellishElites
   );
 
@@ -562,63 +642,111 @@ export function buildEndlessZoneDef(ringIndex, seed = 1) {
     palette[k] = blendHex(cA, cB, blendT);
   }
 
+  const resolvedBaseId = baseTemplateId === undefined
+    ? resolveDefaultBaseTemplateId(idx)
+    : baseTemplateId;
+  const baseTemplate = getBaseTemplate(resolvedBaseId);
+  const safeRadius = baseTemplate ? baseTemplate.safeRadius : 7.2;
+  const zoneId = id || (endlessFlag ? `endless_${idx}` : `zone_${idx}`);
+  const targetNextId = nextZoneId || (endlessFlag ? `endless_${idx + 1}` : `zone_${idx + 1}`);
+
+  const exits = [];
+  if (prevZoneId) {
+    exits.push(Object.freeze({
+      direction: 'S',
+      targetZoneId: prevZoneId,
+      label: `South Rift: Return`,
+      targetSpawn: Object.freeze({ x: 0, y: -83.5 }),
+    }));
+  }
+  exits.push(Object.freeze({
+    direction: 'N',
+    targetZoneId: targetNextId,
+    label: `North Rift: ${endlessFlag ? `Outer Ring ${idx + 1}` : `Depth ${idx + 1}`}`,
+    targetSpawn: Object.freeze({ x: 0, y: 83.5 }),
+  }));
+
   return Object.freeze({
-    id: `endless_${idx}`,
+    id: zoneId,
     ringIndex: idx,
     mapIndex: idx,
-    name: `Outer Ring · Depth ${idx}`,
-    subtitle: `Converged ${primaryMood} & ${secondaryMood} Anomaly`,
-    mood: 'endless',
-    isEndless: true,
+    name: nameOverride || (endlessFlag ? `Outer Ring · Depth ${idx}` : `${primaryBiome.label} · Depth ${idx}`),
+    subtitle: subtitleOverride || `Converged ${primaryMood} & ${secondaryMood} Anomaly`,
+    mood: moodOverride || 'endless',
+    isEndless: endlessFlag,
     primaryMood,
     secondaryMood,
+    biomeId: primaryBiome.id,
+    secondaryBiomeId: secondaryBiome.id,
+    baseTemplateId: baseTemplate ? baseTemplate.id : null,
+    baseTemplate,
+    isWaypoint: Boolean(baseTemplate?.isWaypoint),
     arenaSize: 176,
     halfW: 88,
     halfH: 88,
     defaultSpawn: Object.freeze({ x: 0, y: 83.5 }),
     safeZone: Object.freeze({
-      type: 'forward_camp',
-      kind: 'forward_camp',
+      type: baseTemplate ? (baseTemplate.combatEnabled ? 'forward_camp' : 'sanctuary') : 'forward_camp',
+      kind: baseTemplate ? (baseTemplate.combatEnabled ? 'forward_camp' : 'sanctuary') : 'forward_camp',
       x: 0,
       y: 83.5,
-      radius: 7.2,
-      label: 'Forward Camp',
+      radius: safeRadius,
+      label: baseTemplate ? baseTemplate.label : 'Forward Camp',
     }),
-    entryCamp: Object.freeze({ x: 0, y: 83.5, radius: 7.2 }),
+    entryCamp: Object.freeze({ x: 0, y: 83.5, radius: safeRadius }),
     wavesEnabled: false,
     recommendedLevel,
     powerBudget,
     tierMultiplier,
-    safeCoreRadius: 7.2,
+    safeCoreRadius: safeRadius,
     archetypePool,
     corruptedPool,
     edgeOverlapPool,
     corruptedVariantCount: Object.freeze([4, 5]),
     denCount: Object.freeze([4, 5]),
     candidateBossSpots: 4,
-    bossArchetypeId: 'boss_monarch',
-    exits: Object.freeze([
-      Object.freeze({
-        direction: 'N',
-        targetZoneId: `endless_${idx + 1}`,
-        label: `North Rift: Outer Ring ${idx + 1}`,
-        targetSpawn: Object.freeze({ x: 0, y: 83.5 }),
-      }),
-    ]),
+    bossArchetypeId: primaryBiome.bossArchetypeId || 'boss_monarch',
+    preferredVariants: primaryBiome.preferredVariants,
+    exits: Object.freeze(exits),
     palette: Object.freeze(palette),
   });
 }
 
 /**
- * Resolves a zone ID (including legacy aliases and endless_8+) to its WorldArcDef.
+ * Builds a deterministic mixed-biome Outer Ring (Endless Rift) zone definition for `ringIndex >= 8`.
+ * @param {number} ringIndex
+ * @param {number|string} [seed=1]
+ * @returns {Readonly<object>}
+ */
+export function buildEndlessZoneDef(ringIndex, seed = 1) {
+  const idx = Math.max(8, Math.floor(Number(ringIndex) || 8));
+  return buildZoneDef({
+    id: `endless_${idx}`,
+    mapIndex: idx,
+    seed,
+    isEndless: true,
+    moodOverride: 'endless',
+    nextZoneId: `endless_${idx + 1}`,
+  });
+}
+
+/**
+ * Resolves a zone ID (including legacy aliases, endless_8+, and zone_1+) to its WorldArcDef.
  * @param {string} zoneId
  * @param {number|string} [seed=1]
  * @returns {Readonly<object>}
  */
 export function getWorldArcDef(zoneId, seed = 1) {
-  const endless = parseEndlessZoneId(zoneId);
-  if (endless) {
-    return buildEndlessZoneDef(endless.ringIndex, seed);
+  const parsed = parseProceduralZoneId(zoneId);
+  if (parsed?.kind === 'endless') {
+    return buildEndlessZoneDef(parsed.ringIndex, seed);
+  }
+  if (parsed?.kind === 'zone') {
+    return buildZoneDef({
+      id: `zone_${parsed.ringIndex}`,
+      mapIndex: parsed.ringIndex,
+      seed,
+    });
   }
   const canonical = ZONE_ID_ALIASES[zoneId] || zoneId;
   return WORLD_ARC[canonical] || WORLD_ARC[WORLD_ARC_ORDER[0]];

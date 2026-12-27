@@ -46,6 +46,49 @@ import pitBruteUrl from '../../assets/sprites/enemies/pit_brute.png';
 import bossMonarchUrl from '../../assets/sprites/enemies/boss_monarch.png';
 import golemUrl from '../../assets/sprites/enemies/golem.png';
 import wraithUrl from '../../assets/sprites/enemies/wraith.png';
+import beeCorruptUrl from '../../assets/sprites/enemies/bee_corrupt.webp';
+import beeCorrupt2Url from '../../assets/sprites/enemies/bee_corrupt2.webp';
+import beeMorphUrl from '../../assets/sprites/enemies/bee_morph.webp';
+import boarCorruptUrl from '../../assets/sprites/enemies/boar_corrupt.webp';
+import boarMorphUrl from '../../assets/sprites/enemies/boar_morph.webp';
+import bruteCorruptUrl from '../../assets/sprites/enemies/brute_corrupt.webp';
+import bruteBlightUrl from '../../assets/sprites/enemies/brute_blight.webp';
+import bruteIceUrl from '../../assets/sprites/enemies/brute_ice.webp';
+import monarchCorruptUrl from '../../assets/sprites/enemies/monarch_corrupt.webp';
+import monarchBlightUrl from '../../assets/sprites/enemies/monarch_blight.webp';
+import monarchIceUrl from '../../assets/sprites/enemies/monarch_ice.webp';
+import doomKnightCorruptUrl from '../../assets/sprites/enemies/doom_knight_corrupt.webp';
+import hellHoundCorruptUrl from '../../assets/sprites/enemies/hell_hound_corrupt.webp';
+import hellHoundCorrupt2Url from '../../assets/sprites/enemies/hell_hound_corrupt2.webp';
+import hellHoundMorphUrl from '../../assets/sprites/enemies/hell_hound_morph.webp';
+import packLeaderCorruptUrl from '../../assets/sprites/enemies/pack_leader_corrupt.webp';
+import priestCorruptUrl from '../../assets/sprites/enemies/priest_corrupt.webp';
+import priestCorrupt2Url from '../../assets/sprites/enemies/priest_corrupt2.webp';
+import priestCorrupt3Url from '../../assets/sprites/enemies/priest_corrupt3.webp';
+import priestMorphUrl from '../../assets/sprites/enemies/priest_morph.webp';
+import wolfCorruptUrl from '../../assets/sprites/enemies/wolf_corrupt.webp';
+import wolfCorrupt2Url from '../../assets/sprites/enemies/wolf_corrupt2.webp';
+import wolfMorphUrl from '../../assets/sprites/enemies/wolf_morph.webp';
+import zombieCorruptUrl from '../../assets/sprites/enemies/zombie_corrupt.webp';
+import zombieBlightUrl from '../../assets/sprites/enemies/zombie_blight.webp';
+import zombieIceUrl from '../../assets/sprites/enemies/zombie_ice.webp';
+import zombieCorrupt2Url from '../../assets/sprites/enemies/zombie_corrupt2.webp';
+import pigBeltedUrl from '../../assets/sprites/enemies/pig_belted.webp';
+import pigBeltedBruisedUrl from '../../assets/sprites/enemies/pig_belted_bruised.webp';
+import pigBeltedCorruptUrl from '../../assets/sprites/enemies/pig_belted_corrupt.webp';
+import pigBeltedCorrupt2Url from '../../assets/sprites/enemies/pig_belted_corrupt2.webp';
+import pigSpottedUrl from '../../assets/sprites/enemies/pig_spotted.webp';
+import pigSpottedBruisedUrl from '../../assets/sprites/enemies/pig_spotted_bruised.webp';
+import pigSpottedCorruptUrl from '../../assets/sprites/enemies/pig_spotted_corrupt.webp';
+import pigSpottedCorrupt2Url from '../../assets/sprites/enemies/pig_spotted_corrupt2.webp';
+import pigSproutUrl from '../../assets/sprites/enemies/pig_sprout.webp';
+import pigSproutBruisedUrl from '../../assets/sprites/enemies/pig_sprout_bruised.webp';
+import pigSproutCorruptUrl from '../../assets/sprites/enemies/pig_sprout_corrupt.webp';
+import pigSproutCorrupt2Url from '../../assets/sprites/enemies/pig_sprout_corrupt2.webp';
+import pigTeacupUrl from '../../assets/sprites/enemies/pig_teacup.webp';
+import pigTeacupBruisedUrl from '../../assets/sprites/enemies/pig_teacup_bruised.webp';
+import pigTeacupCorruptUrl from '../../assets/sprites/enemies/pig_teacup_corrupt.webp';
+import pigTeacupCorrupt2Url from '../../assets/sprites/enemies/pig_teacup_corrupt2.webp';
 
 const OUTLINE = '#1b141a';
 
@@ -66,6 +109,22 @@ export const ENEMY_HEIGHT_TABLE_M = Object.freeze({
 
   // Early Beasts (1.15m – 1.45m)
   boar: 1.22,
+  pig_belted: 1.48,
+  pig_belted_bruised: 1.48,
+  pig_belted_corrupt: 1.54,
+  pig_belted_corrupt2: 1.62,
+  pig_spotted: 1.18,
+  pig_spotted_bruised: 1.18,
+  pig_spotted_corrupt: 1.24,
+  pig_spotted_corrupt2: 1.30,
+  pig_sprout: 0.94,
+  pig_sprout_bruised: 0.94,
+  pig_sprout_corrupt: 1.00,
+  pig_sprout_corrupt2: 1.06,
+  pig_teacup: 0.82,
+  pig_teacup_bruised: 0.82,
+  pig_teacup_corrupt: 0.88,
+  pig_teacup_corrupt2: 0.94,
   possessed_blighted_gel: 1.28,
   ts_wolf: 1.22,
 
@@ -545,6 +604,49 @@ const ENEMY_SPRITE_URLS = Object.freeze({
   golem: golemUrl,
   wraith: wraithUrl,
   wolf: tsWolfUrl,
+  bee_corrupt: beeCorruptUrl,
+  bee_corrupt2: beeCorrupt2Url,
+  bee_morph: beeMorphUrl,
+  boar_corrupt: boarCorruptUrl,
+  boar_morph: boarMorphUrl,
+  brute_corrupt: bruteCorruptUrl,
+  brute_blight: bruteBlightUrl,
+  brute_ice: bruteIceUrl,
+  monarch_corrupt: monarchCorruptUrl,
+  monarch_blight: monarchBlightUrl,
+  monarch_ice: monarchIceUrl,
+  doom_knight_corrupt: doomKnightCorruptUrl,
+  hell_hound_corrupt: hellHoundCorruptUrl,
+  hell_hound_corrupt2: hellHoundCorrupt2Url,
+  hell_hound_morph: hellHoundMorphUrl,
+  pack_leader_corrupt: packLeaderCorruptUrl,
+  priest_corrupt: priestCorruptUrl,
+  priest_corrupt2: priestCorrupt2Url,
+  priest_corrupt3: priestCorrupt3Url,
+  priest_morph: priestMorphUrl,
+  wolf_corrupt: wolfCorruptUrl,
+  wolf_corrupt2: wolfCorrupt2Url,
+  wolf_morph: wolfMorphUrl,
+  zombie_corrupt: zombieCorruptUrl,
+  zombie_blight: zombieBlightUrl,
+  zombie_ice: zombieIceUrl,
+  zombie_corrupt2: zombieCorrupt2Url,
+  pig_belted: pigBeltedUrl,
+  pig_belted_bruised: pigBeltedBruisedUrl,
+  pig_belted_corrupt: pigBeltedCorruptUrl,
+  pig_belted_corrupt2: pigBeltedCorrupt2Url,
+  pig_spotted: pigSpottedUrl,
+  pig_spotted_bruised: pigSpottedBruisedUrl,
+  pig_spotted_corrupt: pigSpottedCorruptUrl,
+  pig_spotted_corrupt2: pigSpottedCorrupt2Url,
+  pig_sprout: pigSproutUrl,
+  pig_sprout_bruised: pigSproutBruisedUrl,
+  pig_sprout_corrupt: pigSproutCorruptUrl,
+  pig_sprout_corrupt2: pigSproutCorrupt2Url,
+  pig_teacup: pigTeacupUrl,
+  pig_teacup_bruised: pigTeacupBruisedUrl,
+  pig_teacup_corrupt: pigTeacupCorruptUrl,
+  pig_teacup_corrupt2: pigTeacupCorrupt2Url,
 });
 
 const BESPOKE_STAGE_KEYS = new Set([
@@ -557,6 +659,49 @@ const BESPOKE_STAGE_KEYS = new Set([
   'possessed_blighted_gel',
   'demonic_slug',
   'hell_hound',
+  'bee_corrupt',
+  'bee_corrupt2',
+  'bee_morph',
+  'boar_corrupt',
+  'boar_morph',
+  'brute_corrupt',
+  'brute_blight',
+  'brute_ice',
+  'monarch_corrupt',
+  'monarch_blight',
+  'monarch_ice',
+  'doom_knight_corrupt',
+  'hell_hound_corrupt',
+  'hell_hound_corrupt2',
+  'hell_hound_morph',
+  'pack_leader_corrupt',
+  'priest_corrupt',
+  'priest_corrupt2',
+  'priest_corrupt3',
+  'priest_morph',
+  'wolf_corrupt',
+  'wolf_corrupt2',
+  'wolf_morph',
+  'zombie_corrupt',
+  'zombie_blight',
+  'zombie_ice',
+  'zombie_corrupt2',
+  'pig_belted',
+  'pig_belted_bruised',
+  'pig_belted_corrupt',
+  'pig_belted_corrupt2',
+  'pig_spotted',
+  'pig_spotted_bruised',
+  'pig_spotted_corrupt',
+  'pig_spotted_corrupt2',
+  'pig_sprout',
+  'pig_sprout_bruised',
+  'pig_sprout_corrupt',
+  'pig_sprout_corrupt2',
+  'pig_teacup',
+  'pig_teacup_bruised',
+  'pig_teacup_corrupt',
+  'pig_teacup_corrupt2',
 ]);
 
 const FLOATING_ENEMY_KEYS = new Set([
@@ -757,9 +902,10 @@ function resolveTintVariant(spriteKey, norm) {
 }
 
 function resolveExternalSprite(norm, enemy) {
+  const hasBespokeEnemyKey = Boolean(ENEMY_SPRITE_URLS[norm.spriteKey] && !TOWERSHIT_SPRITE_URLS[norm.spriteKey]);
   const tsKey = TOWERSHIT_SPRITE_URLS[norm.spriteKey]
     ? norm.spriteKey
-    : TOWERSHIT_SPRITE_URLS[norm.archetype]
+    : (!hasBespokeEnemyKey && TOWERSHIT_SPRITE_URLS[norm.archetype])
       ? norm.archetype
       : null;
 

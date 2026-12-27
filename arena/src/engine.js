@@ -1644,10 +1644,18 @@ export class ArenaEngine {
 
     this.exitCooldown = 1.0;
     if (!alreadyCleared) {
-      this.respawnZoneSpawners();
+      if (denZone.isSecretPigDen) {
+        this._spawnSecretPigPasture(denZone);
+      } else {
+        this.respawnZoneSpawners();
+      }
     }
     this.callbacks.onBanner?.(
-      alreadyCleared ? `${denZone.name.toUpperCase()} (CLEARED)` : `ENTERED ${denZone.name.toUpperCase()}!`
+      alreadyCleared
+        ? `${denZone.name.toUpperCase()} (CLEARED)`
+        : denZone.isSecretPigDen
+          ? 'SECRET DEN: THE PIG PASTURE!'
+          : `ENTERED ${denZone.name.toUpperCase()}!`
     );
     this.callbacks.onZoneChange?.(denZone);
     this._requestHudUpdate();
@@ -6236,6 +6244,35 @@ export class ArenaEngine {
 
     // Apply surrounding +ATK / +HP aura modifiers from aura-modified enemies
     applyEnemyAuras(this.enemies, dt);
+    const pigAuraSources = [];
+    for (let i = 0; i < this.enemies.length; i++) {
+      const e = this.enemies[i];
+      if (e && e.hp > 0 && e.pigPentagramAura) pigAuraSources.push(e);
+    }
+    if (pigAuraSources.length > 0) {
+      for (let i = 0; i < this.enemies.length; i++) {
+        const ally = this.enemies[i];
+        if (!ally || ally.hp <= 0 || !ally.isSecretPig) continue;
+        let buffed = false;
+        for (let j = 0; j < pigAuraSources.length; j++) {
+          const src = pigAuraSources[j];
+          const r = src.pigAuraRadius || 6.0;
+          const dx = ally.x - src.x;
+          const dy = ally.y - src.y;
+          if (dx * dx + dy * dy <= r * r) {
+            buffed = true;
+            break;
+          }
+        }
+        if (buffed) {
+          ally.pigAuraBuffTimer = 0.35;
+          ally.auraBuffs = ally.auraBuffs || { atkMult: 1, maxHpMult: 1, regenPct: 0 };
+          ally.auraBuffs.atkMult = Math.max(ally.auraBuffs.atkMult || 1, 1.25);
+        } else if (ally.pigAuraBuffTimer > 0) {
+          ally.pigAuraBuffTimer = Math.max(0, ally.pigAuraBuffTimer - dt);
+        }
+      }
+    }
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
       if (!e || e.hp <= 0) continue;
@@ -7016,8 +7053,147 @@ export class ArenaEngine {
     return { dmg, isCrit };
   }
 
+  _createSecretPigEntity(species, x, y, tierMult) {
+    const isBelted = species === 'belted';
+    const isSprout = species === 'sprout';
+    const isTeacup = species === 'teacup';
+    const safe = this._resolveObstacles(x, y, isBelted ? 0.56 : 0.44);
+    const baseMaxHp = Math.round((isBelted ? 145 : isSprout ? 62 : isTeacup ? 54 : 88) * tierMult);
+    const baseAtk = Math.round((isBelted ? 18 : isSprout ? 10 : isTeacup ? 9 : 13) * Math.max(1, tierMult * 0.72));
+    const baseDef = Math.round((isBelted ? 6 : 3) * Math.max(1, tierMult * 0.5));
+    const baseSpeed = isBelted ? 1.85 : isTeacup ? 2.55 : isSprout ? 2.2 : 2.1;
+    const pretty = species.charAt(0).toUpperCase() + species.slice(1);
+    return {
+      id: `pig_${species}_${Math.random().toString(36).slice(2, 9)}`,
+      name: isBelted ? 'Belted Boar Lead' : `${pretty} Pig`,
+      archetype: `pig_${species}`,
+      spriteKey: `pig_${species}`,
+      variant: 'base',
+      tags: isBelted ? 'pig leader melee heavy' : 'pig pack melee',
+      isSecretPig: true,
+      pigSpecies: species,
+      pigPhase: 0,
+      pigPentagramAura: false,
+      pigAuraRadius: 0,
+      pigAuraBuffTimer: 0,
+      isBoss: false,
+      modifiers: [],
+      modifierLabels: [],
+      auraBuffs: { atkMult: 1, maxHpMult: 1, regenPct: 0 },
+      x: safe.x,
+      y: safe.y,
+      vx: 0,
+      vy: 0,
+      flip: false,
+      hp: baseMaxHp,
+      maxHp: baseMaxHp,
+      baseMaxHp,
+      atk: baseAtk,
+      baseAtk,
+      def: baseDef,
+      baseDef,
+      speed: baseSpeed,
+      baseSpeed,
+      crit: isBelted ? 0.14 : 0.08,
+      scale: isBelted ? 1.18 : isSprout ? 0.94 : isTeacup ? 0.85 : 1.0,
+      xpValue: isBelted ? 80 : 38,
+      behavior: 'melee',
+      procs: [],
+      auras: [],
+      attackCd: 0.4 + Math.random() * 0.4,
+      hitFlash: 0,
+      lungeTimer: 0,
+      lungeX: 0,
+      lungeY: 0,
+      walkPhase: Math.random() * 6,
+      auraTick: 0,
+      burnTimer: 0,
+      poisonTimer: 0,
+      chillTimer: 0,
+      bleedTimer: 0,
+      rootTimer: 0,
+      stunTimer: 0,
+      shredTimer: 0,
+      weakenTimer: 0,
+      dotTick: 0,
+    };
+  }
+
+  _spawnSecretPigPasture(denZone) {
+    const tierMult = Math.max(1, Number(denZone?.tierMultiplier) || 1);
+    const packAnchors = [
+      { x: -9.5, y: -7.5 },
+      { x: 9.5, y: -6.5 },
+      { x: 0.0, y: -11.0 },
+    ];
+    for (const anchor of packAnchors) {
+      const beltedCount = Math.random() < 0.5 ? 1 : 2;
+      for (let i = 0; i < beltedCount; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 0.8 + Math.random() * 1.1;
+        this.enemies.push(this._createSecretPigEntity('belted', anchor.x + Math.cos(a) * r, anchor.y + Math.sin(a) * r, tierMult));
+      }
+      const spottedCount = 3 + Math.floor(Math.random() * 5); // 3–7 per pack
+      for (let i = 0; i < spottedCount; i++) {
+        const a = (i / spottedCount) * Math.PI * 2 + Math.random() * 0.4;
+        const r = 1.6 + Math.random() * 2.2;
+        this.enemies.push(this._createSecretPigEntity('spotted', anchor.x + Math.cos(a) * r, anchor.y + Math.sin(a) * r, tierMult));
+      }
+    }
+    const sproutCount = 3 + Math.floor(Math.random() * 3); // 3–5 sprinkled
+    for (let i = 0; i < sproutCount; i++) {
+      const x = (Math.random() - 0.5) * 28;
+      const y = -13 + Math.random() * 20;
+      this.enemies.push(this._createSecretPigEntity('sprout', x, y, tierMult));
+    }
+    const teacupCount = 3 + Math.floor(Math.random() * 3); // 3–5 sprinkled
+    for (let i = 0; i < teacupCount; i++) {
+      const x = (Math.random() - 0.5) * 28;
+      const y = -13 + Math.random() * 20;
+      this.enemies.push(this._createSecretPigEntity('teacup', x, y, tierMult));
+    }
+  }
+
   _killEnemy(index) {
     const e = this.enemies[index];
+    if (e?.isSecretPig && (e.pigPhase || 0) < 3) {
+      e.pigPhase = (e.pigPhase || 0) + 1;
+      const phaseSuffix = e.pigPhase === 1 ? 'bruised' : e.pigPhase === 2 ? 'corrupt' : 'corrupt2';
+      const hpMult = e.pigPhase === 1 ? 1.15 : e.pigPhase === 2 ? 1.45 : 1.85;
+      const atkMult = e.pigPhase === 1 ? 1.15 : e.pigPhase === 2 ? 1.4 : 1.75;
+      const spdMult = e.pigPhase === 1 ? 1.06 : e.pigPhase === 2 ? 1.16 : 1.26;
+      e.spriteKey = `pig_${e.pigSpecies}_${phaseSuffix}`;
+      e.variant = e.pigPhase >= 2 ? 'abyss' : 'base';
+      e.maxHp = Math.max(1, Math.round((e.baseMaxHp || e.maxHp) * hpMult));
+      e.hp = e.maxHp;
+      e.atk = Math.max(1, Math.round((e.baseAtk || e.atk) * atkMult));
+      e.speed = Number(((e.baseSpeed || e.speed) * spdMult).toFixed(2));
+      e.hitFlash = 0.28;
+      if (e.pigSpecies === 'belted' && e.pigPhase >= 2) {
+        e.pigPentagramAura = true;
+        e.pigAuraRadius = e.pigPhase >= 3 ? 7.2 : 6.0;
+      }
+      const label = e.pigPhase === 1 ? 'BRUISED!' : e.pigPhase === 2 ? 'CORRUPTED!' : 'ABYSSAL SWINE!';
+      const col = e.pigPhase === 1 ? '#fb923c' : e.pigPhase === 2 ? '#c084fc' : '#ef4444';
+      this._addFloatText(e.x, e.y - 0.85, label, col);
+      this._spawnRing(e.x, e.y, e.pigSpecies === 'belted' && e.pigPhase >= 2 ? e.pigAuraRadius : 1.4, col, 0.48);
+      for (let i = 0; i < 14; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 1.6 + Math.random() * 3.0;
+        this.particles.push({
+          x: e.x,
+          y: e.y,
+          z: 0.25 + Math.random() * 0.4,
+          vx: Math.cos(a) * spd,
+          vy: Math.sin(a) * spd,
+          vz: 2.0 + Math.random() * 2.8,
+          color: col,
+          life: 0.45 + Math.random() * 0.2,
+        });
+      }
+      this._requestHudUpdate();
+      return;
+    }
     this.enemies.splice(index, 1);
     this.kills++;
     const colors = sampleSpriteColors(e.spriteKey, e.variant, 8);
@@ -7036,7 +7212,16 @@ export class ArenaEngine {
       });
     }
     this._addCorpse(e.x, e.y);
-    if (Math.random() < 0.45) {
+    if (e.isSecretPig) {
+      const drop = generateRandomDrop(
+        this.player.level,
+        this.classId,
+        'rare',
+        this.scannedTemplates,
+        this.currentZone?.mapIndex ?? null
+      );
+      this._spawnLootDrop(drop, e.x, e.y);
+    } else if (Math.random() < 0.45) {
       const drop = generateRandomDrop(
         this.player.level,
         this.classId,
@@ -8218,6 +8403,52 @@ export class ArenaEngine {
   }
 
   _renderGroundZones(ctx) {
+    // Belted Pig corrupt/corrupt2 ground pentagram AoE buff rings
+    for (const e of this.enemies) {
+      if (!e || e.hp <= 0 || !e.pigPentagramAura) continue;
+      if (!this._isInViewport(e.x, e.y, 260, 220)) continue;
+      const sc = this.worldToScreen(e.x, e.y);
+      const rWorld = e.pigAuraRadius || 6.0;
+      const rx = rWorld * 22;
+      const ry = rx * 0.5;
+      const pulse = 0.78 + Math.sin(this.time * 4.2 + e.x) * 0.16;
+      const strokeCol = (e.pigPhase || 0) >= 3 ? '#ef4444' : '#c084fc';
+      const fillCol = (e.pigPhase || 0) >= 3 ? 'rgba(239, 68, 68, 0.10)' : 'rgba(192, 132, 252, 0.10)';
+      ctx.save();
+      ctx.translate(sc.x, sc.y);
+      ctx.scale(1, ry / Math.max(1, rx));
+      ctx.globalAlpha = pulse;
+      ctx.fillStyle = fillCol;
+      ctx.beginPath();
+      ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, rx * 0.88, 0, Math.PI * 2);
+      ctx.stroke();
+      // 5-pointed pentagram star inscribed in inner ring
+      const starR = rx * 0.86;
+      const rot = this.time * 0.25;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      for (let i = 0; i <= 5; i++) {
+        const idx = (i * 2) % 5;
+        const ang = rot - Math.PI / 2 + (idx / 5) * Math.PI * 2;
+        const px = Math.cos(ang) * starR;
+        const py = Math.sin(ang) * starR;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.restore();
+    }
+
     // Earthshatter squiggly/scraggly branching ground cracks
     for (const w of this.groundWedges) {
       const alpha = Math.max(0, Math.min(1, (w.life / w.maxLife) * 1.4));
