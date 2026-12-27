@@ -170,8 +170,11 @@ const CORPSE_DECAY_SEC = 15.0;
 export class ArenaEngine {
   constructor(canvas, callbacks) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d');
+    this.ctx = canvas.getContext('2d', { alpha: false });
     this.callbacks = callbacks;
+    this._hudDirty = false;
+    this._lastHudFlushTs = 0;
+    this._drawables = [];
 
     this.paused = false;
     this.gameOver = false;
@@ -358,7 +361,7 @@ export class ArenaEngine {
     }
     this._syncClassCompanion(false);
     this.callbacks.onBanner?.(`CLASS: ${CLASS_DEFS[classId].name.toUpperCase()}`);
-    this.callbacks.onHudUpdate?.();
+    this._requestHudUpdate();
   }
 
   getRangerPet() {
@@ -371,7 +374,7 @@ export class ArenaEngine {
     if (this.classId === 'ranger') {
       this._syncClassCompanion(true);
       this.callbacks.onBanner?.(`COMPANION: ${this.partnerDef?.name?.toUpperCase() || petKey.toUpperCase()}`);
-      this.callbacks.onHudUpdate?.();
+      this._requestHudUpdate();
     }
   }
 
@@ -385,7 +388,7 @@ export class ArenaEngine {
     if (this.player && this.classId === 'warrior') {
       this.player.skillCds = [0, 0, 0, 0];
     }
-    this.callbacks.onHudUpdate?.();
+    this._requestHudUpdate();
     return [...this.warriorLoadout];
   }
 
@@ -410,7 +413,7 @@ export class ArenaEngine {
         this._syncPartnerStats(false);
       }
     }
-    this.callbacks.onHudUpdate?.();
+    this._requestHudUpdate();
     return [...this.rangerLoadout];
   }
 
@@ -432,7 +435,7 @@ export class ArenaEngine {
     if (this.player && this.classId === 'witch') {
       this.player.skillCds = [0, 0, 0, 0];
     }
-    this.callbacks.onHudUpdate?.();
+    this._requestHudUpdate();
     return [...this.witchLoadout];
   }
 
@@ -501,7 +504,7 @@ export class ArenaEngine {
         ? 'CONTROLS: CLICK-MOVE / POINT-ATTACK'
         : 'CONTROLS: WASD MOVEMENT'
     );
-    this.callbacks.onHudUpdate?.();
+    this._requestHudUpdate();
   }
 
   toggleControlMode() {
@@ -629,7 +632,7 @@ export class ArenaEngine {
           this.gold = res.gold;
           this.recomputePlayerStats(false);
         }
-        this.callbacks.onHudUpdate?.();
+        this._requestHudUpdate();
         this.callbacks.onServiceUpdate?.(res, this.activeServiceSession);
         return res;
       }
@@ -643,7 +646,7 @@ export class ArenaEngine {
           this.bag = res.bag;
           this.gold += res.goldGained || 0;
         }
-        this.callbacks.onHudUpdate?.();
+        this._requestHudUpdate();
         this.callbacks.onServiceUpdate?.(res, this.activeServiceSession);
         return res;
       }
@@ -663,7 +666,7 @@ export class ArenaEngine {
             this.recomputePlayerStats(false);
           }
         }
-        this.callbacks.onHudUpdate?.();
+        this._requestHudUpdate();
         this.callbacks.onServiceUpdate?.(res, this.activeServiceSession);
         return res;
       }
@@ -681,7 +684,7 @@ export class ArenaEngine {
           this.gold = res.gold;
           this.bag = res.bag;
         }
-        this.callbacks.onHudUpdate?.();
+        this._requestHudUpdate();
         this.callbacks.onServiceUpdate?.(res, this.activeServiceSession);
         return res;
       }
@@ -697,7 +700,7 @@ export class ArenaEngine {
           this.gold = res.gold;
           this.bag = res.bag;
         }
-        this.callbacks.onHudUpdate?.();
+        this._requestHudUpdate();
         this.callbacks.onServiceUpdate?.(res, this.activeServiceSession);
         return res;
       }
@@ -711,7 +714,7 @@ export class ArenaEngine {
     if (this.progressionState) {
       this.progressionState.mode = this.progressionMode ? 'live' : 'sandbox';
     }
-    this.callbacks.onHudUpdate?.();
+    this._requestHudUpdate();
   }
 
   getProgressionState() {
@@ -852,7 +855,7 @@ export class ArenaEngine {
     if (this.currentZone?.wavesEnabled) {
       this._startWave(1);
     }
-    this.callbacks.onHudUpdate?.();
+    this._requestHudUpdate();
   }
 
   // --- Zone & Sandbox Map Methods ---
@@ -902,7 +905,7 @@ export class ArenaEngine {
     const gate = canEnterZone(this.progressionState, resolvedId, targetZoneArc?.ringIndex ?? targetZoneArc?.mapIndex);
     if (!gate.allowed) {
       this.callbacks.onBanner?.(gate.reason || 'Zone locked in Live Mode.');
-      this.callbacks.onHudUpdate?.();
+      this._requestHudUpdate();
       return false;
     }
 
@@ -1012,7 +1015,7 @@ export class ArenaEngine {
 
     this.callbacks.onBanner?.(zone.name.toUpperCase());
     this.callbacks.onZoneChange?.(zone);
-    this.callbacks.onHudUpdate?.();
+    this._requestHudUpdate();
     return true;
   }
 
@@ -1352,7 +1355,7 @@ export class ArenaEngine {
       alreadyCleared ? `${denZone.name.toUpperCase()} (CLEARED)` : `ENTERED ${denZone.name.toUpperCase()}!`
     );
     this.callbacks.onZoneChange?.(denZone);
-    this.callbacks.onHudUpdate?.();
+    this._requestHudUpdate();
     return true;
   }
 
@@ -1555,7 +1558,11 @@ export class ArenaEngine {
       );
       this._spawnLootDrop(drop, sec.x, sec.y);
     }
-    this.callbacks.onHudUpdate?.();
+    this._requestHudUpdate();
+  }
+
+  _requestHudUpdate() {
+    this._hudDirty = true;
   }
 
   start() {
@@ -1570,6 +1577,11 @@ export class ArenaEngine {
           this.update(dt);
         }
         this.render();
+        if (this._hudDirty && (ts - this._lastHudFlushTs >= 66 || this.paused || this.gameOver)) {
+          this._hudDirty = false;
+          this._lastHudFlushTs = ts;
+          this.callbacks.onHudUpdate?.();
+        }
       } catch (err) {
         if (ts - lastLoopErrorLogTs > 2000) {
           lastLoopErrorLogTs = ts;
@@ -1591,14 +1603,14 @@ export class ArenaEngine {
     if (!this.partnerDef) {
       this.partnerUnlocked = false;
       this.partner = null;
-      this.callbacks.onHudUpdate?.();
+      this._requestHudUpdate();
       return;
     }
     if (enabled && !this.partnerUnlocked) {
       this.partnerUnlocked = true;
       this._spawnPartnerEntity();
       this.callbacks.onBanner?.(`COMPANION ACTIVE: ${this.partnerDef.name.toUpperCase()}`);
-      this.callbacks.onHudUpdate?.();
+      this._requestHudUpdate();
     }
   }
 
@@ -1694,7 +1706,7 @@ export class ArenaEngine {
     if (prev) this.bag.unshift(prev);
     this.equipment[item.slot] = item;
     this.recomputePlayerStats(false);
-    this.callbacks.onHudUpdate?.();
+    this._requestHudUpdate();
     return { ok: true };
   }
 
@@ -1704,7 +1716,7 @@ export class ArenaEngine {
     this.equipment[slot] = null;
     mergeOrAddBagItem(this.bag, cur);
     this.recomputePlayerStats(false);
-    this.callbacks.onHudUpdate?.();
+    this._requestHudUpdate();
     return true;
   }
 
@@ -1749,7 +1761,7 @@ export class ArenaEngine {
       this.callbacks.onBanner?.(`GEAR BROKEN: ${wear.brokenSlots.join(', ')} — Repair at Blacksmith`);
     }
     if (wear.brokenSlots.length > 0 || wear.wornSlots.length > 0) {
-      this.callbacks.onHudUpdate?.();
+      this._requestHudUpdate();
     }
   }
 
@@ -1786,7 +1798,7 @@ export class ArenaEngine {
       this.callbacks.onBanner?.('WAYSTONE: RETURNED TO CAMP');
     }
 
-    this.callbacks.onHudUpdate?.();
+    this._requestHudUpdate();
     return true;
   }
 
@@ -2071,7 +2083,7 @@ export class ArenaEngine {
       this.callbacks.onBanner?.(`WAVE ${waveNum} INCOMING!`);
     }
 
-    this.callbacks.onHudUpdate?.();
+    this._requestHudUpdate();
   }
 
   // --- Modular Skill & Motion Execution ---
@@ -3673,7 +3685,7 @@ export class ArenaEngine {
     }
     for (const ev of res.events) {
       if (ev.type === 'tome_heal' || ev.type === 'tome_bubble' || ev.type === 'tome_ward') {
-        this.callbacks.onHudUpdate?.();
+        this._requestHudUpdate();
       }
     }
   }
@@ -3833,7 +3845,7 @@ export class ArenaEngine {
         this._spawnRing(0, 0, 2.8, '#f5c542', 0.65);
         this._addFloatText(p.x, p.y - 1.1, `DEN CLEARED! +${goldGain}G`, '#f5c542');
         this.callbacks.onBanner?.('DEN CLEARED! RETURN PORTAL OPEN');
-        this.callbacks.onHudUpdate?.();
+        this._requestHudUpdate();
       }
     } else {
       let closestDen = null;
@@ -4457,7 +4469,7 @@ export class ArenaEngine {
     this._spawnParticles(drop.x, drop.y, rar.color, 8);
     const qtyText = drop.item.stackable && drop.item.count > 1 ? ` x${drop.item.count}` : '';
     this._addFloatText(drop.x, drop.y - 0.5, `+ ${drop.item.name}${qtyText}`, rar.color);
-    this.callbacks.onHudUpdate?.();
+    this._requestHudUpdate();
   }
 
   _updateCorpses(dt) {
@@ -4617,7 +4629,7 @@ export class ArenaEngine {
         this.callbacks.onBanner?.(`RING ${unlock.unlockedRingIndex} UNLOCKED: ${nextArc.name.toUpperCase()}!`);
       }
     }
-    this.callbacks.onHudUpdate?.();
+    this._requestHudUpdate();
   }
 
   _damageAlly(target, rawDmg, kbX, kbY, customTag = null, attacker = null) {
@@ -4908,7 +4920,7 @@ export class ArenaEngine {
       } else {
         this.callbacks.onBanner?.(`LEVEL ${p.level} REACHED!`);
       }
-      this.callbacks.onHudUpdate?.();
+      this._requestHudUpdate();
     }
   }
 
@@ -5918,8 +5930,11 @@ export class ArenaEngine {
 
   _hitTestNpc(screenX, screenY) {
     if (!this.npcs?.length) return null;
-    const sorted = [...this.npcs].sort((a, b) => (b.x + b.y) - (a.x + a.y));
-    for (const npc of sorted) {
+    let best = null;
+    let bestDepth = -Infinity;
+    for (const npc of this.npcs) {
+      const depth = npc.x + npc.y;
+      if (depth <= bestDepth) continue;
       const sc = this.worldToScreenUnshaken(npc.x, npc.y);
       const halfW = 26;
       const topY = sc.y - 104;
@@ -5930,18 +5945,22 @@ export class ArenaEngine {
         screenY >= topY &&
         screenY <= bottomY
       ) {
-        return npc;
+        best = npc;
+        bestDepth = depth;
       }
     }
-    return null;
+    return best;
   }
 
   _hitTestEnemy(screenX, screenY) {
     if (!this.enemies?.length) return null;
     // Test front-to-back in isometric depth so foreground enemies win over background ones
-    const sorted = [...this.enemies].sort((a, b) => (b.x + b.y) - (a.x + a.y));
-    for (const e of sorted) {
+    let best = null;
+    let bestDepth = -Infinity;
+    for (const e of this.enemies) {
       if (e.hp <= 0) continue;
+      const depth = e.x + e.y;
+      if (depth <= bestDepth) continue;
       if (!this._isInViewport(e.x, e.y, e.isBoss ? 220 : 160, e.isBoss ? 260 : 220)) continue;
       const sc = this.worldToScreenUnshaken(e.x, e.y);
       const box = getEnemyScreenHitbox(e, sc.x, sc.y, this.time);
@@ -5951,10 +5970,11 @@ export class ArenaEngine {
         screenY >= box.top &&
         screenY <= box.bottom
       ) {
-        return e;
+        best = e;
+        bestDepth = depth;
       }
     }
-    return null;
+    return best;
   }
 
   _interactWithNpc(npc) {
@@ -6218,7 +6238,8 @@ export class ArenaEngine {
 
   _renderDepthSortedActors(ctx) {
     ctx.imageSmoothingEnabled = false;
-    const drawables = [];
+    const drawables = this._drawables;
+    drawables.length = 0;
 
     for (const obs of this.obstacles) {
       if (obs.destroyed) continue;
