@@ -233,6 +233,20 @@ export function instantiateEnemyFromLineage({
  * }} params
  * @returns {object[]}
  */
+export const PACK_LEADER_AURA_POOL = Object.freeze([
+  Object.freeze({ type: 'atk', label: 'Warlord', radius: 4.8, atkMult: 1.25, color: '#fb7185' }),
+  Object.freeze({ type: 'hp', label: 'Bulwark', radius: 4.8, maxHpMult: 1.20, hpRegenPct: 0.025, color: '#34d399' }),
+  Object.freeze({ type: 'haste', label: 'Frenzy', radius: 5.0, speedMult: 1.28, color: '#38bdf8' }),
+  Object.freeze({ type: 'ironhide', label: 'Ironhide', radius: 4.8, defMult: 1.45, color: '#fbbf24' }),
+  Object.freeze({ type: 'empower', label: 'Blightcaller', radius: 4.8, empowerStatus: true, color: '#c084fc' }),
+]);
+
+export const SPECIAL_PACK_COMPOSITIONS = Object.freeze([
+  Object.freeze({ id: 'frost_vanguard', label: 'Frostbound', auras: Object.freeze(['haste', 'ironhide']), packTag: 'ice frost', color: '#38bdf8' }),
+  Object.freeze({ id: 'blight_coven', label: 'Blightcoven', auras: Object.freeze(['empower', 'hp']), packTag: 'blight poison', color: '#4ade80' }),
+  Object.freeze({ id: 'abyssal_warband', label: 'Abyssal', auras: Object.freeze(['atk', 'haste']), packTag: 'corrupt2 ember', color: '#fb923c' }),
+]);
+
 export function instantiateEnemyPack({
   zoneArc,
   spawner,
@@ -353,6 +367,67 @@ export function instantiateEnemyPack({
     pack.push(enemy);
   }
 
+  const isSpecialComp = !isDenPack && currentRingIndex >= 3 && count >= 3 && r.chance(0.035);
+  if (isSpecialComp && pack[0] && !pack[0].isBoss) {
+    const comp = r.pick(SPECIAL_PACK_COMPOSITIONS);
+    const leader = pack[0];
+    leader.isPackLeader = true;
+    leader.isSpecialPackLeader = true;
+    leader.isElite = true;
+    leader.eliteRank = 'apex';
+    leader.specialPackId = comp.id;
+    if (!Array.isArray(leader.auras)) leader.auras = [];
+    const compAuras = comp.auras
+      .map((t) => PACK_LEADER_AURA_POOL.find((a) => a.type === t))
+      .filter(Boolean);
+    for (const a of compAuras) {
+      leader.auras.push({ ...a, radius: 5.6 });
+    }
+    const primaryAura = compAuras[0] || PACK_LEADER_AURA_POOL[0];
+    leader.packAura = { ...primaryAura, radius: 5.6, color: comp.color, label: comp.label };
+    if (typeof leader.name === 'string' && !leader.name.startsWith('★♛ ')) {
+      leader.name = `★♛ [${comp.label}] ${leader.name}`;
+    }
+    const nextMaxHp = Math.max(10, Math.round((leader.maxHp || 45) * 1.75));
+    leader.maxHp = nextMaxHp;
+    leader.baseMaxHp = nextMaxHp;
+    leader.hp = nextMaxHp;
+    const nextAtk = Math.max(2, Math.round((leader.atk || 10) * 1.30));
+    leader.atk = nextAtk;
+    leader.baseAtk = nextAtk;
+    leader.scale = Number(((leader.scale || 1.0) + 0.20).toFixed(2));
+    leader.xpValue = Math.max(5, Math.round((leader.xpValue || 15) * 2.4));
+    for (const member of pack) {
+      if (!member) continue;
+      member.tags = member.tags ? `${member.tags} ${comp.packTag}` : comp.packTag;
+    }
+  } else {
+    const leaderChance = isDenPack
+      ? 0.55
+      : Math.min(0.08, 0.04 + Math.max(0, currentRingIndex - 1) * 0.008);
+    if (count >= 2 && pack[0] && !pack[0].isBoss && r.chance(leaderChance)) {
+      const leader = pack[0];
+      const aura = r.pick(PACK_LEADER_AURA_POOL);
+      leader.isPackLeader = true;
+      leader.packAura = aura;
+      if (!Array.isArray(leader.auras)) leader.auras = [];
+      leader.auras.push({ ...aura });
+      const prefix = `♛ [${aura.label}] `;
+      if (typeof leader.name === 'string' && !leader.name.startsWith('♛ ')) {
+        leader.name = `${prefix}${leader.name}`;
+      }
+      const nextMaxHp = Math.max(10, Math.round((leader.maxHp || 45) * 1.45));
+      leader.maxHp = nextMaxHp;
+      leader.baseMaxHp = nextMaxHp;
+      leader.hp = nextMaxHp;
+      const nextAtk = Math.max(2, Math.round((leader.atk || 10) * 1.20));
+      leader.atk = nextAtk;
+      leader.baseAtk = nextAtk;
+      leader.scale = Number(((leader.scale || 1.0) + 0.14).toFixed(2));
+      leader.xpValue = Math.max(5, Math.round((leader.xpValue || 15) * 1.8));
+    }
+  }
+
   return pack;
 }
 
@@ -426,13 +501,22 @@ export function applyEnemyAuras(enemies, dt = 0) {
   for (let i = 0; i < enemies.length; i++) {
     const e = enemies[i];
     if (!e || e.hp <= 0) continue;
-    if (!e.auraBuffs) e.auraBuffs = { atkMult: 1, maxHpMult: 1, regenPct: 0 };
+    if (!e.auraBuffs) {
+      e.auraBuffs = { atkMult: 1, maxHpMult: 1, regenPct: 0, speedMult: 1, defMult: 1, empoweredBy: null };
+    }
     e.auraBuffs.atkMult = 1;
     e.auraBuffs.maxHpMult = 1;
     e.auraBuffs.regenPct = 0;
+    e.auraBuffs.speedMult = 1;
+    e.auraBuffs.defMult = 1;
+    e.auraBuffs.empoweredBy = null;
     if (typeof e.baseAtk === 'number') {
       e.atk = e.baseAtk;
     }
+    if (typeof e.baseDef !== 'number') {
+      e.baseDef = e.def || 0;
+    }
+    e.def = e.baseDef;
   }
 
   for (let i = 0; i < enemies.length; i++) {
@@ -485,6 +569,28 @@ export function applyEnemyAuras(enemies, dt = 0) {
               auraType: 'hp',
             });
           }
+        } else if (aura.type === 'haste' && aura.speedMult) {
+          tgt.auraBuffs.speedMult = Math.max(tgt.auraBuffs.speedMult, aura.speedMult);
+          events.push({
+            sourceId: src.id,
+            targetId: tgt.id,
+            auraType: 'haste',
+          });
+        } else if (aura.type === 'ironhide' && aura.defMult) {
+          tgt.auraBuffs.defMult = Math.max(tgt.auraBuffs.defMult, aura.defMult);
+          tgt.def = Math.round(tgt.baseDef * tgt.auraBuffs.defMult);
+          events.push({
+            sourceId: src.id,
+            targetId: tgt.id,
+            auraType: 'ironhide',
+          });
+        } else if (aura.type === 'empower') {
+          tgt.auraBuffs.empoweredBy = src;
+          events.push({
+            sourceId: src.id,
+            targetId: tgt.id,
+            auraType: 'empower',
+          });
         }
       }
     }

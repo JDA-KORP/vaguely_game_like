@@ -250,7 +250,8 @@ export function applyCombatDurabilityWear(equipment, mode = 'hit', rng = null) {
   for (const slot of targetSlots) {
     if (!EQUIP_SLOT_SET.has(slot)) continue;
     const item = equipment[slot];
-    if (!item || !Number.isFinite(item.maxDurability) || item.maxDurability <= 0) continue;
+    if (!item || item.unbreakable || item.rarity === 'mythic') continue;
+    if (!Number.isFinite(item.maxDurability) || item.maxDurability <= 0) continue;
     if ((item.durability ?? item.maxDurability) <= 0) continue;
 
     // Optional deterministic/stochastic micro-jitter if rng provided; otherwise exact wear

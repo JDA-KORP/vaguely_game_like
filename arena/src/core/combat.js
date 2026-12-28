@@ -85,7 +85,11 @@ export function applyStunWithDR(entity, baseDuration, nowSec = 0) {
  * @param {number} [duration]
  */
 export function applyStatus(entity, statusType, duration) {
-  if (!entity || !statusType) return;
+  if (!entity || !statusType) return false;
+  const imm = entity.immunities;
+  if (imm && ((imm instanceof Set && imm.has(statusType)) || (Array.isArray(imm) && imm.includes(statusType)))) {
+    return false;
+  }
   const dur = duration ?? STATUS_DEFAULTS[statusType] ?? 2.0;
 
   switch (statusType) {
@@ -151,6 +155,7 @@ export function applyStatus(entity, statusType, duration) {
     default:
       break;
   }
+  return true;
 }
 
 /**
@@ -341,7 +346,8 @@ export function computeDamage({
     : defUpActive
     ? targetDef * 1.35
     : targetDef;
-  const dmg = Math.max(1, Math.round(rawDmg * (isCrit ? critDmg : 1.0) - effDef * 0.35));
+  const mit = 100 / (100 + Math.max(0, effDef) * 2.2);
+  const dmg = Math.max(1, Math.round(rawDmg * (isCrit ? critDmg : 1.0) * mit));
   return { dmg, isCrit };
 }
 
@@ -366,11 +372,45 @@ export function resolvePlayerMitigation(player, rawDmg, effDef, dodgeRoll = 1) {
     return { blocked: true, tag: 'DODGE', hpLoss: 0, shieldAbsorbed: 0 };
   }
 
-  let dmg = Math.max(1, Math.round(rawDmg - effDef * 0.4));
+  const mit = 100 / (100 + Math.max(0, effDef) * 2.2);
+  let dmg = Math.max(1, Math.round(rawDmg * mit));
   let shieldAbsorbed = 0;
   if ((player.shield || 0) > 0) {
     shieldAbsorbed = Math.min(player.shield, dmg);
     dmg -= shieldAbsorbed;
   }
   return { blocked: false, hpLoss: dmg, shieldAbsorbed };
+}
+
+/**
+ * Resolves an enemy variant's on-hit status trait so Mythic immunities actively matter.
+ * @param {object} enemy
+ * @returns {{ status: string, duration: number, chance: number, label: string, color: string } | null}
+ */
+export function resolveEnemyVariantTrait(enemy) {
+  if (!enemy) return null;
+  const key = [
+    enemy.spriteKey || '',
+    enemy.variant || '',
+    enemy.tags || '',
+    enemy.baseName || '',
+    enemy.role || '',
+  ].join(' ').toLowerCase();
+
+  if (key.includes('_ice') || key.includes('ice') || key.includes('frost') || key.includes('cryo')) {
+    return { status: 'chill', duration: 3.0, chance: 0.35, label: 'CHILLED!', color: '#38bdf8' };
+  }
+  if (key.includes('_blight') || key.includes('blight') || key.includes('plague') || key.includes('venom') || key.includes('poison')) {
+    return { status: 'poison', duration: 4.0, chance: 0.35, label: 'POISONED!', color: '#4ade80' };
+  }
+  if (key.includes('corrupt2') || key.includes('corrupt3') || key.includes('ember') || key.includes('fire') || key.includes('pyro') || key.includes('flame') || key.includes('abyssal')) {
+    return { status: 'burn', duration: 3.5, chance: 0.30, label: 'BURNING!', color: '#fb923c' };
+  }
+  if (key.includes('_corrupt') || key.includes('corrupt') || key.includes('bleed') || key.includes('rend') || key.includes('savage') || enemy.isCorrupted) {
+    return { status: 'bleed', duration: 4.0, chance: 0.28, label: 'BLEEDING!', color: '#f43f5e' };
+  }
+  if (key.includes('brute') || key.includes('warlord') || key.includes('boss') || enemy.isBoss) {
+    return { status: 'stun', duration: 0.85, chance: 0.15, label: 'STUNNED!', color: '#facc15' };
+  }
+  return null;
 }

@@ -80,6 +80,53 @@ export const ITEM_ICON_PALETTES = {
     color: RARITIES.scanned.color,
     glow: RARITIES.scanned.glow,
   },
+  set: {
+    outline: '#06261a',
+    shadow: '#059669',
+    mid: RARITIES.set.color,
+    highlight: '#a7f3d0',
+    color: RARITIES.set.color,
+    glow: RARITIES.set.glow,
+  },
+  mythic: {
+    outline: '#2b0b06',
+    shadow: '#c2410c',
+    mid: RARITIES.mythic.color,
+    highlight: '#fed7aa',
+    color: RARITIES.mythic.color,
+    glow: RARITIES.mythic.glow,
+  },
+};
+
+const SET_ID_TO_PALETTE = {
+  astral_conduit: 'astral_essence',
+  ossuary_sovereign: 'runed_yew',
+  marrow_harvester: 'obsidian',
+  bulwark_of_the_titan: 'steel',
+  bloodreavers_fury: 'ruby',
+  alphas_kin: 'leather',
+  tempest_quiver: 'cryo',
+  coven_of_ruin: 'venom',
+  stormweavers_regalia: 'mythril',
+  veil_of_nightmares: 'abyssal_ebony',
+  vipers_embrace: 'venom',
+  aegis_of_dawn: 'holy',
+  solar_inquisitor: 'pyro',
+  bastion_of_the_oath: 'gold',
+  crusaders_verdict: 'holy',
+};
+
+const MYTHIC_EFFECT_TO_PALETTE = {
+  aegis_bubble: 'gold',
+  frostward: 'cryo',
+  plagueward: 'venom',
+  emberward: 'pyro',
+  bloodlust_surge: 'ruby',
+  storm_crit_arc: 'sapphire',
+  culling_strike: 'obsidian',
+  kill_blood_nova: 'ruby',
+  dodge_haste_surge: 'mythril',
+  kill_cd_shave: 'nether_essence',
 };
 
 const SUBTYPE_TO_SHAPE = {
@@ -218,6 +265,11 @@ function resolvePaletteKey(item, shape) {
     if (!key) continue;
     if (MATERIAL_KEY_TO_PALETTE[key]) return MATERIAL_KEY_TO_PALETTE[key];
     if (ITEM_ICON_PALETTES[key] && SPRITE_KEY_TO_SHAPE[key]) return key;
+  }
+
+  if (item.setId && SET_ID_TO_PALETTE[item.setId]) return SET_ID_TO_PALETTE[item.setId];
+  if (item.mythicEffect?.id && MYTHIC_EFFECT_TO_PALETTE[item.mythicEffect.id]) {
+    return MYTHIC_EFFECT_TO_PALETTE[item.mythicEffect.id];
   }
 
   if (shape === 'cons_greater_potion') return 'ruby';

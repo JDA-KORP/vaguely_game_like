@@ -266,12 +266,14 @@ export function computeScaledStats({
     }
   }
 
-  const effectivePower = budget * levelMult * distanceMult;
+  const ringHpPressure = Math.pow(1.18, Math.max(0, currentRing - 1));
+  const ringAtkPressure = Math.pow(1.12, Math.max(0, currentRing - 1));
+  const effectivePower = budget * levelMult * distanceMult * ringHpPressure;
 
   const maxHp = Math.max(10, Math.round(base.maxHp * stageHpMult * effectivePower * modHpMult));
   const atk = Math.max(
     2,
-    Math.round(base.atk * stageAtkMult * Math.pow(budget, 0.92) * Math.pow(levelMult * distanceMult, 0.7) * modAtkMult)
+    Math.round(base.atk * stageAtkMult * Math.pow(budget, 0.95) * ringAtkPressure * Math.pow(levelMult * distanceMult, 0.7) * modAtkMult)
   );
   const def = Math.max(
     0,

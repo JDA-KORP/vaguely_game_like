@@ -56,6 +56,8 @@ import {
   EQUIP_SLOTS,
   RARITIES,
   CLASS_HAND_RULES,
+  SET_DEFS,
+  collectEquipmentSetBonuses,
   isItemCompatibleWithClass,
   buildGearItem,
   computeStatDeltas,
@@ -947,6 +949,32 @@ function renderLootTooltip(item, clientX, clientY, isFloorDrop = true) {
     ? `<div class="tt-tags">${item.procs.map((p) => p.label).join(' · ')}</div>`
     : '';
 
+  const mythicHtml = item.mythicEffect
+    ? `<div class="tt-mythic">
+        <div class="tt-mythic-title">Mythic · ${item.mythicEffect.label}</div>
+        <div class="tt-mythic-desc">${item.mythicEffect.desc}</div>
+      </div>`
+    : '';
+
+  let setHtml = '';
+  if (item.setId && SET_DEFS[item.setId]) {
+    const def = SET_DEFS[item.setId];
+    const equippedCount = collectEquipmentSetBonuses(engine.equipment).counts[item.setId] || 0;
+    const bonusLines = Object.keys(def.bonuses)
+      .map(Number)
+      .sort((a, b) => a - b)
+      .map((threshold) => {
+        const bonus = def.bonuses[threshold];
+        const active = equippedCount >= threshold;
+        return `<div class="tt-set-line ${active ? 'is-active' : 'is-inactive'}">(${threshold}) ${bonus.label}</div>`;
+      })
+      .join('');
+    setHtml = `<div class="tt-set">
+      <div class="tt-set-title">${def.name} (${equippedCount} equipped)</div>
+      ${bonusLines}
+    </div>`;
+  }
+
   const warnHtml = !compatible
     ? `<div class="tt-warn">Incompatible with ${CLASS_DEFS[engine.classId].name} (${item.subtype})</div>`
     : '';
@@ -958,9 +986,12 @@ function renderLootTooltip(item, clientX, clientY, isFloorDrop = true) {
   const tierVal = item.tier || 1;
   const trackVal = item.track || (isGear ? resolveItemTrack(item) : null);
   const trackText = trackVal ? ` · T${tierVal} ${trackVal === 'arcane' ? 'Arcane' : 'Physical'}` : '';
-  const durInfo = isGear ? getDurabilityState(item) : null;
-  const durHtml = durInfo
-    ? `<div class="tt-dur" style="color:${durInfo.color}">Durability: ${Math.ceil(durInfo.current)}/${durInfo.max} (${durInfo.label})</div>`
+  const isUnbreakable = Boolean(item.unbreakable || item.rarity === 'mythic');
+  const durInfo = isGear && !isUnbreakable ? getDurabilityState(item) : null;
+  const durHtml = isGear
+    ? isUnbreakable
+      ? '<div class="tt-dur tt-unbreakable">Unbreakable</div>'
+      : `<div class="tt-dur" style="color:${durInfo.color}">Durability: ${Math.ceil(durInfo.current)}/${durInfo.max} (${durInfo.label})</div>`
     : '';
 
   els.lootTooltip.style.borderColor = rar.color;
@@ -977,6 +1008,8 @@ function renderLootTooltip(item, clientX, clientY, isFloorDrop = true) {
     ${durHtml}
     <div class="tt-deltas">${deltaRows || '<div class="tt-row"><span>Base Gear</span></div>'}</div>
     ${procsHtml}
+    ${mythicHtml}
+    ${setHtml}
     ${warnHtml}
     <div class="tt-hint">${vsLabel} · ${isFloorDrop ? 'Click to pick up' : 'Click Equip to swap'}</div>
   `;
@@ -1014,7 +1047,9 @@ function formatItemMetaBadges(item) {
   const trackCls = track === 'arcane' ? 'is-arc' : 'is-phys';
   const upg = (item.upgradeLevel || 0) > 0 ? `<span class="meta-pill is-upg">+${item.upgradeLevel}</span>` : '';
   const tierPill = track ? `<span class="meta-pill ${trackCls}">T${tier} ${trackShort}</span>` : '';
-  return `${upg}${tierPill}`;
+  const mythicPill = (item.rarity === 'mythic' || item.unbreakable) ? '<span class="meta-pill is-mythic">MYTHIC</span>' : '';
+  const setPill = item.setId ? '<span class="meta-pill is-set">SET</span>' : '';
+  return `${upg}${tierPill}${mythicPill}${setPill}`;
 }
 
 function getBagMaterialCount(track, tier) {
@@ -1444,15 +1479,18 @@ function renderGearDrawer() {
     if (item) {
       const rar = RARITIES[item.rarity] || RARITIES.common;
       const eff = getEffectiveItemStats(item);
-      const dur = getDurabilityState(item);
-      const durPct = Math.round(dur.ratio * 100);
+      const isUnbreakable = Boolean(item.unbreakable || item.rarity === 'mythic');
+      const dur = isUnbreakable ? null : getDurabilityState(item);
+      const durPct = isUnbreakable ? 100 : Math.round(dur.ratio * 100);
+      const durColor = isUnbreakable ? '#ff8c66' : dur.color;
+      const durLabel = isUnbreakable ? 'Unbreakable' : dur.label;
       info.innerHTML = `
         <div class="gear-slot-tag">${slot} · ${item.subtype} ${formatItemMetaBadges(item)}</div>
         <div class="entity-title" style="color:${rar.color}">${item.name}</div>
         <div class="entity-sub">+${eff.atkBonus} ATK · +${eff.hpBonus} HP</div>
         <div class="gear-dur-row">
-          <span class="gear-dur-label" style="color:${dur.color}">${dur.label}</span>
-          <span class="gear-dur-track"><span class="gear-dur-fill" style="width:${durPct}%;background:${dur.color}"></span></span>
+          <span class="gear-dur-label" style="color:${durColor}">${durLabel}</span>
+          <span class="gear-dur-track"><span class="gear-dur-fill" style="width:${durPct}%;background:${durColor}"></span></span>
         </div>
       `;
       card.addEventListener('click', () => {
@@ -1510,10 +1548,14 @@ function renderGearDrawer() {
       `;
     } else {
       const eff = getEffectiveItemStats(item);
-      const dur = getDurabilityState(item);
+      const isUnbreakable = Boolean(item.unbreakable || item.rarity === 'mythic');
+      const dur = isUnbreakable ? null : getDurabilityState(item);
+      const durSpan = isUnbreakable
+        ? '<span style="color:#ff8c66">Unbreakable</span>'
+        : `<span style="color:${dur.color}">${dur.label}</span>`;
       info.innerHTML = `
         <div class="entity-title" style="color:${rar.color}">${item.name} ${formatItemMetaBadges(item)}</div>
-        <div class="entity-sub">${item.slot}${item.subtype !== item.slot ? ` (${item.subtype})` : ''} · +${eff.atkBonus} ATK · +${eff.hpBonus} HP · <span style="color:${dur.color}">${dur.label}</span></div>
+        <div class="entity-sub">${item.slot}${item.subtype !== item.slot ? ` (${item.subtype})` : ''} · +${eff.atkBonus} ATK · +${eff.hpBonus} HP · ${durSpan}</div>
       `;
     }
 

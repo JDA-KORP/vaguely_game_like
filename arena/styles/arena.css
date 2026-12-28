@@ -1827,6 +1827,18 @@ kbd {
   border: 1px solid rgba(168, 85, 247, 0.4);
 }
 
+.meta-pill.is-mythic {
+  color: #ff8c66;
+  background: rgba(255, 94, 58, 0.16);
+  border: 1px solid rgba(255, 94, 58, 0.45);
+}
+
+.meta-pill.is-set {
+  color: #34d399;
+  background: rgba(52, 211, 153, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.45);
+}
+
 .gear-dur-row {
   display: flex;
   align-items: center;
@@ -1858,6 +1870,54 @@ kbd {
   font-family: var(--font-mono);
   font-size: 11px;
   margin-bottom: 4px;
+}
+
+.tt-unbreakable {
+  color: #ff8c66;
+  font-weight: 600;
+}
+
+.tt-mythic {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 94, 58, 0.35);
+  font-family: var(--font-mono);
+}
+
+.tt-mythic-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: #ff5e3a;
+}
+
+.tt-mythic-desc {
+  font-size: 10px;
+  color: #ffd2c4;
+}
+
+.tt-set {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(52, 211, 153, 0.35);
+  font-family: var(--font-mono);
+}
+
+.tt-set-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: #34d399;
+}
+
+.tt-set-line {
+  font-size: 10px;
+}
+
+.tt-set-line.is-active {
+  color: #6ee7b7;
+}
+
+.tt-set-line.is-inactive {
+  color: #64748b;
 }
 
 .service-header-right {

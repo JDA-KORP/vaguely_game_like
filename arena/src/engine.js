@@ -150,6 +150,7 @@ import {
   computeDirectHeal,
   computeHeroCombatStats,
   resolvePlayerMitigation,
+  resolveEnemyVariantTrait,
 } from './core/combat.js';
 import { getEnemyDefById, createAllEnemies } from './entities.js';
 import {
@@ -177,6 +178,8 @@ import {
   isItemCompatibleWithClass,
   generateRandomDrop,
   buildGearItem,
+  collectEquipmentMythicHooks,
+  collectEquipmentSetBonuses,
 } from './gear.js';
 
 const DEFAULT_ARENA_SIZE = 36;
@@ -193,6 +196,7 @@ export class ArenaEngine {
     this._hudDirty = false;
     this._lastHudFlushTs = 0;
     this._drawables = [];
+    this._mythicProcCds = {};
 
     this.paused = false;
     this.modalOpen = false;
@@ -2181,6 +2185,9 @@ export class ArenaEngine {
 
   _getEffectivePlayerStats() {
     const p = this.player;
+    p.immunities = collectEquipmentMythicHooks(this.equipment).immunities;
+    const setBonuses = collectEquipmentSetBonuses(this.equipment, this.classId);
+    const setMods = setBonuses.mods || {};
     const rally = p.activeBuffs.rally > 0;
     const pace = p.activeBuffs.pace > 0;
     const beastCommand = p.activeBuffs.beastCommand > 0;
@@ -2188,18 +2195,28 @@ export class ArenaEngine {
     const aegis = p.activeBuffs.aegis > 0;
     const bloodlust = p.activeBuffs.bloodlust > 0;
     const blessingMult = p.activeBuffs.divineBlessing > 0 ? 1.15 : 1.0;
+    const slowMult = p.stunTimer > 0 ? 0 : (p.chillTimer > 0 || p.slowTimer > 0) ? 0.62 : 1.0;
+    const blCritAdd = bloodlust ? (0.20 + (setMods.bloodlustCritAdd || 0)) : 0;
+    const blRageMult = bloodlust ? (setMods.bloodlustRageMult || 1.0) : 1.0;
     return {
-      atk: Math.round(p.atk * (rally ? 1.25 : 1.0) * (beastCommand ? 1.18 : 1.0) * blessingMult),
-      def: Math.round(p.def * (rally ? 1.20 : 1.0) * (ironWard ? 1.35 : 1.0) * (aegis ? 1.35 : 1.0) * blessingMult),
-      int: Math.round((p.int ?? 8) * blessingMult),
-      speed: +(p.speed * (pace ? 1.28 : 1.0) * (bloodlust ? 1.18 : 1.0) * blessingMult).toFixed(2),
-      atkSpeedMult: +((p.attackSpeed || 1.0) * (pace ? 1.35 : 1.0) * (beastCommand ? 1.20 : 1.0) * (bloodlust ? 1.30 : 1.0) * blessingMult).toFixed(3),
-      crit: +Math.max(0.05, Math.min(0.75, ((p.crit || 0.1) + (bloodlust ? 0.20 : 0)) * blessingMult)).toFixed(4),
-      critDmg: p.critDmg || 1.7,
+      atk: Math.round(p.atk * (rally ? 1.25 : 1.0) * (beastCommand ? 1.18 : 1.0) * setBonuses.atkMult * blessingMult),
+      def: Math.round(p.def * (rally ? 1.20 : 1.0) * (ironWard ? 1.35 : 1.0) * (aegis ? 1.35 : 1.0) * setBonuses.defMult * blessingMult),
+      int: Math.round((p.int ?? 8) * setBonuses.intMult * blessingMult),
+      speed: +(p.speed * (pace ? 1.28 : 1.0) * (bloodlust ? 1.18 : 1.0) * setBonuses.speedMult * blessingMult * slowMult).toFixed(2),
+      atkSpeedMult: +((p.attackSpeed || 1.0) * (pace ? 1.35 : 1.0) * (beastCommand ? 1.20 : 1.0) * (bloodlust ? 1.30 : 1.0) * setBonuses.atkSpeedMult * blessingMult).toFixed(3),
+      crit: +Math.max(0.05, Math.min(0.75, ((p.crit || 0.1) + blCritAdd + setBonuses.critAdd) * blessingMult)).toFixed(4),
+      critDmg: +((p.critDmg || 1.7) + setBonuses.critDmgAdd + ((p.stealthTimer || 0) > 0 ? (setMods.stealthBleedCritDmgAdd || 0) : 0)).toFixed(3),
       dodge: +Math.max(0, Math.min(0.60, (p.dodge || 0) * blessingMult)).toFixed(4),
-      rageGainMult: p.rageGainMult || 1.0,
+      rageGainMult: (p.rageGainMult || 1.0) * blRageMult,
       rageEfficiency: p.rageEfficiency || 0,
       rageCostMult: p.rageCostMult || 1.0,
+      activeSets: setBonuses.activeSets,
+      setMods,
+      maxSkeletonsAdd: setBonuses.maxSkeletonsAdd || 0,
+      minionHpMult: setBonuses.minionHpMult || 1.0,
+      minionAtkMult: setBonuses.minionAtkMult || 1.0,
+      skeletonElementalCycle: Boolean(setBonuses.skeletonElementalCycle),
+      skeletonElementalMult: setBonuses.skeletonElementalMult || 1.0,
     };
   }
 
@@ -2247,11 +2264,12 @@ export class ArenaEngine {
         const ratio = prevMaxHp > 0 ? this.partner.hp / prevMaxHp : 1;
         this.partner.hp = Math.min(scaledMaxHp, Math.max(1, Math.round(scaledMaxHp * ratio)));
       }
-      this.partner.atk = Math.max(4, Math.round(scaled.atk * compMult));
+      const effSetMods = this._getEffectivePlayerStats().setMods || {};
+      this.partner.atk = Math.max(4, Math.round(scaled.atk * compMult * (effSetMods.companionAtkMult || 1)));
       this.partner.def = scaled.def;
       this.partner.crit = scaled.crit;
       this.partner.critDmg = scaled.critDmg;
-      this.partner.attackSpeed = scaled.attackSpeed;
+      this.partner.attackSpeed = scaled.attackSpeed * (effSetMods.companionSpeedMult || 1);
       this.partner.speed = scaled.speed;
       this.partner.procChanceBonus = scaled.procChanceBonus;
       this.partner.procPowerMult = scaled.procPowerMult;
@@ -2979,9 +2997,11 @@ export class ArenaEngine {
         }
         const wasAlive = e.hp > 0;
         const isForceCrit = Boolean(prim.forceCrit || (prim.stealthForceCrit && wasStealthed));
+        const smArc = eff.setMods || {};
+        const execMult = (prim.slashStyle === 'savage_execute' && smArc.executeCleaveMult) ? smArc.executeCleaveMult : 1.0;
         this._dealDamageToEnemy(
           e,
-          Math.round(rawBase * hitMult),
+          Math.round(rawBase * hitMult * execMult),
           isForceCrit ? 1.0 : eff.crit,
           procs,
           kbDirX,
@@ -3089,7 +3109,7 @@ export class ArenaEngine {
       }
 
       // Savage Execute kill refund (Rage + Cooldown reduction)
-      if (killedCount > 0 && (prim.killRageRefund || prim.killCdRefundPct)) {
+      if (killedCount > 0 && (prim.killRageRefund || prim.killCdRefundPct || eff.setMods?.executeResetOnKill)) {
         if (prim.killRageRefund && p.resourceState) {
           applySkillResource(
             p.resourceState,
@@ -3098,8 +3118,13 @@ export class ArenaEngine {
           );
           this._syncPlayerResourceFields();
         }
-        if (prim.killCdRefundPct && slotIndex >= 0 && slotIndex < p.skillCds.length) {
-          p.skillCds[slotIndex] = +(p.skillCds[slotIndex] * (1 - prim.killCdRefundPct)).toFixed(2);
+        if (slotIndex >= 0 && slotIndex < p.skillCds.length) {
+          if (eff.setMods?.executeResetOnKill && prim.slashStyle === 'savage_execute') {
+            p.skillCds[slotIndex] = 0;
+            this._addFloatText(p.x, p.y - 1.35, 'EXECUTE RESET!', '#f43f5e');
+          } else if (prim.killCdRefundPct) {
+            p.skillCds[slotIndex] = +(p.skillCds[slotIndex] * (1 - prim.killCdRefundPct)).toFixed(2);
+          }
         }
         this._addFloatText(p.x, p.y - 1.05, `REAP! +${prim.killRageRefund || 0} RAGE`, '#f43f5e');
         this._spawnRing(p.x, p.y, 2.1, '#f43f5e', 0.32);
@@ -3116,10 +3141,32 @@ export class ArenaEngine {
         });
       }
 
+      if (prim.slashStyle === 'earthshatter' && eff.setMods?.earthshatterTremor) {
+        const tx = p.x + dir.x * 1.8;
+        const ty = p.y + dir.y * 1.8;
+        this.groundZones.push({
+          x: tx, y: ty, zoneType: 'tremor', radius: 2.6, duration: 3.0, maxDuration: 3.0,
+          tickRate: 0.6, tickTimer: 0.1, color: '#f59e0b', dmg: Math.max(4, Math.round(baseAtk * 0.6)),
+          armorShred: true, kb: 0.5,
+        });
+      }
       this._damageObstaclesInRadius(p.x, p.y, prim.radius + 0.55, Math.round(rawBase), dir, prim.angleSpan);
     } else if (prim.type === 'projectile_volley') {
+      const smVol = eff.setMods || {};
       const baseAngle = Math.atan2(dir.y, dir.x);
-      const count = prim.count || 1;
+      const isSplitVolley = prim.vfxStyle === 'bow_fan';
+      const count = (prim.count || 1) + (isSplitVolley ? (smVol.splitVolleyExtraArrows || 0) : 0);
+      if (isSplitVolley && smVol.splitVolleyMiniRain) {
+        this._splitVolleyCount = (this._splitVolleyCount || 0) + 1;
+        if (this._splitVolleyCount % 3 === 0) {
+          const aimPt = this._getAimWorldPoint(3.6, dir);
+          this.groundZones.push({
+            x: aimPt.x, y: aimPt.y, zoneType: 'barrage', radius: 2.4, duration: 2.0, maxDuration: 2.0,
+            tickRate: 0.4, tickTimer: 0.05, color: '#34d399', dmg: Math.max(4, Math.round(baseAtk * 0.65)),
+          });
+          this._addFloatText(aimPt.x, aimPt.y - 0.9, 'MINI RAIN!', '#34d399');
+        }
+      }
       const spread = prim.spread || 0;
       const isArrow = prim.icon === 'arrow';
       const arrowStyle = isArrow ? resolveArrowStyleForEquipment(this.equipment) : null;
@@ -3206,6 +3253,16 @@ export class ArenaEngine {
           prim.markCenter && Math.abs(frac) <= 0.26
             ? { type: 'marked', chance: 1.0, duration: 5.5, label: 'MARKED' }
             : null;
+        const isBoneSpear = iconName === 'bone_spear' || iconName === 'spear_bone' || prim.spawnCorpseOnKillOrBossCrit;
+        const isRazorSpray = iconName === 'dagger_venom' && spread >= Math.PI * 1.9;
+        const isSmiteBolt = iconName === 'smite' || iconName === 'holy_bolt';
+        const isAvengingShield = iconName === 'avenging_shield';
+        const isFrostLance = Boolean(prim.pierceChilled);
+        const setOnHitStatus = (isRazorSpray && smVol.razorSprayDualAilment)
+          ? 'bleed'
+          : (isSmiteBolt && smVol.smiteAppliesBurn)
+            ? 'burn'
+            : null;
         this._spawnProjectile({
           owner: 'player',
           x: p.x + Math.cos(a) * launchLead,
@@ -3216,9 +3273,9 @@ export class ArenaEngine {
           vx,
           vy,
           dmg: Math.round(
-            baseAtk * prim.dmgMult +
+            (baseAtk * prim.dmgMult +
             (eff.int || 0) * (prim.intScale || 0) +
-            (eff.def || 0) * (prim.defScale || 0)
+            (eff.def || 0) * (prim.defScale || 0)) * (isBoneSpear ? (smVol.boneSpearDmgMult || 1) : 1)
           ),
           icon: iconName,
           arrowSpriteKey: arrowStyle ? arrowStyle.key : null,
@@ -3226,8 +3283,9 @@ export class ArenaEngine {
           trailColor: prim.isSnipe ? '#4ade80' : (arrowStyle ? arrowStyle.trailColor : (prim.trailColor || prim.color)),
           proc: markProc || prim.proc || null,
           pullToCaster: prim.pullToCaster || 0,
-          pierce: Boolean(prim.pierce),
-          pierceCount: prim.pierceCount || 0,
+          pierce: Boolean(prim.pierce) || (isBoneSpear && (smVol.boneSpearPierceAdd || 0) > 0),
+          pierceCount: (prim.pierceCount || 0) + (isBoneSpear ? (smVol.boneSpearPierceAdd || 0) : 0),
+          autoDetonateOnKill: Boolean(isBoneSpear && smVol.boneSpearAutoDetonate),
           pierceChilled: Boolean(prim.pierceChilled),
           critBonus: prim.critBonus || 0,
           snipeBonus: prim.snipeBonus || 0,
@@ -3236,7 +3294,9 @@ export class ArenaEngine {
           conductExtraBounce: prim.conductExtraBounce || 0,
           burnBonus: prim.burnBonus || 0,
           poisonBonus: prim.poisonBonus || 0,
-          slowOnHit: prim.slowOnHit || 0,
+          slowOnHit: (prim.slowOnHit || 0) * (isFrostLance && smVol.frostChillExtra ? 1.5 : 1),
+          onHitStatus: setOnHitStatus,
+          onHitStatusDuration: setOnHitStatus === 'bleed' ? 4.0 : 3.5,
           piercePoisoned: Boolean(prim.piercePoisoned),
           poisonPierceMom: prim.poisonPierceMom || 0,
           soulMark: prim.soulMark || 0,
@@ -3248,7 +3308,7 @@ export class ArenaEngine {
           stunOrShredBonus: prim.stunOrShredBonus || 0,
           isSnipe: Boolean(prim.isSnipe),
           kb: prim.kb ?? 2.2,
-          chainBounce: prim.chainBounce || 0,
+          chainBounce: (prim.chainBounce || 0) + (isAvengingShield ? (smVol.avengingShieldBouncesAdd || 0) : 0),
           hitIds: new Set(),
           life: prim.life || 1.0,
         });
@@ -3269,21 +3329,28 @@ export class ArenaEngine {
         zy = safe.y;
       }
 
+      const smGz = eff.setMods || {};
+      const isDotZone = Boolean(prim.poisonDuration || prim.hexDuration);
+      const gzDur = prim.duration * (isDotZone ? (smGz.dotDurationMult || 1) : 1);
+      const gzBaseDmg = Math.round(
+        (baseAtk * (prim.dmgMult || 0.5) +
+        (eff.int || 0) * (prim.intScale || 0) +
+        (eff.def || 0) * (prim.defScale || 0)) * (isDotZone ? (smGz.dotDmgMult || 1) : 1)
+      );
+      const gzDmg = (prim.zoneType === 'consecrate' && smGz.consecrateHolyPulse)
+        ? Math.max(gzBaseDmg, Math.round((eff.int || 10) * 1.2))
+        : gzBaseDmg;
       this.groundZones.push({
         x: zx,
         y: zy,
         zoneType: prim.zoneType,
         radius: prim.radius,
-        duration: prim.duration,
-        maxDuration: prim.duration,
+        duration: gzDur,
+        maxDuration: gzDur,
         tickRate: prim.tickRate || 0.5,
         tickTimer: 0.05,
         color: prim.color,
-        dmg: Math.round(
-          baseAtk * (prim.dmgMult || 0.5) +
-          (eff.int || 0) * (prim.intScale || 0) +
-          (eff.def || 0) * (prim.defScale || 0)
-        ),
+        dmg: gzDmg,
         kb: prim.kb || 0,
         slow: Boolean(prim.slow),
         weaken: Boolean(prim.weaken),
@@ -3903,17 +3970,21 @@ export class ArenaEngine {
           p.shield = Math.max(p.shield || 0, shieldAmt);
           this._spawnParticles(p.x, p.y, '#5eead4', 10);
         }
+        const smOrb = eff.setMods || {};
+        const isPillars = prim.orbitType === 'holy_pillars';
+        const isHammers = prim.orbitType === 'blessed_hammers';
         p.orbitBuff = {
           type: prim.orbitType,
-          count: prim.orbitCount || 3,
+          count: (prim.orbitCount || 3) + (isPillars ? (smOrb.holyPillarsExtra || 0) : 0),
           radius: prim.radius,
           duration: prim.duration,
           maxDuration: prim.duration,
           dmg: Math.round(
-            baseAtk * (prim.dmgMult || 0.75) +
+            (baseAtk * (prim.dmgMult || 0.75) +
             (eff.int || 0) * (prim.intScale || 0) +
-            (eff.def || 0) * (prim.defScale || 0)
+            (eff.def || 0) * (prim.defScale || 0)) * (isHammers ? (smOrb.hammersDmgMult || 1) : 1)
           ),
+          speedMult: isHammers ? (smOrb.hammersSpeedMult || 1) : 1,
           burnDuration: prim.orbitBurn || 0,
           burnBonus: prim.orbitBurnBonus || 0,
           healVsShredPct: prim.orbitHealVsShredPct || 0,
@@ -4017,7 +4088,8 @@ export class ArenaEngine {
         this._damageObstaclesInRadius(p.x, p.y, prim.radius + 0.45, Math.round(baseAtk * prim.dmgMult));
       }
     } else if (prim.type === 'direct_heal') {
-      const { heal, isCrit } = computeDirectHeal({
+      const smHeal = eff.setMods || {};
+      const { heal: rawHeal, isCrit } = computeDirectHeal({
         baseHeal: prim.baseHeal ?? 24,
         int: eff.int ?? 0,
         healScale: prim.intScale ?? 1.6,
@@ -4025,10 +4097,13 @@ export class ArenaEngine {
         critDmg: eff.critDmg ?? p.critDmg ?? 1.7,
         isCritRoll: Math.random(),
       });
-      const overheal = prim.overhealToShield ? Math.max(0, p.hp + heal - p.maxHp) : 0;
+      const heal = Math.round(rawHeal * (smHeal.healMult || 1));
+      const canOverheal = Boolean(prim.overhealToShield || (smHeal.overhealShieldCapPct || 0) > 0);
+      const overheal = canOverheal ? Math.max(0, p.hp + heal - p.maxHp) : 0;
       p.hp = Math.min(p.maxHp, p.hp + heal);
       if (overheal > 0) {
-        const shieldCap = Math.round(p.maxHp * 0.45);
+        const capPct = Math.max(0.45 * (prim.overhealToShield ? 1 : 0), smHeal.overhealShieldCapPct || 0);
+        const shieldCap = Math.round(p.maxHp * capPct);
         p.shield = Math.min(shieldCap, (p.shield || 0) + overheal);
       }
       this.lightnings.push({
@@ -4409,7 +4484,7 @@ export class ArenaEngine {
       }
     } else if (prim.type === 'multi_slash') {
       p.multiSlashQueue = {
-        remaining: prim.hits || 4,
+        remaining: (prim.hits || 4) + (eff.setMods?.deadlyStrikesExtraTargets || 0),
         timer: 0,
         radius: prim.radius,
         dmg: Math.round(baseAtk * prim.dmgMult),
@@ -4434,6 +4509,18 @@ export class ArenaEngine {
       const ty = safe.y;
       const petKey = this.partnerDef?.petKey || 'wolf';
       const radius = prim.radius || 3.2;
+
+      if (eff.setMods?.packHuntSpectralWolves) {
+        for (let w = 0; w < 2; w++) {
+          const ang = w * Math.PI;
+          const sk = this._spawnSkeletonMinion(tx + Math.cos(ang) * 0.9, ty + Math.sin(ang) * 0.9, { role: 'melee', maxMinions: 8 });
+          if (sk) {
+            sk.life = Math.min(sk.life || 6.0, 6.0);
+            sk.atk = Math.max(4, Math.round((eff.atk || 10) * 0.75));
+          }
+        }
+        this._addFloatText(tx, ty - 1.1, 'SPECTRAL WOLVES!', '#34d399');
+      }
 
       if (this.partnerUnlocked && this.partner && this.partner.reviveTimer <= 0) {
         this.tethers.push({
@@ -4762,7 +4849,7 @@ export class ArenaEngine {
             1 +
             (wasPoisoned ? prim.poisonBonus || 0 : 0) +
             (wasBleeding ? prim.bleedBonus || 0 : 0);
-          const hitDmg = Math.round(baseRuptureDmg * bonusMult);
+          const hitDmg = Math.round(baseRuptureDmg * bonusMult * (eff.setMods?.venomRuptureDmgMult || 1));
           const hpBefore = Math.max(0, e.hp);
           this._dealDamageToEnemy(e, hitDmg, eff.crit, p.procs, edx / dist, edy / dist, prim.kb ?? 3.6, true);
           totalDealt += Math.max(0, hpBefore - Math.max(0, e.hp));
@@ -4802,6 +4889,13 @@ export class ArenaEngine {
           maxLife: 0.38,
         });
         this._spawnParticles(p.x, p.y, '#86efac', 7);
+      }
+      if (eff.setMods?.venomRuptureMire) {
+        this.groundZones.push({
+          x: tx, y: ty, zoneType: 'caltrop', radius: 2.6, duration: 3.5, maxDuration: 3.5,
+          tickRate: 0.5, tickTimer: 0.1, color: '#4ade80', dmg: Math.max(3, Math.round(baseAtk * 0.45)),
+          slow: true,
+        });
       }
       this._damageObstaclesInRadius(tx, ty, radius + 0.35, baseRuptureDmg);
     } else if (prim.type === 'soul_harvest') {
@@ -5038,6 +5132,10 @@ export class ArenaEngine {
             ? Math.round(baseVerdictDmg * (1 + prim.burnDetonateBonus))
             : baseVerdictDmg;
           this._dealDamageToEnemy(e, hitDmg, eff.crit + 0.15, p.procs, edx / dist, edy / dist, prim.kb ?? 7.4, true);
+          if (eff.setMods?.verdictDoubleStrike && e.hp > 0) {
+            this._dealDamageToEnemy(e, Math.round(hitDmg * 0.85), eff.crit + 0.15, p.procs, edx / dist, edy / dist, 2.0, true);
+            this._addFloatText(e.x, e.y - 1.55, 'DOUBLE VERDICT!', '#fef08a');
+          }
           if (wasBurning && prim.burnDetonateBonus > 0) {
             this._addFloatText(e.x, e.y - 1.25, 'VERDICT!', '#fef08a');
             this._spawnParticles(e.x, e.y, '#ff7b29', 10);
@@ -5083,7 +5181,7 @@ export class ArenaEngine {
         }
       }
     } else {
-      const cap = (opts.maxMinions || 5) + (this.skillTreeBonuses?.maxSkeletonsAdd || 0);
+      const cap = (opts.maxMinions || 5) + (this.skillTreeBonuses?.maxSkeletonsAdd || 0) + (eff.maxSkeletonsAdd || 0);
       let regularCount = this.minions.filter((m) => !m.isColossus).length;
       while (regularCount >= cap) {
         const oldestIdx = this.minions.findIndex((m) => !m.isColossus);
@@ -5120,14 +5218,14 @@ export class ArenaEngine {
         ? p.maxHp * 2.2 + (eff.int || 0) * 8
         : isArcher
           ? p.maxHp * 0.55 + (eff.int || 0) * 2.5
-          : p.maxHp * 0.72 + (eff.int || 0) * 3.5) * minionMult
+          : p.maxHp * 0.72 + (eff.int || 0) * 3.5) * minionMult * (eff.minionHpMult || 1)
     );
     const atk = Math.round(
       (isColossus
         ? eff.atk * 1.45 + (eff.int || 0) * 0.9
         : isArcher
           ? eff.atk * 0.78 + (eff.int || 0) * 0.55
-          : eff.atk * 0.85 + (eff.int || 0) * 0.45) * minionMult
+          : eff.atk * 0.85 + (eff.int || 0) * 0.45) * minionMult * (eff.minionAtkMult || 1)
     );
 
     const minion = {
@@ -5263,9 +5361,10 @@ export class ArenaEngine {
       const dist = Math.hypot(dx, dy) || 0.01;
       if (dist <= radius + getEnemyHitRadius(e)) {
         const isShredded = (e.shredTimer || 0) > 0 || (e.defDownTimer || 0) > 0;
-        const targetDmg = opts.shredBonus && isShredded
-          ? Math.round(baseFinalDmg * (1 + opts.shredBonus))
-          : baseFinalDmg;
+        const rupMult = (opts.spreadHex || opts.hexOrChillBonus) ? (this._getEffectivePlayerStats().setMods?.ruptureSpreadMult || 1) : 1;
+        const targetDmg = Math.round(
+          (opts.shredBonus && isShredded ? baseFinalDmg * (1 + opts.shredBonus) : baseFinalDmg) * rupMult
+        );
         this._dealDamageToEnemy(e, targetDmg, this.player.crit + 0.15, this.player.procs, dx / dist, dy / dist, kb, true);
         if (opts.shredBonus && isShredded) {
           this._addFloatText(e.x, e.y - 1.2, 'SHATTER!', '#fca5a5');
@@ -5333,6 +5432,20 @@ export class ArenaEngine {
     p.spinTimer = Math.max(0, p.spinTimer - dt);
     p.castRaiseTimer = Math.max(0, p.castRaiseTimer - dt);
     p.bloodlustHealCd = Math.max(0, (p.bloodlustHealCd || 0) - dt);
+
+    const pStatus = tickStatuses(p, dt, Math.max(8, Math.round((p.maxHp || 100) * 0.05)));
+    if (pStatus.dotTicks.length > 0 && !(p.activeBuffs?.immunityBubble > 0)) {
+      for (const dot of pStatus.dotTicks) {
+        p.hp = Math.max(0, p.hp - dot.dmg);
+        p.hitFlash = Math.max(p.hitFlash, 0.08);
+        this._addFloatText(p.x, p.y - 0.65, `-${dot.dmg}`, dot.color);
+      }
+      if (p.hp <= 0) {
+        this.gameOver = true;
+        this.callbacks.onGameOver?.(this.wave, p.level, this.kills);
+        return;
+      }
+    }
 
     // Subtle body-level buff embers/wind sparks (no flat ground puddles)
     if (p.activeBuffs.bloodlust > 0 && Math.random() < dt * 11) {
@@ -5478,7 +5591,8 @@ export class ArenaEngine {
       p.orbitBuff.duration -= dt;
       p.orbitBuff.hitTick -= dt;
       if (p.orbitBuff.hitTick <= 0) {
-        p.orbitBuff.hitTick = 0.45;
+        const smOrbTick = this._getEffectivePlayerStats().setMods || {};
+        p.orbitBuff.hitTick = 0.45 / Math.max(0.5, p.orbitBuff.speedMult || 1);
         for (let i = this.enemies.length - 1; i >= 0; i--) {
           const e = this.enemies[i];
           const dx = e.x - p.x;
@@ -5488,10 +5602,18 @@ export class ArenaEngine {
           if (Math.abs(dist - p.orbitBuff.radius) <= 0.6 + enemyR || dist <= p.orbitBuff.radius + enemyR) {
             const wasShredded = (e.shredTimer || 0) > 0 || (e.defDownTimer || 0) > 0;
             const wasBurning = (e.burnTimer || 0) > 0;
-            const hitDmg = p.orbitBuff.burnBonus > 0 && wasBurning
-              ? Math.round(p.orbitBuff.dmg * (1 + p.orbitBuff.burnBonus))
-              : p.orbitBuff.dmg;
+            const burnSetMult = (p.orbitBuff.type === 'holy_pillars' && wasBurning) ? (smOrbTick.holyPillarsBurnMult || 1) : 1;
+            const hitDmg = Math.round(
+              (p.orbitBuff.burnBonus > 0 && wasBurning
+                ? p.orbitBuff.dmg * (1 + p.orbitBuff.burnBonus)
+                : p.orbitBuff.dmg) * burnSetMult
+            );
             this._dealDamageToEnemy(e, hitDmg, p.crit, [], dx / dist, dy / dist, p.orbitBuff.kb, true);
+            if (p.orbitBuff.type === 'blessed_hammers' && smOrbTick.hammersVerdictCdReduce > 0) {
+              for (let s = 0; s < p.skillCds.length; s++) {
+                p.skillCds[s] = Math.max(0, p.skillCds[s] - smOrbTick.hammersVerdictCdReduce);
+              }
+            }
             if (p.orbitBuff.burnBonus > 0 && wasBurning) {
               this._addFloatText(e.x, e.y - 1.15, 'PURGE!', '#fde047');
               this._spawnParticles(e.x, e.y, '#f59e0b', 5);
@@ -5579,6 +5701,8 @@ export class ArenaEngine {
             applyStatus(target, 'bleed', q.applyBleed);
           }
           if (wasAlive && target.hp <= 0 && q.killMomentumRefund > 0 && p.resourceState) {
+            const dsStealth = this._getEffectivePlayerStats().setMods?.deadlyStrikesStealthOnKill || 0;
+            if (dsStealth > 0) p.stealthTimer = Math.max(p.stealthTimer || 0, dsStealth);
             const gained = applySkillResource(p.resourceState, { momentumGain: q.killMomentumRefund }).gained;
             if (gained > 0) {
               this._syncPlayerResourceFields();
@@ -5829,6 +5953,12 @@ export class ArenaEngine {
   }
 
   _updateMinions(dt) {
+    const effMinionStats = this._getEffectivePlayerStats();
+    const ELEM_CYCLE = [
+      { status: 'burn', color: '#fb923c', tag: 'FIRE' },
+      { status: 'chill', color: '#38bdf8', tag: 'ICE' },
+      { status: 'poison', color: '#4ade80', tag: 'POISON' },
+    ];
     for (let i = this.minions.length - 1; i >= 0; i--) {
       const sk = this.minions[i];
       sk._prevX = sk.x;
@@ -5929,6 +6059,11 @@ export class ArenaEngine {
               color: '#5eead4',
               life: 0.18,
             });
+            const elem = effMinionStats.skeletonElementalCycle
+              ? ELEM_CYCLE[(sk._elemIdx || 0) % 3]
+              : null;
+            if (elem) sk._elemIdx = ((sk._elemIdx || 0) + 1) % 3;
+            const elemMult = elem ? (effMinionStats.skeletonElementalMult || 1.5) : 1.0;
             this._spawnProjectile({
               owner: 'player',
               x: sk.x + (dx / dist) * 0.48,
@@ -5938,10 +6073,12 @@ export class ArenaEngine {
               zPx: 42,
               vx: (dx / dist) * 13.5,
               vy: (dy / dist) * 13.5,
-              dmg: Math.round(sk.atk * atkMult * witherMult),
+              dmg: Math.round(sk.atk * atkMult * witherMult * elemMult),
               icon: 'bone_arrow',
-              color: '#5eead4',
-              trailColor: '#2dd4bf',
+              color: elem ? elem.color : '#5eead4',
+              trailColor: elem ? elem.color : '#2dd4bf',
+              onHitStatus: elem ? elem.status : null,
+              onHitStatusDuration: 3.0,
               kb: 1.6,
               life: 0.75,
             });
@@ -5986,6 +6123,11 @@ export class ArenaEngine {
               life: 0.38,
               maxLife: 0.38,
             });
+            const colElem = effMinionStats.skeletonElementalCycle
+              ? ELEM_CYCLE[(sk._elemIdx || 0) % 3]
+              : null;
+            if (colElem) sk._elemIdx = ((sk._elemIdx || 0) + 1) % 3;
+            const colElemMult = colElem ? (effMinionStats.skeletonElementalMult || 1.5) : 1.0;
             const cleaveR = 2.45;
             for (let j = this.enemies.length - 1; j >= 0; j--) {
               const e = this.enemies[j];
@@ -5994,11 +6136,15 @@ export class ArenaEngine {
               const ed = Math.hypot(edx, edy) || 0.01;
               if (ed <= cleaveR + getEnemyHitRadius(e)) {
                 const eWither = ((e.shredTimer || 0) > 0 || (e.defDownTimer || 0) > 0) ? 1.25 : 1.0;
-                this._dealDamageToEnemy(e, Math.round(sk.atk * atkMult * eWither), sk.crit || 0.12, [], edx / ed, edy / ed, 3.4, false);
+                this._dealDamageToEnemy(e, Math.round(sk.atk * atkMult * eWither * colElemMult), sk.crit || 0.12, [], edx / ed, edy / ed, 3.4, false);
                 if (e.hp > 0) {
                   applyStatus(e, 'shred', 4.0);
                   e.tauntTarget = 'minion';
                   applyStatus(e, 'taunt', 3.5);
+                  if (colElem) {
+                    applyStatus(e, colElem.status, 3.0);
+                    this._spawnParticles(e.x, e.y, colElem.color, 4);
+                  }
                 }
               }
             }
@@ -6029,8 +6175,16 @@ export class ArenaEngine {
               life: 0.18,
               maxLife: 0.18,
             });
-            this._spawnParticles(target.x, target.y, '#5eead4', 3);
-            this._dealDamageToEnemy(target, Math.round(sk.atk * atkMult * witherMult), sk.crit || 0.12, [], dx / dist, dy / dist, 2.2, false);
+            const melElem = effMinionStats.skeletonElementalCycle
+              ? ELEM_CYCLE[(sk._elemIdx || 0) % 3]
+              : null;
+            if (melElem) sk._elemIdx = ((sk._elemIdx || 0) + 1) % 3;
+            const melElemMult = melElem ? (effMinionStats.skeletonElementalMult || 1.5) : 1.0;
+            this._spawnParticles(target.x, target.y, melElem ? melElem.color : '#5eead4', melElem ? 4 : 3);
+            this._dealDamageToEnemy(target, Math.round(sk.atk * atkMult * witherMult * melElemMult), sk.crit || 0.12, [], dx / dist, dy / dist, 2.2, false);
+            if (melElem && target.hp > 0) {
+              applyStatus(target, melElem.status, 3.0);
+            }
           }
         }
       } else {
@@ -6406,7 +6560,7 @@ export class ArenaEngine {
         dy = rdy;
       }
       const dSafe = dist || 0.01;
-      let speedMult = statusRes.speedMult;
+      let speedMult = statusRes.speedMult * (e.auraBuffs?.speedMult || 1);
 
       // Boss ARPG Telegraphs (cleave / charge / slam / summon_pressure)
       if (e.isBoss) {
@@ -7060,6 +7214,26 @@ export class ArenaEngine {
       this._spawnParticles(this.player.x, this.player.y, '#fb7185', 5);
     }
 
+    if (isPlayer) {
+      const mHooks = collectEquipmentMythicHooks(this.equipment);
+      if (e.hp > 0 && !e.isBoss && mHooks.executeBelowPct > 0 && (e.hp / Math.max(1, e.maxHp)) <= mHooks.executeBelowPct) {
+        e.hp = 0;
+        this._addFloatText(e.x, e.y - 1.25, 'CULLED!', '#ff5e3a');
+      }
+      if (isCrit && mHooks.onCritArcs.length > 0) {
+        for (const arc of mHooks.onCritArcs) {
+          if (Math.random() < arc.chance) {
+            const next = this._findNearestEnemy(e.x, e.y, arc.radius, new Set([e.id]));
+            if (next && next.hp > 0) {
+              const arcDmg = Math.max(4, Math.round(dmg * arc.mult));
+              this._dealDamageToEnemy(next, arcDmg, 0, [], 0, 0, 0, false);
+              this.lightnings.push({ x1: e.x, y1: e.y, x2: next.x, y2: next.y, life: 0.16 });
+            }
+          }
+        }
+      }
+    }
+
     if (e.hp <= 0) {
       const idx = this.enemies.indexOf(e);
       if (idx !== -1) this._killEnemy(idx);
@@ -7210,6 +7384,27 @@ export class ArenaEngine {
     }
     this.enemies.splice(index, 1);
     this.kills++;
+    const killMythic = collectEquipmentMythicHooks(this.equipment);
+    if (killMythic.onKillCdShave > 0 && this.player?.skillCds) {
+      for (let s = 0; s < this.player.skillCds.length; s++) {
+        this.player.skillCds[s] = Math.max(0, this.player.skillCds[s] - killMythic.onKillCdShave);
+      }
+    }
+    if (killMythic.onKillNovas.length > 0 && this.player) {
+      const effAtk = this._getEffectivePlayerStats().atk || 10;
+      for (const nova of killMythic.onKillNovas) {
+        const healAmt = Math.max(2, Math.round(this.player.maxHp * nova.healPct));
+        this.player.hp = Math.min(this.player.maxHp, this.player.hp + healAmt);
+        this._spawnRing(e.x, e.y, nova.radius, '#f43f5e', 0.34);
+        const nDmg = Math.max(4, Math.round(effAtk * nova.atkMult));
+        for (let j = this.enemies.length - 1; j >= 0; j--) {
+          const foe = this.enemies[j];
+          if (foe && foe.hp > 0 && Math.hypot(foe.x - e.x, foe.y - e.y) <= nova.radius + getEnemyHitRadius(foe)) {
+            this._dealDamageToEnemy(foe, nDmg, 0, [], 0, 0, 1.5, false);
+          }
+        }
+      }
+    }
     const colors = sampleSpriteColors(e.spriteKey, e.variant, 8);
     for (let i = 0; i < 16; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -7227,14 +7422,53 @@ export class ArenaEngine {
     }
     this._addCorpse(e.x, e.y);
     if (e.isSecretPig) {
+      const pigRarity = Math.random() < 0.35 ? 'mythic' : 'set';
       const drop = generateRandomDrop(
         this.player.level,
         this.classId,
-        'rare',
+        pigRarity,
         this.scannedTemplates,
         this.currentZone?.mapIndex ?? null
       );
       this._spawnLootDrop(drop, e.x, e.y);
+    } else if (e.isPackLeader || e.isElite) {
+      const mapIdx = this.currentZone?.mapIndex ?? 1;
+      const dropCount = e.isSpecialPackLeader ? 2 : 1;
+      for (let d = 0; d < dropCount; d++) {
+        const roll = Math.random();
+        let leaderRarity;
+        if (e.isSpecialPackLeader) {
+          if (mapIdx <= 6) {
+            leaderRarity = roll < 0.45 ? 'rare' : roll < 0.85 ? 'set' : 'mythic';
+          } else {
+            leaderRarity = roll < 0.25 ? 'rare' : roll < 0.75 ? 'set' : 'mythic';
+          }
+        } else if (mapIdx <= 2) {
+          leaderRarity = roll < 0.70 ? 'magic' : 'rare';
+        } else if (mapIdx <= 4) {
+          leaderRarity = roll < 0.65 ? 'rare' : 'set';
+        } else if (mapIdx <= 6) {
+          leaderRarity = roll < 0.45 ? 'rare' : roll < 0.85 ? 'set' : 'mythic';
+        } else {
+          leaderRarity = roll < 0.25 ? 'rare' : roll < 0.75 ? 'set' : 'mythic';
+        }
+        const drop = generateRandomDrop(
+          this.player.level,
+          this.classId,
+          leaderRarity,
+          this.scannedTemplates,
+          mapIdx
+        );
+        const ox = d === 0 ? 0 : (Math.random() - 0.5) * 0.9;
+        const oy = d === 0 ? 0 : (Math.random() - 0.5) * 0.9;
+        this._spawnLootDrop(drop, e.x + ox, e.y + oy);
+      }
+      this._addFloatText(
+        e.x,
+        e.y - 0.95,
+        e.isSpecialPackLeader ? 'SPECIAL PACK LOOT!' : 'PACK LEADER LOOT!',
+        e.isSpecialPackLeader ? '#ff5e3a' : '#f5c542'
+      );
     } else if (Math.random() < 0.45) {
       const drop = generateRandomDrop(
         this.player.level,
@@ -7274,6 +7508,11 @@ export class ArenaEngine {
           this._addFloatText(target.x, target.y - 0.7, 'DODGE', '#94a3b8');
           this._spawnParticles(target.x, target.y, '#64748b', 8);
           this._spawnParticles(target.x, target.y, '#a855f7', 4);
+          const dodgePace = collectEquipmentMythicHooks(this.equipment).onDodgePace;
+          if (dodgePace > 0) {
+            target.activeBuffs.pace = Math.max(target.activeBuffs.pace || 0, dodgePace);
+            this._addFloatText(target.x, target.y - 1.05, 'ZEPHYR PACE!', '#38bdf8');
+          }
         }
         return;
       }
@@ -7290,11 +7529,38 @@ export class ArenaEngine {
       this._addFloatText(target.x, target.y - 0.65, customTag || `-${dmg}`, '#e64855');
       this._applyDurabilityWear('hit');
 
+      if (target.hp > 0) {
+        const mythicHooks = collectEquipmentMythicHooks(this.equipment);
+        for (const eff of mythicHooks.onDamagedProcs) {
+          const proc = eff.onDamagedProc;
+          if (!proc) continue;
+          if ((this._mythicProcCds[eff.id] || 0) <= this.time && Math.random() < proc.chance) {
+            this._mythicProcCds[eff.id] = this.time + proc.cooldown;
+            applyStatus(target, proc.status, proc.duration);
+            this._addFloatText(target.x, target.y - 1.05, proc.banner, '#ff5e3a');
+            this._spawnRing(target.x, target.y, 1.8, '#ff5e3a', 0.45);
+          }
+        }
+        if (attacker) {
+          const trait =
+            resolveEnemyVariantTrait(attacker) ||
+            resolveEnemyVariantTrait(attacker.auraBuffs?.empoweredBy);
+          if (trait && Math.random() < trait.chance) {
+            const applied = applyStatus(target, trait.status, trait.duration);
+            if (applied) {
+              this._addFloatText(target.x, target.y - 0.9, trait.label, trait.color);
+            } else {
+              this._addFloatText(target.x, target.y - 0.9, `IMMUNE (${trait.status.toUpperCase()})`, '#ff5e3a');
+            }
+          }
+        }
+      }
+
       if (target.hp > 0 && attacker) {
         // Warrior Iron Bastion reactive Thorns retaliation + Rage on hit
         if (target.activeBuffs?.ironWard > 0 && attacker.hp > 0) {
           const effStats = this._getEffectivePlayerStats();
-          const thornsDmg = Math.max(4, Math.round(effStats.def * 0.45 + effStats.atk * 0.35));
+          const thornsDmg = Math.max(4, Math.round((effStats.def * 0.45 + effStats.atk * 0.35) * (effStats.setMods?.thornsDmgMult || 1)));
           const tdx = attacker.x - target.x;
           const tdy = attacker.y - target.y;
           const td = Math.hypot(tdx, tdy) || 1;
@@ -7548,6 +7814,18 @@ export class ArenaEngine {
               pr.chainBounce += pr.conductExtraBounce;
               pr.extraBounceUsed = true;
             }
+            if (wasChilled && this._getEffectivePlayerStats().setMods?.conductiveShatterNova) {
+              const novaDmg = Math.round(hitDmg * 1.5);
+              this._spawnRing(e.x, e.y, 2.4, '#38bdf8', 0.34);
+              this._addFloatText(e.x, e.y - 1.45, 'SHATTER NOVA!', '#7dd3fc');
+              for (let j = this.enemies.length - 1; j >= 0; j--) {
+                const foe = this.enemies[j];
+                if (foe !== e && foe.hp > 0 && Math.hypot(foe.x - e.x, foe.y - e.y) <= 2.4 + getEnemyHitRadius(foe)) {
+                  this._dealDamageToEnemy(foe, novaDmg, 0, [], 0, 0, 1.5, false);
+                  if (foe.hp > 0) applyStatus(foe, 'stun', 0.6);
+                }
+              }
+            }
           }
           if (pr.hexManaRefund > 0 && wasHexed && !pr.refundedMana && this.player?.resourceState) {
             const gained = applySkillResource(this.player.resourceState, { manaGain: pr.hexManaRefund }).gained;
@@ -7617,6 +7895,21 @@ export class ArenaEngine {
           if (pr.slowOnHit > 0 && e.hp > 0) {
             applyStatus(e, 'chill', pr.slowOnHit);
           }
+          if (pr.onHitStatus && e.hp > 0) {
+            applyStatus(e, pr.onHitStatus, pr.onHitStatusDuration || 3.0);
+            this._spawnParticles(e.x, e.y, pr.color || '#5eead4', 4);
+          }
+          if (pr.autoDetonateOnKill && wasAlive && e.hp <= 0) {
+            const detDmg = Math.max(6, Math.round(hitDmg * 0.9));
+            this._spawnRing(e.x, e.y, 2.6, '#5eead4', 0.34);
+            this._addFloatText(e.x, e.y - 1.3, 'MARROW DETONATION!', '#5eead4');
+            for (let j = this.enemies.length - 1; j >= 0; j--) {
+              const foe = this.enemies[j];
+              if (foe !== e && foe.hp > 0 && Math.hypot(foe.x - e.x, foe.y - e.y) <= 2.6 + getEnemyHitRadius(foe)) {
+                this._dealDamageToEnemy(foe, detDmg, 0, [], 0, 0, 1.8, false);
+              }
+            }
+          }
           if (pr.pullToCaster > 0 && e.hp > 0) {
             const pdx = p.x - e.x;
             const pdy = p.y - e.y;
@@ -7649,6 +7942,16 @@ export class ArenaEngine {
             if (next) {
               if (pr.icon === 'avenging_shield') {
                 this._spawnRing(e.x, e.y, 1.15, '#fde047', 0.24);
+                if (this._getEffectivePlayerStats().setMods?.avengingShieldRetributionNova) {
+                  const nDmg = Math.max(6, Math.round(hitDmg * 0.6));
+                  this._spawnRing(e.x, e.y, 2.2, '#fbbf24', 0.30);
+                  for (let j = this.enemies.length - 1; j >= 0; j--) {
+                    const foe = this.enemies[j];
+                    if (foe !== e && foe.hp > 0 && Math.hypot(foe.x - e.x, foe.y - e.y) <= 2.2 + getEnemyHitRadius(foe)) {
+                      this._dealDamageToEnemy(foe, nDmg, 0, [], 0, 0, 1.2, false);
+                    }
+                  }
+                }
                 this.tethers.push({
                   x1: e.x,
                   y1: e.y,
@@ -9607,8 +9910,23 @@ export class ArenaEngine {
 
     // Note: Ossuary Ward & Holy Pillars are depth-sorted in _renderDepthSortedActors()
 
-    // Enemy active buff indicators (+ATK / +HP aura buffs), Hunter's Mark / Hex crests & boss telegraphs
+    // Enemy active buff indicators (+ATK / +HP / +SPD / +DEF / Empower aura buffs), source rings, Hunter's Mark / Hex crests & boss telegraphs
     for (const e of this.enemies) {
+      if (e.isPackLeader && e.packAura) {
+        const esc = this.worldToScreen(e.x, e.y);
+        const pulse = 0.8 + Math.sin(this.time * 4 + e.x) * 0.15;
+        const hex = e.packAura.color || '#fbbf24';
+        const rHex = parseInt(hex.slice(1, 3), 16) || 251;
+        const gHex = parseInt(hex.slice(3, 5), 16) || 191;
+        const bHex = parseInt(hex.slice(5, 7), 16) || 36;
+        this._drawAuraEllipse(
+          ctx,
+          esc,
+          e.packAura.radius || 4.8,
+          `rgba(${rHex}, ${gHex}, ${bHex}, ${(0.06 * pulse).toFixed(3)})`,
+          `rgba(${rHex}, ${gHex}, ${bHex}, ${(0.42 * pulse).toFixed(3)})`
+        );
+      }
       if (e.auraBuffs?.atkMult > 1) {
         const esc = this.worldToScreen(e.x, e.y);
         this._drawAuraEllipse(ctx, esc, 0.62, 'rgba(244, 63, 94, 0.08)', 'rgba(251, 113, 133, 0.45)');
@@ -9616,6 +9934,18 @@ export class ArenaEngine {
       if (e.auraBuffs?.maxHpMult > 1) {
         const esc = this.worldToScreen(e.x, e.y);
         this._drawAuraEllipse(ctx, esc, 0.72, 'rgba(16, 185, 129, 0.07)', 'rgba(52, 211, 153, 0.45)');
+      }
+      if (e.auraBuffs?.speedMult > 1) {
+        const esc = this.worldToScreen(e.x, e.y);
+        this._drawAuraEllipse(ctx, esc, 0.66, 'rgba(56, 189, 248, 0.07)', 'rgba(56, 189, 248, 0.45)');
+      }
+      if (e.auraBuffs?.defMult > 1) {
+        const esc = this.worldToScreen(e.x, e.y);
+        this._drawAuraEllipse(ctx, esc, 0.68, 'rgba(251, 191, 36, 0.07)', 'rgba(251, 191, 36, 0.45)');
+      }
+      if (e.auraBuffs?.empoweredBy) {
+        const esc = this.worldToScreen(e.x, e.y);
+        this._drawAuraEllipse(ctx, esc, 0.70, 'rgba(192, 132, 252, 0.07)', 'rgba(192, 132, 252, 0.45)');
       }
       if ((e.markedTimer || 0) > 0) {
         const esc = this.worldToScreen(e.x, e.y);
