@@ -233,8 +233,8 @@ export function computeHeroCombatStats({
   inGroup = false,
 } = {}) {
   const lvl = Math.max(1, level || 1);
-  let maxHp = Math.round(105 + (lvl - 1) * 24);
-  let atk = Math.round(14 + (lvl - 1) * 4);
+  let maxHp = Math.round(105 + (lvl - 1) * 18);
+  let atk = Math.round(14 + (lvl - 1) * 2.5);
   let def = Math.round(3 + (lvl - 1) * 1.5);
   let int = Math.round(8 + (lvl - 1) * 2.5);
   let speedPct = 0;

@@ -1193,6 +1193,7 @@ export const worldRendererMethods = {
   },
 
   _drawAuraEllipse(ctx, sc, radius, fill, stroke) {
+    if (!Number.isFinite(radius) || radius <= 0) return;
     ctx.save();
     ctx.beginPath();
     ctx.ellipse(sc.x, sc.y, radius * (TILE_W * 0.5), radius * (TILE_H * 0.5), 0, 0, Math.PI * 2);
@@ -2133,6 +2134,7 @@ export const worldRendererMethods = {
 
   _renderSlashesAndProjectiles(ctx) {
     for (const s of this.slashes) {
+      if (!s || s.life <= 0 || !Number.isFinite(s.radius) || s.radius <= 0) continue;
       const sc = this.worldToScreen(s.x, s.y);
       const t = 1 - s.life / s.maxLife;
       const halfSpan = (s.span || 2.0) / 2;

@@ -1094,7 +1094,7 @@ export class ArenaEngine {
       flip: false,
       level: 1,
       xp: 0,
-      xpNext: 55,
+      xpNext: 160,
       hp: 120,
       maxHp: 120,
       resourceState,
@@ -5674,7 +5674,7 @@ export class ArenaEngine {
     while (p.xp >= p.xpNext) {
       p.xp -= p.xpNext;
       p.level++;
-      p.xpNext = Math.round(55 * Math.pow(1.38, p.level - 1));
+      p.xpNext = Math.round(160 * Math.pow(1.48, p.level - 1));
       this.recomputePlayerStats(true);
       this._spawnRing(p.x, p.y, 3.6, '#f5c542', 0.55);
       this._addFloatText(p.x, p.y - 1.0, `LEVEL UP! LVL ${p.level}`, '#f5c542');
@@ -6086,11 +6086,27 @@ export class ArenaEngine {
     this._renderGroundZones(ctx);
     this._renderCorpses(ctx);
     this._renderGroundDrops(ctx);
-    this._renderAurasAndRings(ctx);
+    ctx.save();
+    try {
+      this._renderAurasAndRings(ctx);
+    } catch (err) {
+      console.error('[RenderVfx] _renderAurasAndRings', err);
+    } finally {
+      ctx.restore();
+    }
     this._renderDepthSortedActors(ctx);
-    this._renderSlashesAndProjectiles(ctx);
+    for (const fn of ['_renderAurasAndRings', '_renderSlashesAndProjectiles', '_renderParticlesAndFloatText']) {
+      if (fn === '_renderAurasAndRings') continue; // already rendered before depth sort
+      ctx.save();
+      try {
+        this[fn](ctx);
+      } catch (err) {
+        console.error('[RenderVfx]', fn, err);
+      } finally {
+        ctx.restore();
+      }
+    }
     this._renderInspectorOverlays(ctx);
-    this._renderParticlesAndFloatText(ctx);
     this._renderSafeZoneBadge(ctx);
   }
 

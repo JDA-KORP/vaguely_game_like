@@ -706,7 +706,7 @@ export function buildGearItem({
   const rarityDef = RARITIES[rarity] || RARITIES.common;
   const prof = resolveTagProfile(tags, 'equippable', level, variant);
   const base = SLOT_BASE_STATS[slot] || SLOT_BASE_STATS.MainHand;
-  const lvlScale = 1 + (Math.max(1, level) - 1) * 0.22;
+  const lvlScale = 1 + (Math.max(1, level) - 1) * 0.10;
   const m = rarityDef.mult;
 
   const resolvedTier = Number.isInteger(tier)

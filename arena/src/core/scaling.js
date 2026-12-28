@@ -266,8 +266,8 @@ export function computeScaledStats({
     }
   }
 
-  const ringHpPressure = Math.pow(1.18, Math.max(0, currentRing - 1));
-  const ringAtkPressure = Math.pow(1.12, Math.max(0, currentRing - 1));
+  const ringHpPressure = Math.pow(1.28, Math.max(0, currentRing - 1));
+  const ringAtkPressure = Math.pow(1.18, Math.max(0, currentRing - 1));
   const effectivePower = budget * levelMult * distanceMult * ringHpPressure;
 
   const maxHp = Math.max(10, Math.round(base.maxHp * stageHpMult * effectivePower * modHpMult));
