@@ -959,18 +959,22 @@ function renderLootTooltip(item, clientX, clientY, isFloorDrop = true) {
   let setHtml = '';
   if (item.setId && SET_DEFS[item.setId]) {
     const def = SET_DEFS[item.setId];
-    const equippedCount = collectEquipmentSetBonuses(engine.equipment).counts[item.setId] || 0;
+    const wrongClass = Boolean(def.classId && def.classId !== engine.classId);
+    const equippedCount = collectEquipmentSetBonuses(engine.equipment, engine.classId).counts[item.setId] || 0;
     const bonusLines = Object.keys(def.bonuses)
       .map(Number)
       .sort((a, b) => a - b)
       .map((threshold) => {
         const bonus = def.bonuses[threshold];
-        const active = equippedCount >= threshold;
+        const active = !wrongClass && equippedCount >= threshold;
         return `<div class="tt-set-line ${active ? 'is-active' : 'is-inactive'}">(${threshold}) ${bonus.label}</div>`;
       })
       .join('');
+    const reqTag = wrongClass
+      ? ` (Requires ${CLASS_DEFS[def.classId]?.name || def.classId})`
+      : '';
     setHtml = `<div class="tt-set">
-      <div class="tt-set-title">${def.name} (${equippedCount} equipped)</div>
+      <div class="tt-set-title">${def.name} (${equippedCount} equipped)${reqTag}</div>
       ${bonusLines}
     </div>`;
   }

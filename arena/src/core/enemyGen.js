@@ -234,17 +234,17 @@ export function instantiateEnemyFromLineage({
  * @returns {object[]}
  */
 export const PACK_LEADER_AURA_POOL = Object.freeze([
-  Object.freeze({ type: 'atk', label: 'Warlord', radius: 4.8, atkMult: 1.25, color: '#fb7185' }),
-  Object.freeze({ type: 'hp', label: 'Bulwark', radius: 4.8, maxHpMult: 1.20, hpRegenPct: 0.025, color: '#34d399' }),
-  Object.freeze({ type: 'haste', label: 'Frenzy', radius: 5.0, speedMult: 1.28, color: '#38bdf8' }),
-  Object.freeze({ type: 'ironhide', label: 'Ironhide', radius: 4.8, defMult: 1.45, color: '#fbbf24' }),
-  Object.freeze({ type: 'empower', label: 'Blightcaller', radius: 4.8, empowerStatus: true, color: '#c084fc' }),
+  Object.freeze({ type: 'atk', label: 'Warlord', radius: 4.8, atkMult: 1.25, color: '#fb7185', rgb: '251, 113, 133' }),
+  Object.freeze({ type: 'hp', label: 'Bulwark', radius: 4.8, maxHpMult: 1.20, hpRegenPct: 0.025, color: '#34d399', rgb: '52, 211, 153' }),
+  Object.freeze({ type: 'haste', label: 'Frenzy', radius: 5.0, speedMult: 1.28, color: '#38bdf8', rgb: '56, 189, 248' }),
+  Object.freeze({ type: 'ironhide', label: 'Ironhide', radius: 4.8, defMult: 1.45, color: '#fbbf24', rgb: '251, 191, 36' }),
+  Object.freeze({ type: 'empower', label: 'Blightcaller', radius: 4.8, empowerStatus: true, color: '#c084fc', rgb: '192, 132, 252' }),
 ]);
 
 export const SPECIAL_PACK_COMPOSITIONS = Object.freeze([
-  Object.freeze({ id: 'frost_vanguard', label: 'Frostbound', auras: Object.freeze(['haste', 'ironhide']), packTag: 'ice frost', color: '#38bdf8' }),
-  Object.freeze({ id: 'blight_coven', label: 'Blightcoven', auras: Object.freeze(['empower', 'hp']), packTag: 'blight poison', color: '#4ade80' }),
-  Object.freeze({ id: 'abyssal_warband', label: 'Abyssal', auras: Object.freeze(['atk', 'haste']), packTag: 'corrupt2 ember', color: '#fb923c' }),
+  Object.freeze({ id: 'frost_vanguard', label: 'Frostbound', auras: Object.freeze(['haste', 'ironhide']), packTag: 'ice frost', color: '#38bdf8', rgb: '56, 189, 248' }),
+  Object.freeze({ id: 'blight_coven', label: 'Blightcoven', auras: Object.freeze(['empower', 'hp']), packTag: 'blight poison', color: '#4ade80', rgb: '74, 222, 128' }),
+  Object.freeze({ id: 'abyssal_warband', label: 'Abyssal', auras: Object.freeze(['atk', 'haste']), packTag: 'corrupt2 ember', color: '#fb923c', rgb: '251, 146, 60' }),
 ]);
 
 export function instantiateEnemyPack({
