@@ -2016,6 +2016,10 @@ els.btnDropLoot.addEventListener('click', () => {
   engine.spawnTestLoot();
 });
 
+document.getElementById('btn-pig-den')?.addEventListener('click', () => {
+  engine.enterSecretPigDen();
+});
+
 els.inspectKeySelect.addEventListener('change', () => {
   engine.setInspectKey(els.inspectKeySelect.value);
   els.inspectKeySelect.blur();

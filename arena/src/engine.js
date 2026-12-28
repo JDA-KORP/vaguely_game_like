@@ -1662,6 +1662,20 @@ export class ArenaEngine {
     return true;
   }
 
+  enterSecretPigDen() {
+    if (!this.currentZone || !this.player) return false;
+    if (this.activeDenContext) {
+      this.activeDenContext = null;
+    }
+    return this.enterDen({
+      id: `debug_pig_pasture_${Date.now()}`,
+      label: 'Secret Pig Pasture',
+      x: this.player.x,
+      y: this.player.y,
+      isSecretPigDen: true,
+    });
+  }
+
   exitDen() {
     if (!this.activeDenContext) return false;
     const ctx = this.activeDenContext;
