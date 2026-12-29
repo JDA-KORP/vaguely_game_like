@@ -21,10 +21,11 @@ export function computeCompanionStats(def, heroStats = {}, activeBuffs = {}) {
     25,
     Math.round((heroStats.maxHp || 100) * (def?.hpMult || 1.0) * blessingMult)
   );
+  const heroPower = Math.max(heroStats.atk || 12, heroStats.int || 0);
   const atk = Math.max(
     4,
     Math.round(
-      (heroStats.atk || 12) *
+      heroPower *
         (def?.atkMult || 1.0) *
         (rallyActive ? 1.30 : 1.0) *
         (empowerActive ? 1.28 : 1.0) *

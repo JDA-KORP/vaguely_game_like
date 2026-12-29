@@ -44,6 +44,37 @@ import chestMantleUrl from '../../assets/sprites/weapons/chest_mantle.png';
 import chestRobeUrl from '../../assets/sprites/weapons/chest_robe.png';
 import chestShadowUrl from '../../assets/sprites/weapons/chest_shadow.png';
 import amuletPendantUrl from '../../assets/sprites/weapons/amulet_pendant.png';
+// Bespoke hero-wearable gear sprites (Weapons, Amulets, Mythics, Sets)
+import wpnHolyScepterUrl from '../../assets/sprites/items/wpn_holy_scepter.png';
+import wpnTemperedBroadswordUrl from '../../assets/sprites/items/wpn_tempered_broadsword.png';
+import amuletSapphireUrl from '../../assets/sprites/items/amulet_sapphire.png';
+import amuletSoulstoneUrl from '../../assets/sprites/items/amulet_soulstone.png';
+import mythicAegisUndyingUrl from '../../assets/sprites/items/mythic_aegis_undying.png';
+import mythicCrownFrostwardUrl from '../../assets/sprites/items/mythic_crown_frostward.png';
+import mythicSignetPlaguewardUrl from '../../assets/sprites/items/mythic_signet_plagueward.png';
+import mythicCinderheartCuirassUrl from '../../assets/sprites/items/mythic_cinderheart_cuirass.png';
+import mythicStormcallerCrestUrl from '../../assets/sprites/items/mythic_stormcaller_crest.png';
+import mythicReaperExecutionerUrl from '../../assets/sprites/items/mythic_reaper_executioner.png';
+import mythicChronoweavePendantUrl from '../../assets/sprites/items/mythic_chronoweave_pendant.png';
+import setAstralHelmUrl from '../../assets/sprites/items/set_astral_helm.png';
+import setAstralChestUrl from '../../assets/sprites/items/set_astral_chest.png';
+import setAstralAmuletUrl from '../../assets/sprites/items/set_astral_amulet.png';
+import setOssuaryHelmUrl from '../../assets/sprites/items/set_ossuary_helm.png';
+import setOssuaryChestUrl from '../../assets/sprites/items/set_ossuary_chest.png';
+import setMarrowHelmUrl from '../../assets/sprites/items/set_marrow_helm.png';
+import setMarrowChestUrl from '../../assets/sprites/items/set_marrow_chest.png';
+import setTitanHelmUrl from '../../assets/sprites/items/set_titan_helm.png';
+import setTitanChestUrl from '../../assets/sprites/items/set_titan_chest.png';
+import setBloodreaverHelmUrl from '../../assets/sprites/items/set_bloodreaver_helm.png';
+import setBloodreaverChestUrl from '../../assets/sprites/items/set_bloodreaver_chest.png';
+import setAlphasHelmUrl from '../../assets/sprites/items/set_alphas_helm.png';
+import setAlphasChestUrl from '../../assets/sprites/items/set_alphas_chest.png';
+import setTempestHelmUrl from '../../assets/sprites/items/set_tempest_helm.png';
+import setTempestChestUrl from '../../assets/sprites/items/set_tempest_chest.png';
+import setCovenHelmUrl from '../../assets/sprites/items/set_coven_helm.png';
+import setCovenChestUrl from '../../assets/sprites/items/set_coven_chest.png';
+import setStormweaverHelmUrl from '../../assets/sprites/items/set_stormweaver_helm.png';
+import setStormweaverChestUrl from '../../assets/sprites/items/set_stormweaver_chest.png';
 
 export const HERO_RENDER_SCALE = RENDER_SCALE; // 1.625
 export const HERO_SPRITE_BASE_PX = Math.round(32 * HERO_RENDER_SCALE); // 52px
@@ -94,6 +125,37 @@ const WEAPON_SPRITE_URLS = Object.freeze({
   chest_robe: chestRobeUrl,
   chest_shadow: chestShadowUrl,
   amulet_pendant: amuletPendantUrl,
+  // Bespoke 64x64 hero-wearable sprites
+  wpn_holy_scepter: wpnHolyScepterUrl,
+  wpn_tempered_broadsword: wpnTemperedBroadswordUrl,
+  amulet_sapphire: amuletSapphireUrl,
+  amulet_soulstone: amuletSoulstoneUrl,
+  mythic_aegis_undying: mythicAegisUndyingUrl,
+  mythic_crown_frostward: mythicCrownFrostwardUrl,
+  mythic_signet_plagueward: mythicSignetPlaguewardUrl,
+  mythic_cinderheart_cuirass: mythicCinderheartCuirassUrl,
+  mythic_stormcaller_crest: mythicStormcallerCrestUrl,
+  mythic_reaper_executioner: mythicReaperExecutionerUrl,
+  mythic_chronoweave_pendant: mythicChronoweavePendantUrl,
+  set_astral_helm: setAstralHelmUrl,
+  set_astral_chest: setAstralChestUrl,
+  set_astral_amulet: setAstralAmuletUrl,
+  set_ossuary_helm: setOssuaryHelmUrl,
+  set_ossuary_chest: setOssuaryChestUrl,
+  set_marrow_helm: setMarrowHelmUrl,
+  set_marrow_chest: setMarrowChestUrl,
+  set_titan_helm: setTitanHelmUrl,
+  set_titan_chest: setTitanChestUrl,
+  set_bloodreaver_helm: setBloodreaverHelmUrl,
+  set_bloodreaver_chest: setBloodreaverChestUrl,
+  set_alphas_helm: setAlphasHelmUrl,
+  set_alphas_chest: setAlphasChestUrl,
+  set_tempest_helm: setTempestHelmUrl,
+  set_tempest_chest: setTempestChestUrl,
+  set_coven_helm: setCovenHelmUrl,
+  set_coven_chest: setCovenChestUrl,
+  set_stormweaver_helm: setStormweaverHelmUrl,
+  set_stormweaver_chest: setStormweaverChestUrl,
 });
 
 const GEAR_SPRITE_META = Object.freeze({
@@ -121,6 +183,72 @@ const GEAR_SPRITE_META = Object.freeze({
   chest_robe: { gx: 0.50, gy: 0.46, scale: 0.88, isChest: true, facing: 'right' },
   chest_shadow: { gx: 0.50, gy: 0.46, scale: 0.88, isChest: true, facing: 'right' },
   amulet_pendant: { gx: 0.50, gy: 0.30, scale: 0.62, isAmulet: true },
+  // Bespoke 64x64 Weapons (calibrated to match 55x56 / 54x53 reference weapons)
+  wpn_holy_scepter: { gx: 0.20, gy: 0.80, scale: 0.88, noTint: true },
+  wpn_tempered_broadsword: { gx: 0.22, gy: 0.78, scale: 0.90, noTint: true },
+  // Bespoke 64x64 Amulets (calibrated to match 22x28 @ 0.62 reference pendant)
+  amulet_sapphire: { gx: 0.50, gy: 0.30, scale: 0.31, isAmulet: true, noTint: true },
+  amulet_soulstone: { gx: 0.50, gy: 0.30, scale: 0.31, isAmulet: true, noTint: true },
+  mythic_signet_plagueward: { gx: 0.50, gy: 0.30, scale: 0.31, isAmulet: true, noTint: true },
+  mythic_reaper_executioner: { gx: 0.50, gy: 0.30, scale: 0.31, isAmulet: true, noTint: true },
+  mythic_chronoweave_pendant: { gx: 0.50, gy: 0.30, scale: 0.31, isAmulet: true, noTint: true },
+  set_astral_amulet: { gx: 0.50, gy: 0.30, scale: 0.31, isAmulet: true, noTint: true },
+  // Bespoke 64x64 Helmets (crowns/circlets perched at brow; full helms/hoods centered)
+  mythic_crown_frostward: { gx: 0.50, gy: 0.82, scale: 0.54, isHelm: true, noTint: true },
+  mythic_stormcaller_crest: { gx: 0.50, gy: 0.56, scale: 0.56, isHelm: true, noTint: true },
+  set_astral_helm: { gx: 0.50, gy: 0.82, scale: 0.54, isHelm: true, noTint: true },
+  set_ossuary_helm: { gx: 0.50, gy: 0.84, scale: 0.56, isHelm: true, noTint: true },
+  set_marrow_helm: { gx: 0.50, gy: 0.54, scale: 0.58, isHelm: true, noTint: true },
+  set_titan_helm: { gx: 0.50, gy: 0.52, scale: 0.60, isHelm: true, noTint: true },
+  set_bloodreaver_helm: { gx: 0.50, gy: 0.56, scale: 0.58, isHelm: true, noTint: true },
+  set_alphas_helm: { gx: 0.50, gy: 0.54, scale: 0.58, isHelm: true, noTint: true },
+  set_tempest_helm: { gx: 0.50, gy: 0.54, scale: 0.58, isHelm: true, noTint: true },
+  set_coven_helm: { gx: 0.50, gy: 0.82, scale: 0.60, isHelm: true, noTint: true },
+  set_stormweaver_helm: { gx: 0.50, gy: 0.82, scale: 0.54, isHelm: true, noTint: true },
+  // Bespoke 64x64 Chests (calibrated to match 46x50 @ 0.88 reference torso overlay)
+  mythic_aegis_undying: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, noTint: true },
+  mythic_cinderheart_cuirass: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, noTint: true },
+  set_astral_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, noTint: true },
+  set_ossuary_chest: { gx: 0.50, gy: 0.47, scale: 0.76, isChest: true, noTint: true },
+  set_marrow_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, noTint: true },
+  set_titan_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, noTint: true },
+  set_bloodreaver_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, noTint: true },
+  set_alphas_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, noTint: true },
+  set_tempest_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, noTint: true },
+  set_coven_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, noTint: true },
+  set_stormweaver_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, noTint: true },
+});
+
+const HERO_MYTHIC_SPRITE_MAP = Object.freeze({
+  'aegis_bubble:Chest': 'mythic_aegis_undying',
+  'frostward:Helmet': 'mythic_crown_frostward',
+  'plagueward:Amulet': 'mythic_signet_plagueward',
+  'emberward:Chest': 'mythic_cinderheart_cuirass',
+  'storm_crit_arc:Helmet': 'mythic_stormcaller_crest',
+  'culling_strike:Amulet': 'mythic_reaper_executioner',
+  'kill_cd_shave:Amulet': 'mythic_chronoweave_pendant',
+});
+
+const HERO_SET_SPRITE_MAP = Object.freeze({
+  'astral_conduit:Helmet': 'set_astral_helm',
+  'astral_conduit:Chest': 'set_astral_chest',
+  'astral_conduit:Amulet': 'set_astral_amulet',
+  'ossuary_sovereign:Helmet': 'set_ossuary_helm',
+  'ossuary_sovereign:Chest': 'set_ossuary_chest',
+  'marrow_harvester:Helmet': 'set_marrow_helm',
+  'marrow_harvester:Chest': 'set_marrow_chest',
+  'bulwark_of_the_titan:Helmet': 'set_titan_helm',
+  'bulwark_of_the_titan:Chest': 'set_titan_chest',
+  'bloodreavers_fury:Helmet': 'set_bloodreaver_helm',
+  'bloodreavers_fury:Chest': 'set_bloodreaver_chest',
+  'alphas_kin:Helmet': 'set_alphas_helm',
+  'alphas_kin:Chest': 'set_alphas_chest',
+  'tempest_quiver:Helmet': 'set_tempest_helm',
+  'tempest_quiver:Chest': 'set_tempest_chest',
+  'coven_of_ruin:Helmet': 'set_coven_helm',
+  'coven_of_ruin:Chest': 'set_coven_chest',
+  'stormweavers_regalia:Helmet': 'set_stormweaver_helm',
+  'stormweavers_regalia:Chest': 'set_stormweaver_chest',
 });
 
 const GEAR_VARIANT_TINTS = Object.freeze({
@@ -137,7 +265,21 @@ const GEAR_VARIANT_TINTS = Object.freeze({
 function resolveEquippedGearSpriteKey(item, slot, classId) {
   const subtype = item?.subtype || '';
   const spriteKey = item?.spriteKey || '';
+  const catId = item?.catalogId || item?.id || '';
   const name = (item?.name || '').toLowerCase();
+
+  // 1. Bespoke Mythic hero-body art
+  const mythicId = item?.mythicEffect?.id;
+  if (mythicId) {
+    const mKey = HERO_MYTHIC_SPRITE_MAP[`${mythicId}:${slot}`];
+    if (mKey) return mKey;
+  }
+
+  // 2. Bespoke Class Set hero-body art
+  if (item?.setId) {
+    const sKey = HERO_SET_SPRITE_MAP[`${item.setId}:${slot}`];
+    if (sKey) return sKey;
+  }
 
   if (slot === 'Helmet') {
     if (spriteKey === 'gear_beret' || name.includes('beret') || name.includes('feather')) return 'helm_beret';
@@ -152,17 +294,23 @@ function resolveEquippedGearSpriteKey(item, slot, classId) {
     return 'chest_plate';
   }
   if (slot === 'Amulet') {
+    if (catId === 'cat-amulet-sapphire' || name.includes('sapphire')) return 'amulet_sapphire';
+    if (catId === 'cat-amulet-soul' || name.includes('soulstone')) return 'amulet_soulstone';
     return 'amulet_pendant';
   }
   if (slot === 'MainHand') {
     if (subtype === 'Bow' || spriteKey === 'gear_bow' || name.includes('bow')) return 'bow_longbow';
     if (subtype === 'Staff' || spriteKey === 'gear_staff' || name.includes('staff')) return 'staff_eldritch';
     if (subtype === 'Wand' || spriteKey === 'gear_wand' || name.includes('wand')) return 'wand_oakwood';
-    if (subtype === 'Mace' || subtype === 'Scepter' || spriteKey === 'gear_mace' || name.includes('mace') || name.includes('scepter')) return 'mace_sunmace';
+    if (subtype === 'Scepter' || name.includes('scepter')) return 'wpn_holy_scepter';
+    if (subtype === 'Mace' || spriteKey === 'gear_mace' || name.includes('mace')) return 'mace_sunmace';
     if (subtype === 'Spear' || spriteKey === 'gear_spear' || name.includes('spear') || name.includes('lance')) return 'spear_templar';
     if (subtype === '1H Axe' || spriteKey === 'gear_axe' || name.includes('axe') || name.includes('hatchet')) return 'axe_handaxe';
     if (subtype === 'Dagger' || spriteKey === 'gear_dagger' || name.includes('dagger') || name.includes('katar') || name.includes('fang')) return 'dagger_crimson';
-    if (subtype === '1H Sword' || spriteKey === 'relic_blade' || name.includes('sword') || name.includes('blade')) return 'sword_broadsword';
+    if (subtype === '1H Sword' || spriteKey === 'relic_blade' || name.includes('sword') || name.includes('blade')) {
+      if (catId.startsWith('merch-mh-sword') || name.includes('tempered broadsword')) return 'wpn_tempered_broadsword';
+      return 'sword_broadsword';
+    }
     if (classId === 'ranger') return 'bow_longbow';
     if (classId === 'witch') return 'staff_eldritch';
     if (classId === 'necromancer') return 'wand_oakwood';
@@ -178,8 +326,12 @@ function resolveEquippedGearSpriteKey(item, slot, classId) {
     if (subtype === 'Relic' || spriteKey === 'relic_vial' || name.includes('relic') || name.includes('chalice')) return 'relic_holy';
     if (subtype === 'Aegis' || name.includes('aegis') || name.includes('kite') || name.includes('valkyrie')) return 'shield_aegis';
     if (subtype === 'Shield' || spriteKey === 'gear_shield' || name.includes('shield') || name.includes('buckler')) return 'shield_buckler';
+    if (subtype === 'Scepter' || name.includes('scepter')) return 'wpn_holy_scepter';
     if (subtype === '1H Axe' || spriteKey === 'gear_axe') return 'axe_handaxe';
-    if (subtype === '1H Sword' || spriteKey === 'relic_blade') return 'sword_broadsword';
+    if (subtype === '1H Sword' || spriteKey === 'relic_blade') {
+      if (catId.startsWith('merch-mh-sword') || name.includes('tempered broadsword')) return 'wpn_tempered_broadsword';
+      return 'sword_broadsword';
+    }
     if (subtype === 'Dagger' || spriteKey === 'gear_dagger') return 'dagger_venom';
     if (classId === 'ranger') return 'quiver_emerald';
     if (classId === 'witch') return 'focus_orb';
@@ -1598,7 +1750,7 @@ function drawAnchoredGearSprite(
   const wEntry = getLoadedWeaponSprite(spriteKey);
   if (!wEntry) return;
   const meta = GEAR_SPRITE_META[spriteKey] || { gx: 0.20, gy: 0.80, scale: 0.92 };
-  const tinted = !useFlash ? getTintedGearCanvas(wEntry, item) : null;
+  const tinted = !useFlash && !meta.noTint ? getTintedGearCanvas(wEntry, item) : null;
   const wImg = useFlash && wEntry.flashCanvas ? wEntry.flashCanvas : tinted || wEntry.img;
   const scaleMult = opts?.scaleMult ?? 1;
   const scale = (drawH / 160) * (meta.scale || 0.92) * scaleMult;

@@ -181,6 +181,14 @@ export const worldRendererMethods = {
           ctx.fillStyle = k % 2 === 0 ? '#fde047' : '#86efac';
           ctx.fillRect(Math.round(bx) - 2, Math.round(by) - 2, 4, 4);
         }
+        this._drawRoAoEShimmer(ctx, sc.x, sc.y, rx, ry, seed, fade, {
+          rimColor: '#4ade80',
+          accentColor: '#fde047',
+          ribbonCount: 5,
+          starCount: 6,
+          ribbonH: 18,
+          rimAlpha: 0.24,
+        });
         ctx.restore();
       } else if (z.zoneType === 'snare') {
         // Crippling Snare: tangled thorny briar vines, barbed snare wires & iron anchor pegs
@@ -244,19 +252,18 @@ export const worldRendererMethods = {
           ctx.fillStyle = '#94a3b8';
           ctx.fillRect(Math.round(peg.x) - 1, Math.round(peg.y) - 5, 2, 2);
         }
-        // Rising mint-teal briar spore glints inside snare
-        for (let k = 0; k < 5; k++) {
-          const phase = (this.time * 1.7 + k * 0.41 + seed) % 1;
-          const a = seed + k * 1.9;
-          const sx = sc.x + Math.cos(a) * rx * 0.55;
-          const sy = sc.y + Math.sin(a) * ry * 0.55 - phase * 11;
-          ctx.globalAlpha = (1 - phase) * 0.78 * fade;
-          ctx.fillStyle = k % 2 === 0 ? '#5eead4' : '#86efac';
-          ctx.fillRect(Math.round(sx) - 1, Math.round(sy) - 1, 3, 3);
-        }
+        // Subtle RO-style rising mint-emerald briar glints
+        this._drawRoAoEShimmer(ctx, sc.x, sc.y, rx * 0.9, ry * 0.9, seed, fade, {
+          rimColor: '#2dd4bf',
+          accentColor: '#86efac',
+          ribbonCount: 4,
+          starCount: 6,
+          ribbonH: 15,
+          rimAlpha: 0.22,
+        });
         ctx.restore();
       } else if (z.zoneType === 'rupture') {
-        // Spiritual Rupture: elaborate multi-layered occult sigil + embedded void rune star + converging streaks
+        // Spiritual Rupture: additive occult sigil + embedded void rune star + converging RO void sparkles
         const rx = z.radius * (TILE_W * 0.5);
         const ry = z.radius * (TILE_H * 0.5);
         const charge = Math.max(0.08, lifeFrac);
@@ -265,7 +272,7 @@ export const worldRendererMethods = {
         ctx.imageSmoothingEnabled = false;
 
         // Pulsing violet void floor wash
-        ctx.fillStyle = `rgba(168, 85, 247, ${(0.12 + (1 - charge) * 0.14).toFixed(3)})`;
+        ctx.fillStyle = `rgba(168, 85, 247, ${(0.12 + (1 - charge) * 0.16).toFixed(3)})`;
         ctx.beginPath();
         ctx.ellipse(sc.x, sc.y, rx * 0.96, ry * 0.96, 0, 0, Math.PI * 2);
         ctx.fill();
@@ -274,7 +281,7 @@ export const worldRendererMethods = {
         const rupSpr = getVfxSprite('rupture_void_sigil');
         if (rupSpr) {
           ctx.save();
-          ctx.globalAlpha = 0.78;
+          ctx.globalAlpha = 0.80;
           const scaleFactor = 0.72 + charge * 0.76;
           const rw = Math.round(rx * scaleFactor);
           const rh = Math.round(ry * scaleFactor);
@@ -282,24 +289,33 @@ export const worldRendererMethods = {
           ctx.restore();
         }
 
-        // Outer void halo ring
-        ctx.globalAlpha = 0.86;
+        // Additive luminous outer void bloom + contracting implosion ring
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.34;
         ctx.strokeStyle = '#a855f7';
-        ctx.lineWidth = 2.6;
+        ctx.lineWidth = 6.0;
         ctx.beginPath();
         ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Inner contracting sigil ring
-        ctx.strokeStyle = '#f5d0fe';
+        ctx.globalAlpha = 0.88;
+        ctx.strokeStyle = '#c084fc';
         ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Inner contracting sigil ring with blazing white-magenta rim
+        ctx.strokeStyle = '#f5d0fe';
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
         ctx.ellipse(sc.x, sc.y, rx * charge, ry * charge, 0, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Rotating 8-point arcane rune star + glyphs
+        // Rotating 8-point arcane rune star
+        ctx.globalAlpha = 0.62;
         ctx.strokeStyle = '#e879f9';
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.5;
         for (let k = 0; k < 4; k++) {
           const a0 = rot + (k / 4) * Math.PI;
           const a1 = a0 + Math.PI;
@@ -308,22 +324,19 @@ export const worldRendererMethods = {
           ctx.lineTo(sc.x + Math.cos(a1) * rx * 0.9, sc.y + Math.sin(a1) * ry * 0.9);
           ctx.stroke();
         }
-        // Converging void energy streaks + spirit embers
+        // Converging twinkling 4-point RO void star sparks
         for (let k = 0; k < 8; k++) {
           const a = -rot * 1.45 + (k / 8) * Math.PI * 2;
-          const sx = sc.x + Math.cos(a) * rx * (0.3 + charge * 0.68);
-          const sy = sc.y + Math.sin(a) * ry * (0.3 + charge * 0.68);
-          ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#e879f9';
-          ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
+          const sx = sc.x + Math.cos(a) * rx * (0.24 + charge * 0.72);
+          const sy = sc.y + Math.sin(a) * ry * (0.24 + charge * 0.72) - (1 - charge) * 10;
+          const tw = 0.55 + 0.45 * Math.sin(this.time * 12 + k * 1.7);
+          this._drawSparkleStar(ctx, sx, sy, 4 + tw * 3, k % 2 === 0 ? '#f5d0fe' : '#e879f9', 0.92);
         }
-        // Blazing implosion core diamond
-        ctx.fillStyle = '#e879f9';
-        ctx.fillRect(sc.x - 6, sc.y - 4, 12, 8);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(sc.x - 3, sc.y - 2, 6, 4);
+        // Blazing implosion core star
+        this._drawSparkleStar(ctx, sc.x, sc.y, 8 + (1 - charge) * 6, '#e879f9', 0.96);
         ctx.restore();
       } else if (z.zoneType === 'tempest') {
-        // Tempest Surge: crackling electric storm rune circle + embedded storm sigil + orbiting arc nodes
+        // Tempest Surge: RO Storm-Gust / Vermilion crackling electric halo + rising ozone curtains & star nodes
         const rx = z.radius * (TILE_W * 0.5);
         const ry = z.radius * (TILE_H * 0.5);
         const fade = Math.min(1, lifeFrac * 2.5);
@@ -331,10 +344,10 @@ export const worldRendererMethods = {
         const pulse = 0.95 + Math.sin(this.time * 8.5 + seed) * 0.05;
         ctx.save();
         ctx.imageSmoothingEnabled = false;
-        ctx.globalAlpha = 0.86 * fade;
+        ctx.globalAlpha = 0.88 * fade;
 
         // Soft ozone-cyan floor charge wash
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.13)';
         ctx.beginPath();
         ctx.ellipse(sc.x, sc.y, rx * 0.94, ry * 0.94, 0, 0, Math.PI * 2);
         ctx.fill();
@@ -343,36 +356,58 @@ export const worldRendererMethods = {
         const stormSpr = getVfxSprite('storm_rune_sigil');
         if (stormSpr) {
           ctx.save();
-          ctx.globalAlpha = 0.68 * fade;
+          ctx.globalAlpha = 0.72 * fade;
           const sw = Math.round(rx * 1.38 * pulse);
           const sh = Math.round(ry * 1.38 * pulse);
           ctx.drawImage(stormSpr, Math.round(sc.x - sw / 2), Math.round(sc.y - sh / 2), sw, sh);
           ctx.restore();
         }
 
-        ctx.strokeStyle = '#0284c7';
-        ctx.lineWidth = 2.6;
+        // Additive electric outer bloom + dashed inner storm ring
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.34 * fade;
+        ctx.strokeStyle = '#0ea5e9';
+        ctx.lineWidth = 6.5;
         ctx.beginPath();
         ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
         ctx.stroke();
-        ctx.strokeStyle = '#7dd3fc';
+
+        ctx.globalAlpha = 0.86 * fade;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#bae6fd';
         ctx.lineWidth = 1.6;
         ctx.setLineDash([8, 6]);
         ctx.beginPath();
         ctx.ellipse(sc.x, sc.y, rx * 0.74, ry * 0.74, 0, rot, rot + Math.PI * 2);
         ctx.stroke();
         ctx.setLineDash([]);
-        // Crackling electric nodes + short perimeter arcs around storm rim
+
+        // Crackling electric star-flares at the 6 storm perimeter nodes
         for (let k = 0; k < 6; k++) {
           const a = rot * 0.85 + (k / 6) * Math.PI * 2;
           const sx = sc.x + Math.cos(a) * rx * 0.9;
           const sy = sc.y + Math.sin(a) * ry * 0.9;
-          ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#38bdf8';
-          ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
+          const tw = 0.5 + 0.5 * Math.sin(this.time * 14 + k * 2.1);
+          this._drawSparkleStar(ctx, sx, sy, 4 + tw * 3.5, k % 2 === 0 ? '#bae6fd' : '#38bdf8', 0.92 * fade);
         }
+
+        // RO-style rising ozone light curtains + twinkling storm stars
+        this._drawRoAoEShimmer(ctx, sc.x, sc.y, rx, ry, seed, fade, {
+          rimColor: '#38bdf8',
+          accentColor: '#e0f2fe',
+          ribbonCount: 7,
+          starCount: 9,
+          ribbonH: 26,
+          rimAlpha: 0.28,
+        });
         ctx.restore();
       } else if (z.zoneType === 'consecrated') {
-        // Consecrated Ground: stained-glass cathedral rose-window circle with ivory-gold halos & ascending grace motes
+        // Consecrated Ground: RO Sanctuary-style luminous cathedral rose-window, rising light veils & twinkling grace stars
         const rx = z.radius * (TILE_W * 0.5);
         const ry = z.radius * (TILE_H * 0.5);
         const fade = Math.min(1, lifeFrac * 2.4);
@@ -380,10 +415,10 @@ export const worldRendererMethods = {
         const pulse = 0.96 + Math.sin(this.time * 5.2 + seed) * 0.04;
         ctx.save();
         ctx.imageSmoothingEnabled = false;
-        ctx.globalAlpha = 0.88 * fade;
+        ctx.globalAlpha = 0.90 * fade;
 
         // Soft luminous ivory-gold sanctum wash
-        ctx.fillStyle = 'rgba(254, 240, 138, 0.12)';
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.14)';
         ctx.beginPath();
         ctx.ellipse(sc.x, sc.y, rx * 0.95, ry * 0.95, 0, 0, Math.PI * 2);
         ctx.fill();
@@ -392,20 +427,30 @@ export const worldRendererMethods = {
         const roseSpr = getVfxSprite('consecrated_rose_sigil');
         if (roseSpr) {
           ctx.save();
-          ctx.globalAlpha = 0.72 * fade;
+          ctx.globalAlpha = 0.76 * fade;
           const rw = Math.round(rx * 1.44 * pulse);
           const rh = Math.round(ry * 1.44 * pulse);
           ctx.drawImage(roseSpr, Math.round(sc.x - rw / 2), Math.round(sc.y - rh / 2), rw, rh);
           ctx.restore();
         }
 
-        // Outer golden cathedral halo + crisp ivory inner rim
+        // Additive radiant cathedral halos & solar cross
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.36 * fade;
         ctx.strokeStyle = '#f59e0b';
-        ctx.lineWidth = 2.6;
+        ctx.lineWidth = 6.5;
         ctx.beginPath();
         ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
         ctx.stroke();
 
+        ctx.globalAlpha = 0.88 * fade;
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.globalAlpha = 0.75 * fade;
         ctx.strokeStyle = '#fef9c3';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
@@ -414,7 +459,7 @@ export const worldRendererMethods = {
 
         // Rotating 4-point solar cross arms
         ctx.strokeStyle = 'rgba(254, 240, 138, 0.78)';
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.8;
         for (let k = 0; k < 2; k++) {
           const a0 = rot + (k * Math.PI) * 0.5;
           const a1 = a0 + Math.PI;
@@ -423,28 +468,26 @@ export const worldRendererMethods = {
           ctx.lineTo(sc.x + Math.cos(a1) * rx * 0.92, sc.y + Math.sin(a1) * ry * 0.92);
           ctx.stroke();
         }
-        // Cardinal pearl-sky & ivory rune stones along rim
+        // Twinkling cardinal pearl-sky & ivory stars along the sanctum rim
         for (let k = 0; k < 8; k++) {
           const a = rot + (k / 8) * Math.PI * 2;
           const sx = sc.x + Math.cos(a) * rx * 0.87;
           const sy = sc.y + Math.sin(a) * ry * 0.87;
-          ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#bae6fd';
-          ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
+          const tw = 0.5 + 0.5 * Math.sin(this.time * 7.5 + k * 1.4);
+          this._drawSparkleStar(ctx, sx, sy, 3.2 + tw * 2.8, k % 2 === 0 ? '#fef08a' : '#bae6fd', 0.86 * fade);
         }
-        // Gentle ascending emerald-gold healing grace motes inside the sanctum
-        for (let k = 0; k < 6; k++) {
-          const ma = seed * 2.1 + (k / 6) * Math.PI * 2 + this.time * 0.45;
-          const radF = 0.25 + ((k * 0.29) % 0.55);
-          const mx = sc.x + Math.cos(ma) * rx * radF;
-          const rise = ((this.time * 22 + k * 9) % 24);
-          const my = sc.y + Math.sin(ma) * ry * radF - rise;
-          ctx.globalAlpha = Math.max(0, (1 - rise / 24) * 0.85 * fade);
-          ctx.fillStyle = k % 3 === 0 ? '#86efac' : k % 2 === 0 ? '#ffffff' : '#fef08a';
-          ctx.fillRect(Math.round(mx) - 1, Math.round(my) - 1, 3, 3);
-        }
+        // Signature RO Sanctuary rising vertical light curtains & shimmering emerald-gold grace stars
+        this._drawRoAoEShimmer(ctx, sc.x, sc.y, rx, ry, seed, fade, {
+          rimColor: '#fde047',
+          accentColor: '#86efac',
+          ribbonCount: 8,
+          starCount: 10,
+          ribbonH: 30,
+          rimAlpha: 0.30,
+        });
         ctx.restore();
       } else if (z.zoneType === 'caltrops') {
-        // Caltrop Mire: toxic emerald mist wash + glinting iron caltrops + rising acid vapor bubbles
+        // Caltrop Mire: toxic emerald mist wash + glinting iron caltrops + rising acid shimmer glints
         const rx = z.radius * (TILE_W * 0.5);
         const ry = z.radius * (TILE_H * 0.5);
         const fade = Math.min(1, lifeFrac * 2.4);
@@ -474,96 +517,178 @@ export const worldRendererMethods = {
           ctx.fillStyle = (k + Math.floor(this.time * 5)) % 3 === 0 ? '#dcfce7' : '#4ade80';
           ctx.fillRect(cx - 1, cy - 5, 2, 2);
         }
-        // Rising toxic emerald fumes above caltrops
-        for (let k = 0; k < 6; k++) {
-          const phase = (this.time * 0.85 + k * 0.18 + seed * 0.13) % 1;
-          const ang = seed + k * 1.1;
-          const bx = sc.x + Math.cos(ang) * rx * (0.25 + (k % 3) * 0.22);
-          const by = sc.y + Math.sin(ang) * ry * (0.25 + (k % 3) * 0.22) - phase * 18;
-          ctx.globalAlpha = Math.max(0, (1 - phase) * 0.72 * fade);
-          ctx.fillStyle = k % 2 === 0 ? '#86efac' : '#4ade80';
-          ctx.fillRect(Math.round(bx) - 1, Math.round(by) - 1, 3, 3);
-        }
+        // Rising toxic emerald shimmer glints above caltrops
+        this._drawRoAoEShimmer(ctx, sc.x, sc.y, rx * 0.9, ry * 0.9, seed, fade, {
+          rimColor: '#4ade80',
+          accentColor: '#bbf7d0',
+          ribbonCount: 5,
+          starCount: 7,
+          ribbonH: 18,
+          rimAlpha: 0.22,
+        });
         ctx.restore();
       } else if (z.zoneType === 'wither') {
-        // Wither Toll: crisp obsidian & spectral-teal necromantic rune circle with counter-rotating hexagram
+        // Wither Toll: pulsing spectral-teal occult PENTAGRAM with additive glowing edges, vertex star-flares & rising soul curtains
         const rx = z.radius * (TILE_W * 0.5);
         const ry = z.radius * (TILE_H * 0.5);
         const fade = Math.min(1, lifeFrac * 2.4);
-        const rot = this.time * 0.65 + seed;
+        const rot = this.time * 0.42 + seed;
+        const pulse = 0.64 + 0.36 * Math.sin(this.time * 5.2 + seed);
+        const starRx = rx * (0.87 + pulse * 0.03);
+        const starRy = ry * (0.87 + pulse * 0.03);
         ctx.save();
         ctx.imageSmoothingEnabled = false;
-        ctx.globalAlpha = 0.86 * fade;
 
-        // Outer & inner etched spectral teal rune rings
+        // 1. Dark abyssal-teal ground wash (grounds the glowing pentagram)
+        ctx.globalAlpha = (0.20 + pulse * 0.12) * fade;
+        ctx.fillStyle = '#042f2e';
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, rx * 0.98, ry * 0.98, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2. Additive glowing outer circle + inscribed inner circle + pulsing 5-point pentagram
+        ctx.globalCompositeOperation = 'lighter';
+
+        // Soft outer spectral bloom rim
+        ctx.globalAlpha = (0.26 + pulse * 0.20) * fade;
+        ctx.strokeStyle = '#14b8a6';
+        ctx.lineWidth = 7.0;
         ctx.beginPath();
         ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(13, 148, 136, 0.14)';
-        ctx.fill();
+        ctx.stroke();
+
+        // Crisp outer & inner double occult circles
+        ctx.globalAlpha = (0.72 + pulse * 0.26) * fade;
         ctx.strokeStyle = '#2dd4bf';
-        ctx.lineWidth = 2;
-        ctx.stroke();
-
+        ctx.lineWidth = 2.2;
         ctx.beginPath();
-        ctx.ellipse(sc.x, sc.y, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(94, 234, 212, 0.65)';
-        ctx.lineWidth = 1.4;
+        ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Twin interlocking triangles (necromantic hexagram)
-        ctx.strokeStyle = 'rgba(45, 212, 191, 0.72)';
-        ctx.lineWidth = 1.4;
-        for (let tri = 0; tri < 2; tri++) {
+        ctx.globalAlpha = (0.45 + pulse * 0.25) * fade;
+        ctx.strokeStyle = '#5eead4';
+        ctx.lineWidth = 1.3;
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, rx * 0.89, ry * 0.89, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Subtle inner core ring intersecting the pentagram heart
+        ctx.globalAlpha = (0.30 + pulse * 0.22) * fade;
+        ctx.strokeStyle = '#2dd4bf';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, rx * 0.34, ry * 0.34, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Build the 5-pointed occult pentagram star path (vertices stepped by 2)
+        const tracePentagram = () => {
           ctx.beginPath();
-          for (let v = 0; v < 3; v++) {
-            const a = rot * (tri === 0 ? 1 : -1) + (v / 3) * Math.PI * 2 + tri * (Math.PI / 3);
-            const vx = sc.x + Math.cos(a) * rx * 0.84;
-            const vy = sc.y + Math.sin(a) * ry * 0.84;
-            if (v === 0) ctx.moveTo(vx, vy);
+          for (let i = 0; i <= 5; i++) {
+            const idx = (i * 2) % 5;
+            const a = rot - Math.PI / 2 + (idx / 5) * Math.PI * 2;
+            const vx = sc.x + Math.cos(a) * starRx;
+            const vy = sc.y + Math.sin(a) * starRy;
+            if (i === 0) ctx.moveTo(vx, vy);
             else ctx.lineTo(vx, vy);
           }
           ctx.closePath();
+        };
+
+        // Pass A: Pulsing outer teal bloom halo on the pentagram lines
+        ctx.globalAlpha = (0.28 + pulse * 0.32) * fade;
+        ctx.strokeStyle = '#14b8a6';
+        ctx.lineWidth = 5.2;
+        tracePentagram();
+        ctx.stroke();
+
+        // Pass B: Sharp spectral-teal star body
+        ctx.globalAlpha = (0.70 + pulse * 0.28) * fade;
+        ctx.strokeStyle = '#5eead4';
+        ctx.lineWidth = 2.0;
+        tracePentagram();
+        ctx.stroke();
+
+        // Pass C: Pulsing white-cyan inner filament at heartbeat peak
+        if (pulse > 0.55) {
+          ctx.globalAlpha = ((pulse - 0.55) / 0.45) * 0.75 * fade;
+          ctx.strokeStyle = '#f0fdfa';
+          ctx.lineWidth = 1.1;
+          tracePentagram();
           ctx.stroke();
         }
 
-        // Six perimeter bone-teal rune nodes + rising soul wisps
-        for (let k = 0; k < 6; k++) {
-          const a = rot + (k / 6) * Math.PI * 2;
-          const nx = sc.x + Math.cos(a) * rx * 0.88;
-          const ny = sc.y + Math.sin(a) * ry * 0.88;
-          ctx.fillStyle = k % 2 === 0 ? '#ccfbf1' : '#2dd4bf';
-          ctx.fillRect(Math.round(nx) - 2, Math.round(ny) - 2, 4, 4);
-          const rise = ((this.time * 1.1 + k * 0.17) % 1) * 16;
-          ctx.fillStyle = 'rgba(94, 234, 212, 0.75)';
-          ctx.fillRect(Math.round(nx) - 1, Math.round(ny - 4 - rise), 2, 4);
+        // Five blazing pentagram vertex flares + rising vertical spectral soul ribbons
+        for (let k = 0; k < 5; k++) {
+          const a = rot - Math.PI / 2 + (k / 5) * Math.PI * 2;
+          const nx = sc.x + Math.cos(a) * starRx;
+          const ny = sc.y + Math.sin(a) * starRy;
+          const vPulse = 0.55 + 0.45 * Math.sin(this.time * 6.8 + k * 1.3 + seed);
+          // Rising translucent spectral soul pillar at each point of the star
+          const risePhase = (this.time * 0.72 + k * 0.21 + seed * 0.1) % 1;
+          const ribbonAlpha = Math.sin(risePhase * Math.PI) * (0.42 + pulse * 0.22) * fade;
+          const ribbonY = ny - risePhase * 22;
+          ctx.globalAlpha = ribbonAlpha;
+          ctx.fillStyle = '#2dd4bf';
+          ctx.fillRect(Math.round(nx) - 1, Math.round(ribbonY - 12), 2, 12);
+          ctx.fillStyle = '#ccfbf1';
+          ctx.fillRect(Math.round(nx), Math.round(ribbonY - 9), 1, 7);
+          // Twinkling 4-point star flare anchored on the pentagram vertex
+          this._drawSparkleStar(ctx, nx, ny, 4.2 + vPulse * 3.4, k % 2 === 0 ? '#ccfbf1' : '#5eead4', (0.75 + pulse * 0.25) * fade);
         }
-        // Central pulsing necromantic skull seal embedded in the hexagram
+
+        // Floating RO-style twinkling spectral soul motes inside the pentagram
+        this._drawRoAoEShimmer(ctx, sc.x, sc.y, rx * 0.92, ry * 0.92, seed, fade, {
+          rimColor: '#2dd4bf',
+          accentColor: '#ccfbf1',
+          ribbonCount: 5,
+          starCount: 7,
+          ribbonH: 24,
+          rimAlpha: 0.16,
+        });
+
+        // Central pulsing necromantic skull seal nestled in the pentagram heart
+        ctx.globalCompositeOperation = 'source-over';
         const sigil = getVfxSprite('death_brand_mark');
-        const sigilPulse = 0.42 + Math.sin(this.time * 5.2 + seed) * 0.16;
-        ctx.globalAlpha = sigilPulse * fade;
+        const sigilPulse = (0.48 + pulse * 0.34) * fade;
+        ctx.globalAlpha = sigilPulse;
         ctx.drawImage(sigil, Math.round(sc.x - 14), Math.round(sc.y - 10), 28, 20);
         ctx.restore();
       } else if (z.zoneType === 'hallowed') {
-        // Paladin Judgment Seal / Sanctuary Seal: crisp rotating solar octagon & counter-rotating diamonds
+        // Paladin Judgment Seal / Sanctuary Seal: RO Magnus-style glowing solar star seal, vertical light curtains & golden stars
         const rx = z.radius * (TILE_W * 0.5);
         const ry = z.radius * (TILE_H * 0.5);
         const fade = Math.min(1, lifeFrac * 2.4);
         const rot = this.time * 0.55 + seed;
+        const pulse = 0.72 + 0.28 * Math.sin(this.time * 5.0 + seed);
         ctx.save();
         ctx.imageSmoothingEnabled = false;
-        ctx.globalAlpha = 0.88 * fade;
+        ctx.globalAlpha = 0.90 * fade;
 
         ctx.beginPath();
         ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(245, 158, 11, 0.13)';
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.14)';
         ctx.fill();
-        ctx.strokeStyle = '#fbbf24';
-        ctx.lineWidth = 2;
+
+        ctx.globalCompositeOperation = 'lighter';
+        // Outer golden bloom halo + bright solar rim
+        ctx.globalAlpha = 0.36 * pulse * fade;
+        ctx.strokeStyle = '#f59e0b';
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Twin interlocking squares (8-point solar star seal)
-        ctx.strokeStyle = 'rgba(254, 240, 138, 0.78)';
-        ctx.lineWidth = 1.5;
+        ctx.globalAlpha = 0.88 * fade;
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Twin interlocking squares (8-point solar star seal) with additive shimmer
+        ctx.globalAlpha = 0.78 * pulse * fade;
+        ctx.strokeStyle = '#fef08a';
+        ctx.lineWidth = 1.6;
         for (let sq = 0; sq < 2; sq++) {
           ctx.beginPath();
           for (let v = 0; v < 4; v++) {
@@ -577,22 +702,29 @@ export const worldRendererMethods = {
           ctx.stroke();
         }
 
-        // 8 perimeter golden rune studs + rising amber embers
+        // 8 perimeter twinkling golden-white solar stars
         for (let k = 0; k < 8; k++) {
           const a = rot + (k / 8) * Math.PI * 2;
           const nx = sc.x + Math.cos(a) * rx * 0.88;
           const ny = sc.y + Math.sin(a) * ry * 0.88;
-          ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#fde047';
-          ctx.fillRect(Math.round(nx) - 2, Math.round(ny) - 2, 4, 4);
-          if (k % 2 === 0) {
-            const rise = ((this.time * 1.2 + k * 0.14) % 1) * 18;
-            ctx.fillStyle = 'rgba(254, 240, 138, 0.82)';
-            ctx.fillRect(Math.round(nx) - 1, Math.round(ny - 4 - rise), 2, 4);
-          }
+          const tw = 0.5 + 0.5 * Math.sin(this.time * 8 + k * 1.5);
+          this._drawSparkleStar(ctx, nx, ny, 3.2 + tw * 2.8, k % 2 === 0 ? '#ffffff' : '#fde047', 0.88 * fade);
         }
+
+        // RO-style ascending golden cathedral light curtains & sparkle stars
+        this._drawRoAoEShimmer(ctx, sc.x, sc.y, rx, ry, seed, fade, {
+          rimColor: '#fbbf24',
+          accentColor: '#fef9c3',
+          ribbonCount: 8,
+          starCount: 9,
+          ribbonH: 28,
+          rimAlpha: 0.28,
+        });
+
         // Central pulsing golden-azure Solar Judgment emblem embedded in the seal
+        ctx.globalCompositeOperation = 'source-over';
         const sigil = getVfxSprite('solar_judgment_sigil');
-        const sigilPulse = 0.52 + Math.sin(this.time * 5.0 + seed) * 0.18;
+        const sigilPulse = 0.58 + Math.sin(this.time * 5.0 + seed) * 0.18;
         ctx.globalAlpha = sigilPulse * fade;
         ctx.drawImage(sigil, Math.round(sc.x - 16), Math.round(sc.y - 11), 32, 22);
         ctx.restore();
@@ -600,38 +732,38 @@ export const worldRendererMethods = {
         // Organic multi-layered pixel-art cloud/fog AoE (miasma, smoke)
         this._drawPixelCloudAoE(ctx, sc.x, sc.y, z.radius, z.zoneType, lifeFrac, age, seed);
         if (z.zoneType === 'miasma') {
-          // Rising occult violet rune diamonds + subtle coven hex-ring shimmer inside Miasma mist
-          const rx = z.radius * (TILE_W * 0.44);
-          const ry = z.radius * (TILE_H * 0.44);
+          // Rising occult violet rune stars + additive coven hex-ring shimmer inside Miasma mist
+          const rx = z.radius * (TILE_W * 0.46);
+          const ry = z.radius * (TILE_H * 0.46);
           const fade = Math.min(1, lifeFrac * 2.5);
           ctx.save();
           ctx.imageSmoothingEnabled = false;
-          ctx.globalAlpha = 0.46 * fade;
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = 0.52 * fade;
           ctx.strokeStyle = '#e879f9';
-          ctx.lineWidth = 1.4;
+          ctx.lineWidth = 1.6;
           ctx.beginPath();
-          ctx.ellipse(sc.x, sc.y, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2);
+          ctx.ellipse(sc.x, sc.y, rx * 0.74, ry * 0.74, 0, 0, Math.PI * 2);
           ctx.stroke();
-          ctx.globalAlpha = 0.82 * fade;
-          for (let k = 0; k < 7; k++) {
-            const phase = (this.time * 0.95 + k * 0.19 + seed * 0.1) % 1;
-            const ang = seed + k * 1.15 + this.time * 0.25;
-            const gx = sc.x + Math.cos(ang) * rx * (0.3 + (k % 3) * 0.24);
-            const gy = sc.y + Math.sin(ang) * ry * (0.3 + (k % 3) * 0.24) - phase * 22;
-            ctx.fillStyle = k % 3 === 0 ? '#ffffff' : k % 2 === 0 ? '#e879f9' : '#c084fc';
-            ctx.fillRect(Math.round(gx) - 1, Math.round(gy) - 3, 2, 6);
-            ctx.fillRect(Math.round(gx) - 3, Math.round(gy) - 1, 6, 2);
-          }
+          this._drawRoAoEShimmer(ctx, sc.x, sc.y, rx, ry, seed, fade, {
+            rimColor: '#c084fc',
+            accentColor: '#f5d0fe',
+            ribbonCount: 6,
+            starCount: 8,
+            ribbonH: 24,
+            rimAlpha: 0.24,
+          });
           ctx.restore();
         } else if (z.zoneType === 'smoke') {
-          // Swirling obsidian-violet shadow-veil shimmer & ninja smoke wisps inside Smoke Bomb
-          const rx = z.radius * (TILE_W * 0.44);
-          const ry = z.radius * (TILE_H * 0.44);
+          // Swirling obsidian-violet shadow-veil shimmer & crisp crimson-silver glints inside Smoke Bomb
+          const rx = z.radius * (TILE_W * 0.46);
+          const ry = z.radius * (TILE_H * 0.46);
           const fade = Math.min(1, lifeFrac * 2.5);
           const rot = this.time * 1.4 + seed;
           ctx.save();
           ctx.imageSmoothingEnabled = false;
-          ctx.globalAlpha = 0.48 * fade;
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = 0.45 * fade;
           ctx.strokeStyle = '#94a3b8';
           ctx.lineWidth = 1.6;
           ctx.setLineDash([6, 6]);
@@ -639,20 +771,167 @@ export const worldRendererMethods = {
           ctx.ellipse(sc.x, sc.y, rx * 0.80, ry * 0.80, 0, rot, rot + Math.PI * 2);
           ctx.stroke();
           ctx.setLineDash([]);
-          ctx.globalAlpha = 0.78 * fade;
-          for (let k = 0; k < 6; k++) {
-            const phase = (this.time * 0.8 + k * 0.21 + seed * 0.1) % 1;
-            const ang = seed + k * 1.05 - this.time * 0.35;
-            const gx = sc.x + Math.cos(ang) * rx * (0.28 + (k % 3) * 0.24);
-            const gy = sc.y + Math.sin(ang) * ry * (0.28 + (k % 3) * 0.24) - phase * 20;
-            ctx.fillStyle = k % 3 === 0 ? '#f43f5e' : k % 2 === 0 ? '#c084fc' : '#cbd5e1';
-            ctx.fillRect(Math.round(gx) - 2, Math.round(gy) - 1, 4, 2);
-            ctx.fillRect(Math.round(gx) - 1, Math.round(gy) - 2, 2, 4);
-          }
+          this._drawRoAoEShimmer(ctx, sc.x, sc.y, rx, ry, seed, fade, {
+            rimColor: '#a855f7',
+            accentColor: '#f43f5e',
+            ribbonCount: 5,
+            starCount: 7,
+            ribbonH: 20,
+            rimAlpha: 0.20,
+          });
           ctx.restore();
         }
       }
     }
+  },
+
+  /**
+   * Lightweight RO-style 4-point twinkling pixel star (2 crossed rects + white glint center).
+   * Designed to be called inside an active `'lighter'` composite block.
+   */
+  _drawSparkleStar(ctx, x, y, radius, color, alpha = 0.9) {
+    const r = Math.max(2, Math.round(radius));
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    ctx.globalAlpha = alpha * 0.78;
+    ctx.fillStyle = color;
+    ctx.fillRect(ix - r, iy - 1, r * 2 + 1, 2);
+    ctx.fillRect(ix - 1, iy - r, 2, r * 2 + 1);
+    ctx.globalAlpha = Math.min(1, alpha);
+    ctx.fillStyle = '#ffffff';
+    const core = Math.max(1, Math.floor(r * 0.45));
+    ctx.fillRect(ix - core, iy, core * 2 + 1, 1);
+    ctx.fillRect(ix, iy - core, 1, core * 2 + 1);
+  },
+
+  /**
+   * Ragnarok Online–inspired shiny AoE overlay: soft additive rim bloom,
+   * rising translucent vertical light curtains along the perimeter, and
+   * twinkling 4-point sparkle stars drifting upward. Zero allocations / zero shadowBlur.
+   */
+  _drawRoAoEShimmer(ctx, cx, cy, rx, ry, seed, fade, opts = {}) {
+    const rimColor = opts.rimColor || '#fde047';
+    const accentColor = opts.accentColor || '#ffffff';
+    const ribbonCount = opts.ribbonCount ?? 6;
+    const starCount = opts.starCount ?? 8;
+    const ribbonH = opts.ribbonH ?? 24;
+    const rimAlpha = opts.rimAlpha ?? 0.25;
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // 1. Subtle additive bloom rim
+    if (rimAlpha > 0) {
+      ctx.globalAlpha = rimAlpha * fade;
+      ctx.strokeStyle = rimColor;
+      ctx.lineWidth = 4.5;
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx * 0.98, ry * 0.98, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // 2. Rising vertical translucent light curtains hugging the perimeter
+    for (let k = 0; k < ribbonCount; k++) {
+      const phase = (this.time * 0.68 + k / ribbonCount + seed * 0.07) % 1;
+      const a = seed * 0.5 + (k / ribbonCount) * Math.PI * 2 + this.time * 0.22;
+      const px = cx + Math.cos(a) * rx * 0.92;
+      const py = cy + Math.sin(a) * ry * 0.92;
+      const env = Math.sin(phase * Math.PI);
+      const lift = phase * ribbonH;
+      const h = Math.round(7 + env * (ribbonH * 0.55));
+      ctx.globalAlpha = env * 0.44 * fade;
+      ctx.fillStyle = k % 2 === 0 ? rimColor : accentColor;
+      ctx.fillRect(Math.round(px) - 1, Math.round(py - lift - h), 3, h);
+      ctx.globalAlpha = env * 0.62 * fade;
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(px), Math.round(py - lift - Math.round(h * 0.72)), 1, Math.max(3, Math.round(h * 0.55)));
+    }
+
+    // 3. Drifting twinkling 4-point RO sparkle stars inside & along the AoE
+    for (let k = 0; k < starCount; k++) {
+      const phase = (this.time * 0.85 + k * 0.37 + seed * 0.13) % 1;
+      const a = seed * 1.9 + k * 2.39996 + this.time * 0.28;
+      const radF = 0.22 + ((k * 0.31) % 0.72);
+      const sx = cx + Math.cos(a) * rx * radF;
+      const sy = cy + Math.sin(a) * ry * radF - phase * (ribbonH + 4);
+      const twinkle = Math.sin(phase * Math.PI) * (0.55 + 0.45 * Math.sin(this.time * 11 + k * 2.7));
+      if (twinkle > 0.12) {
+        const starR = 2.2 + twinkle * 3.8;
+        this._drawSparkleStar(ctx, sx, sy, starR, k % 2 === 0 ? accentColor : rimColor, twinkle * 0.95 * fade);
+      }
+    }
+
+    ctx.restore();
+  },
+
+  /**
+   * Ragnarok Online–inspired shiny character buff aura: additive double floor ring,
+   * twin counter-orbiting luminous shimmer arcs, rising vertical light wisps, and
+   * twinkling 4-point sparkle stars around the hero/pet.
+   */
+  _drawRoBuffAura(ctx, cx, cy, rx, ry, primaryColor, accentColor, pulse = 0.85, opts = {}) {
+    const rot = this.time * (opts.speed || 2.1);
+    const stars = opts.stars ?? 4;
+    const ribbons = opts.ribbons ?? 4;
+    const liftH = opts.liftH ?? 34;
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.globalCompositeOperation = 'lighter';
+
+    // 1. Soft additive outer glow halo + crisp luminous inner rim
+    ctx.globalAlpha = 0.28 * pulse;
+    ctx.strokeStyle = primaryColor;
+    ctx.lineWidth = 5.5;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.globalAlpha = 0.72 * pulse;
+    ctx.strokeStyle = accentColor;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx * 0.94, ry * 0.94, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 2. Twin orbiting bright shimmer arcs along the floor ring
+    ctx.globalAlpha = 0.86 * pulse;
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.0;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, rot, rot + Math.PI * 0.45);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, rot + Math.PI, rot + Math.PI * 1.45);
+    ctx.stroke();
+
+    // 3. Rising vertical translucent light ribbons around character silhouette
+    for (let k = 0; k < ribbons; k++) {
+      const phase = (this.time * 0.95 + k / ribbons) % 1;
+      const a = rot * 0.75 + (k / ribbons) * Math.PI * 2;
+      const px = cx + Math.cos(a) * rx * 0.86;
+      const py = cy + Math.sin(a) * ry * 0.86;
+      const env = Math.sin(phase * Math.PI);
+      const h = Math.round(7 + env * 13);
+      const lift = phase * liftH;
+      ctx.globalAlpha = env * 0.46 * pulse;
+      ctx.fillStyle = k % 2 === 0 ? primaryColor : accentColor;
+      ctx.fillRect(Math.round(px) - 1, Math.round(py - lift - h), 2, h);
+    }
+
+    // 4. Twinkling 4-point RO sparkle stars drifting up around the buffed hero
+    for (let k = 0; k < stars; k++) {
+      const phase = (this.time * 1.05 + k * 0.27) % 1;
+      const a = -rot * 0.9 + (k / stars) * Math.PI * 2;
+      const sx = cx + Math.cos(a) * rx * 0.92;
+      const sy = cy + Math.sin(a) * ry * 0.82 - phase * (liftH + 6);
+      const tw = Math.sin(phase * Math.PI) * (0.55 + 0.45 * Math.sin(this.time * 12 + k * 2.3));
+      if (tw > 0.14) {
+        this._drawSparkleStar(ctx, sx, sy, 2.2 + tw * 3.2, k % 2 === 0 ? accentColor : primaryColor, tw * 0.95 * pulse);
+      }
+    }
+
+    ctx.restore();
   },
 
   _drawDashedIsoRing(ctx, cx, cy, radius, strokeColor) {
@@ -805,97 +1084,70 @@ export const worldRendererMethods = {
       this._drawAuraEllipse(ctx, pSc, 1.15, 'rgba(253, 224, 71, 0.22)', '#fde047');
     }
     if (p.activeBuffs?.rally > 0) {
-      // Rallying Roar active brass-gold war-banner ground ring
-      const rot = this.time * 1.3;
-      const rx = 27;
-      const ry = 13;
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.globalAlpha = 0.70;
-      ctx.strokeStyle = '#f59e0b';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.ellipse(pSc.x, pSc.y + 1, rx, ry, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      for (let k = 0; k < 4; k++) {
-        const a = rot + (k / 4) * Math.PI * 2;
-        const sx = pSc.x + Math.cos(a) * rx;
-        const sy = pSc.y + 1 + Math.sin(a) * ry;
-        ctx.fillStyle = k % 2 === 0 ? '#fef08a' : '#f59e0b';
-        ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
-      }
-      ctx.restore();
+      // Rallying Roar active brass-gold war-banner aura with RO rising shimmer & battle stars
+      const pulse = 0.78 + Math.sin(this.time * 5.8) * 0.18;
+      this._drawRoBuffAura(ctx, pSc.x, pSc.y + 1, 28, 13, '#f59e0b', '#fef08a', pulse, {
+        speed: 1.8,
+        stars: 4,
+        ribbons: 4,
+        liftH: 30,
+      });
     }
     if (p.activeBuffs?.beastCommand > 0) {
-      // Beast Command active emerald-gold primal bond ring beneath Ranger and active Pet
-      const pulse = 0.72 + Math.sin(this.time * 6.5) * 0.22;
-      const rot = this.time * 1.9;
+      // Beast Command active emerald-gold primal bond shimmer beneath Ranger and active Pet
+      const pulse = 0.76 + Math.sin(this.time * 6.5) * 0.20;
       const targets = [pSc];
       if (this.partnerUnlocked && this.partner && this.partner.reviveTimer <= 0) {
         targets.push(this.worldToScreen(this.partner.x, this.partner.y));
       }
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
       for (const scPt of targets) {
-        const rx = 28;
-        const ry = 13;
-        ctx.fillStyle = `rgba(52, 211, 153, ${(0.12 * pulse).toFixed(3)})`;
-        ctx.beginPath();
-        ctx.ellipse(scPt.x, scPt.y + 1, rx, ry, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = `rgba(52, 211, 153, ${(0.78 * pulse).toFixed(3)})`;
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.ellipse(scPt.x, scPt.y + 1, rx, ry, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        for (let k = 0; k < 4; k++) {
-          const a = rot + (k / 4) * Math.PI * 2;
-          const sx = scPt.x + Math.cos(a) * rx;
-          const sy = scPt.y + 1 + Math.sin(a) * ry;
-          ctx.fillStyle = k % 2 === 0 ? '#fde047' : '#34d399';
-          ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
-        }
+        this._drawRoBuffAura(ctx, scPt.x, scPt.y + 1, 28, 13, '#10b981', '#fde047', pulse, {
+          speed: 2.2,
+          stars: 4,
+          ribbons: 4,
+          liftH: 32,
+        });
       }
-      ctx.restore();
     }
     if (p.activeBuffs?.pace > 0) {
-      // Hunting Pace active wind-stride emerald-lime haste ring
-      const rot = this.time * 3.2;
-      const rx = 25;
-      const ry = 11;
+      // Hunting Pace: RO Increase-AGI style breezy emerald-lime wind swirl & twinkling speed stars
+      const rot = this.time * 3.4;
+      const rx = 26;
+      const ry = 12;
+      this._drawRoBuffAura(ctx, pSc.x, pSc.y + 1, rx, ry, '#22c55e', '#fef08a', 0.85, {
+        speed: 3.4,
+        stars: 4,
+        ribbons: 4,
+        liftH: 34,
+      });
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      ctx.globalAlpha = 0.78;
-      ctx.strokeStyle = '#4ade80';
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.75;
+      ctx.strokeStyle = '#86efac';
       ctx.lineWidth = 1.6;
-      ctx.setLineDash([7, 4]);
+      ctx.setLineDash([7, 5]);
       ctx.beginPath();
-      ctx.ellipse(pSc.x, pSc.y + 1, rx, ry, 0, rot, rot + Math.PI * 2);
+      ctx.ellipse(pSc.x, pSc.y + 1, rx * 0.82, ry * 0.82, 0, -rot, -rot + Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
-      for (let k = 0; k < 4; k++) {
-        const a = -rot * 1.15 + (k / 4) * Math.PI * 2;
-        const sx = pSc.x + Math.cos(a) * rx;
-        const sy = pSc.y + 1 + Math.sin(a) * ry;
-        ctx.fillStyle = k % 2 === 0 ? '#fef08a' : '#86efac';
-        ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
-      }
       ctx.restore();
     }
     if (p.stealthTimer > 0) {
-      // Active Assassin Stealth cloak veil & drifting shadow-crimson rim
+      // Active Assassin Stealth cloak veil & shimmering shadow-crimson glints
       const pulse = 0.68 + Math.sin(this.time * 7.5) * 0.24;
       const rot = -this.time * 2.1;
       const rx = 26;
       const ry = 12;
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      ctx.fillStyle = `rgba(30, 27, 75, ${(0.22 * pulse).toFixed(3)})`;
+      ctx.fillStyle = `rgba(30, 27, 75, ${(0.24 * pulse).toFixed(3)})`;
       ctx.beginPath();
       ctx.ellipse(pSc.x, pSc.y + 1, rx, ry, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = `rgba(168, 85, 247, ${(0.76 * pulse).toFixed(3)})`;
-      ctx.lineWidth = 1.6;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = `rgba(168, 85, 247, ${(0.78 * pulse).toFixed(3)})`;
+      ctx.lineWidth = 1.8;
       ctx.setLineDash([5, 5]);
       ctx.beginPath();
       ctx.ellipse(pSc.x, pSc.y + 1, rx, ry, 0, rot, rot + Math.PI * 2);
@@ -905,52 +1157,36 @@ export const worldRendererMethods = {
         const a = rot + (k / 4) * Math.PI * 2;
         const sx = pSc.x + Math.cos(a) * rx;
         const sy = pSc.y + 1 + Math.sin(a) * ry;
-        ctx.fillStyle = k % 2 === 0 ? '#f43f5e' : '#c084fc';
-        ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
+        this._drawSparkleStar(ctx, sx, sy, 3.0 + (k % 2), k % 2 === 0 ? '#f43f5e' : '#c084fc', 0.85 * pulse);
       }
       ctx.restore();
     }
     if (p.activeBuffs?.bloodlust > 0) {
-      // Bloodlust active crimson frenzy ground pulse & orbiting rage sparks
-      const pulse = 0.72 + Math.sin(this.time * 8.0) * 0.24;
-      const rot = this.time * 2.4;
-      const rx = 29;
-      const ry = 14;
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.fillStyle = `rgba(225, 29, 72, ${(0.15 * pulse).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.ellipse(pSc.x, pSc.y + 1, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = `rgba(244, 63, 94, ${(0.84 * pulse).toFixed(3)})`;
-      ctx.lineWidth = 2.0;
-      ctx.setLineDash([6, 4]);
-      ctx.beginPath();
-      ctx.ellipse(pSc.x, pSc.y + 1, rx, ry, 0, rot, rot + Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-      for (let k = 0; k < 4; k++) {
-        const a = -rot + (k / 4) * Math.PI * 2;
-        const sx = pSc.x + Math.cos(a) * rx;
-        const sy = pSc.y + 1 + Math.sin(a) * ry;
-        ctx.fillStyle = k % 2 === 0 ? '#fff1f2' : '#f43f5e';
-        ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
-      }
-      ctx.restore();
+      // Bloodlust active crimson frenzy RO-style blazing aura & orbiting rage sparkles
+      const pulse = 0.74 + Math.sin(this.time * 8.0) * 0.24;
+      this._drawRoBuffAura(ctx, pSc.x, pSc.y + 1, 29, 14, '#e11d48', '#fda4af', pulse, {
+        speed: 2.8,
+        stars: 5,
+        ribbons: 5,
+        liftH: 36,
+      });
     }
     if (p.activeBuffs?.arcaneWard > 0) {
-      // Familiar's Pact active hexagonal occult Arcane Ward ring & orbiting rune pips
-      const pulse = 0.74 + Math.sin(this.time * 6.0) * 0.20;
+      // Familiar's Pact active hexagonal occult Arcane Ward with additive RO glow & twinkling rune vertices
+      const pulse = 0.76 + Math.sin(this.time * 6.0) * 0.20;
       const rot = -this.time * 1.5;
       const rx = 30;
       const ry = 14;
+      this._drawRoBuffAura(ctx, pSc.x, pSc.y + 1, rx * 0.94, ry * 0.94, '#a855f7', '#f5d0fe', pulse * 0.88, {
+        speed: -1.8,
+        stars: 4,
+        ribbons: 4,
+        liftH: 34,
+      });
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      ctx.fillStyle = `rgba(168, 85, 247, ${(0.14 * pulse).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.ellipse(pSc.x, pSc.y + 1, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = `rgba(232, 121, 249, ${(0.82 * pulse).toFixed(3)})`;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = `rgba(232, 121, 249, ${(0.84 * pulse).toFixed(3)})`;
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       for (let v = 0; v < 6; v++) {
@@ -966,24 +1202,26 @@ export const worldRendererMethods = {
         const a = rot + (k / 6) * Math.PI * 2;
         const sx = pSc.x + Math.cos(a) * rx;
         const sy = pSc.y + 1 + Math.sin(a) * ry;
-        ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#c084fc';
-        ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
+        this._drawSparkleStar(ctx, sx, sy, 2.8 + (k % 2), k % 2 === 0 ? '#f5d0fe' : '#c084fc', 0.88 * pulse);
       }
       ctx.restore();
     }
     if (p.activeBuffs?.bastionRetribution > 0) {
-      // Armed Bastion of Justice rotating golden-azure octagonal retribution ward
-      const pulse = 0.72 + Math.sin(this.time * 6.5) * 0.22;
+      // Armed Bastion of Justice rotating golden-azure octagonal retribution ward with RO radiant shine
+      const pulse = 0.74 + Math.sin(this.time * 6.5) * 0.22;
       const rot = this.time * 1.35;
       const rx = 34;
       const ry = 16;
+      this._drawRoBuffAura(ctx, pSc.x, pSc.y + 1, rx * 0.92, ry * 0.92, '#f59e0b', '#93c5fd', pulse, {
+        speed: 1.9,
+        stars: 5,
+        ribbons: 5,
+        liftH: 38,
+      });
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      ctx.fillStyle = `rgba(251, 191, 36, ${(0.16 * pulse).toFixed(3)})`;
-      ctx.beginPath();
-      ctx.ellipse(pSc.x, pSc.y + 1, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = `rgba(253, 224, 71, ${(0.84 * pulse).toFixed(3)})`;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.strokeStyle = `rgba(253, 224, 71, ${(0.88 * pulse).toFixed(3)})`;
       ctx.lineWidth = 2;
       ctx.beginPath();
       for (let v = 0; v < 8; v++) {
@@ -995,53 +1233,53 @@ export const worldRendererMethods = {
       }
       ctx.closePath();
       ctx.stroke();
-      // Rotating royal-azure & gold corner ward studs
       for (let k = 0; k < 4; k++) {
         const a = -rot * 1.2 + (k / 4) * Math.PI * 2;
         const sx = pSc.x + Math.cos(a) * (rx * 0.92);
         const sy = pSc.y + 1 + Math.sin(a) * (ry * 0.92);
-        ctx.fillStyle = k % 2 === 0 ? '#60a5fa' : '#fef9c3';
-        ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
+        this._drawSparkleStar(ctx, sx, sy, 3.6, k % 2 === 0 ? '#60a5fa' : '#fef9c3', 0.92 * pulse);
       }
       ctx.restore();
     }
     if (p.activeBuffs?.divineBlessing > 0) {
-      // Divine Blessing active angelic halo & luminous ivory-pearl sanctum ring
-      const rot = this.time * 1.4;
-      const rx = 25;
-      const ry = 12;
-      ctx.save();
-      ctx.imageSmoothingEnabled = false;
-      ctx.globalAlpha = 0.72;
-      ctx.strokeStyle = '#fef08a';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.ellipse(pSc.x, pSc.y + 1, rx, ry, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      for (let k = 0; k < 4; k++) {
-        const a = rot + (k / 4) * Math.PI * 2;
-        const sx = pSc.x + Math.cos(a) * rx;
-        const sy = pSc.y + 1 + Math.sin(a) * ry;
-        ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#bae6fd';
-        ctx.fillRect(Math.round(sx) - 2, Math.round(sy) - 2, 4, 4);
-      }
+      // Divine Blessing: RO Blessing / Gloria golden-pearl aura, ascending light ribbons & glowing angelic halo
+      const pulse = 0.80 + Math.sin(this.time * 5.2) * 0.18;
+      this._drawRoBuffAura(ctx, pSc.x, pSc.y + 1, 27, 13, '#fde047', '#bae6fd', pulse, {
+        speed: 1.6,
+        stars: 5,
+        ribbons: 5,
+        liftH: 42,
+      });
       const haloSpr = getVfxSprite('sanctum_halo_crest');
       if (haloSpr) {
         const bob = Math.sin(this.time * 4.5) * 2.5;
-        ctx.globalAlpha = 0.84;
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.globalCompositeOperation = 'lighter';
+        this._drawSparkleStar(ctx, pSc.x, pSc.y - 59 + bob, 6.5, '#fef08a', 0.55 * pulse);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 0.90;
         ctx.drawImage(haloSpr, Math.round(pSc.x - 16), Math.round(pSc.y - 68 + bob), 32, 18);
+        ctx.restore();
       }
-      ctx.restore();
     }
     if (p.bubbleTimer > 0) {
+      // Sanctuary Aegis / Immunity Bubble: RO Kyrie Eleison shimmering pearl-gold barrier arcs & twinkling stars
       const bubbleSpr = getVfxSprite('immunity_bubble');
       const pulse = 1 + Math.sin(this.time * 10) * 0.04;
       const size = Math.round(66 * pulse);
       const rot = this.time * 2.6;
       ctx.save();
       ctx.imageSmoothingEnabled = false;
-      // Prismatic golden-pearl Sanctuary Aegis outer ring
-      ctx.globalAlpha = 0.65;
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.32;
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = 6.0;
+      ctx.beginPath();
+      ctx.arc(pSc.x, pSc.y - 18, size * 0.52, rot, rot + Math.PI * 1.45);
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.84;
       ctx.strokeStyle = '#bae6fd';
       ctx.lineWidth = 2.4;
       ctx.beginPath();
@@ -1052,15 +1290,19 @@ export const worldRendererMethods = {
       ctx.beginPath();
       ctx.arc(pSc.x, pSc.y - 18, size * 0.52, rot + Math.PI, rot + Math.PI * 2.2);
       ctx.stroke();
+
+      ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 0.94;
       ctx.drawImage(bubbleSpr, Math.round(pSc.x - size / 2), Math.round(pSc.y - 18 - size / 2), size, size);
-      // 4 orbiting diamond light glints on the Sanctuary Aegis shell
+
+      // 4 orbiting twinkling 4-point diamond stars on the Kyrie shell
+      ctx.globalCompositeOperation = 'lighter';
       for (let k = 0; k < 4; k++) {
         const a = rot + (k / 4) * Math.PI * 2;
         const gx = pSc.x + Math.cos(a) * (size * 0.52);
         const gy = pSc.y - 18 + Math.sin(a) * (size * 0.52);
-        ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#fef08a';
-        ctx.fillRect(Math.round(gx) - 2, Math.round(gy) - 2, 4, 4);
+        const tw = 0.6 + 0.4 * Math.sin(this.time * 12 + k * 1.9);
+        this._drawSparkleStar(ctx, gx, gy, 3.5 + tw * 3.0, k % 2 === 0 ? '#bae6fd' : '#fef08a', 0.94);
       }
       ctx.restore();
     }
@@ -1176,18 +1418,50 @@ export const worldRendererMethods = {
     }
 
     for (const r of this.rings) {
-      const t = 1 - r.life / r.maxLife;
+      const t = Math.max(0, Math.min(1, 1 - r.life / (r.maxLife || 0.35)));
       const sc = this.worldToScreen(r.x, r.y);
+      // Cubic ease-out snap so shockwaves burst outward with impact force
+      const easeOut = 1 - Math.pow(1 - t, 2.5);
       const rad = r.contract
-        ? r.maxRadius * Math.max(0.15, 1 - t * 0.82)
-        : r.maxRadius * (0.25 + t * 0.75);
+        ? r.maxRadius * Math.max(0.14, 1 - easeOut * 0.84)
+        : r.maxRadius * (0.22 + easeOut * 0.78);
+      const rx = rad * (TILE_W * 0.5);
+      const ry = rad * (TILE_H * 0.5);
+      const fade = Math.max(0, 1 - t);
       ctx.save();
-      ctx.globalAlpha = Math.max(0, 1 - t);
+      ctx.globalCompositeOperation = 'lighter';
+      // Wide additive bloom halo
+      ctx.globalAlpha = fade * 0.34;
       ctx.beginPath();
-      ctx.ellipse(sc.x, sc.y, rad * (TILE_W * 0.5), rad * (TILE_H * 0.5), 0, 0, Math.PI * 2);
+      ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
       ctx.strokeStyle = r.color;
-      ctx.lineWidth = r.contract ? 3.5 : 3;
+      ctx.lineWidth = (r.contract ? 7.5 : 6.5) * (0.55 + fade * 0.45);
       ctx.stroke();
+      // Crisp primary ring
+      ctx.globalAlpha = fade * 0.92;
+      ctx.lineWidth = (r.contract ? 3.2 : 2.6) * (0.45 + fade * 0.55);
+      ctx.stroke();
+      // Hot white-core flash & radial impact ticks on the opening burst frames
+      if (t < 0.48) {
+        const flashA = (1 - t / 0.48) * 0.78;
+        ctx.globalAlpha = flashA;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, rx * 0.92, ry * 0.92, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        const tickCount = 6;
+        const seedAng = (r.x * 1.7 + r.y * 2.3) % Math.PI;
+        for (let k = 0; k < tickCount; k++) {
+          const a = seedAng + (k / tickCount) * Math.PI * 2;
+          const ca = Math.cos(a);
+          const sa = Math.sin(a);
+          ctx.beginPath();
+          ctx.moveTo(sc.x + ca * rx * 0.84, sc.y + sa * ry * 0.84);
+          ctx.lineTo(sc.x + ca * rx * 1.14, sc.y + sa * ry * 1.14);
+          ctx.stroke();
+        }
+      }
       ctx.restore();
     }
   },
@@ -1438,12 +1712,31 @@ export const worldRendererMethods = {
       } else if (item.kind === 'ghost') {
         const g = item.data;
         const sc = this.worldToScreen(g.x, g.y);
-        const spr = getTintedSprite(g.spriteKey || 'hero', 'cryo');
+        const key = g.spriteKey || this.classId || 'hero';
+        const tint =
+          key === 'warrior' || key === 'paladin' || key === 'cleric' ? 'pyro'
+            : key === 'ranger' ? 'blight'
+              : key === 'witch' ? 'arcane'
+                : key === 'assassin' ? 'abyss'
+                  : 'cryo';
+        const spr = getTintedSprite(key, tint);
         const ghostSize = Math.round(58 * RENDER_SCALE);
+        const frac = Math.max(0, g.life / (g.maxLife || 0.3));
         ctx.save();
         ctx.imageSmoothingEnabled = false;
-        ctx.globalAlpha = (g.life / g.maxLife) * 0.45;
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = frac * 0.48;
         ctx.translate(sc.x, sc.y);
+        // Twin crisp dash motion-streak lines trailing the afterimage
+        const streakDir = g.flip ? 1 : -1;
+        ctx.strokeStyle = g.color || '#c084fc';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(streakDir * 8, -42);
+        ctx.lineTo(streakDir * (22 + (1 - frac) * 16), -42);
+        ctx.moveTo(streakDir * 4, -26);
+        ctx.lineTo(streakDir * (18 + (1 - frac) * 14), -26);
+        ctx.stroke();
         if (g.flip) ctx.scale(-1, 1);
         ctx.drawImage(spr, -47, -86, ghostSize, ghostSize);
         ctx.restore();
@@ -1456,10 +1749,11 @@ export const worldRendererMethods = {
           const shimmer = 0.88 + Math.sin(this.time * 9 + index * 1.7) * 0.12;
           ctx.save();
           ctx.imageSmoothingEnabled = false;
-          // Soft luminous golden-ivory ground halo + cruciform ground mark
-          ctx.fillStyle = 'rgba(254, 240, 138, 0.24)';
+          ctx.globalCompositeOperation = 'lighter';
+          // Luminous RO-style cathedral golden-ivory ground halo + cruciform ground mark
+          ctx.fillStyle = 'rgba(254, 240, 138, 0.28)';
           ctx.beginPath();
-          ctx.ellipse(osc.x, osc.y, 15, 7, 0, 0, Math.PI * 2);
+          ctx.ellipse(osc.x, osc.y, 16, 8, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = 'rgba(253, 224, 71, 0.58)';
           ctx.fillRect(osc.x - 13, osc.y - 2, 26, 4);
@@ -1472,7 +1766,7 @@ export const worldRendererMethods = {
           ctx.fillRect(osc.x - 18, osc.y - 48, 36, 12);
 
           // Inner luminous white-gold shaft & crossbeam
-          ctx.globalAlpha = 0.94;
+          ctx.globalAlpha = 0.90;
           ctx.fillStyle = '#fde047';
           ctx.fillRect(osc.x - 5, osc.y - 64, 10, 64);
           ctx.fillRect(osc.x - 15, osc.y - 46, 30, 8);
@@ -1482,20 +1776,16 @@ export const worldRendererMethods = {
           ctx.fillRect(osc.x - 6, osc.y - 54, 2, 34);
           ctx.fillRect(osc.x + 4, osc.y - 54, 2, 34);
 
-          // Pure white blazing core & diamond cross-intersection star
+          // Pure white blazing core & sparkling cross-intersection star
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(osc.x - 2, osc.y - 60, 4, 60);
           ctx.fillRect(osc.x - 11, osc.y - 44, 22, 3);
-          ctx.fillRect(osc.x - 4, osc.y - 47, 8, 8);
+          this._drawSparkleStar(ctx, osc.x, osc.y - 43, 6.5 * shimmer, '#fef08a', 0.95);
 
-          // Ascending white-gold & pearl-sky light motes
+          // Ascending twinkling white-gold & pearl-sky RO stars
           const moteY = (this.time * 48 + index * 17) % 58;
-          ctx.fillStyle = '#ffffff';
-          ctx.fillRect(osc.x - 8, Math.round(osc.y - 8 - moteY), 3, 3);
-          ctx.fillStyle = '#bae6fd';
-          ctx.fillRect(osc.x + 6, Math.round(osc.y - 18 - ((moteY * 0.85) % 48)), 3, 3);
-          ctx.fillStyle = '#fef08a';
-          ctx.fillRect(osc.x - 1, Math.round(osc.y - 26 - ((moteY * 1.1) % 36)), 2, 4);
+          this._drawSparkleStar(ctx, osc.x - 7, osc.y - 8 - moteY, 3.0, '#fef08a', 0.9);
+          this._drawSparkleStar(ctx, osc.x + 7, osc.y - 18 - ((moteY * 0.85) % 48), 2.8, '#bae6fd', 0.86);
           ctx.restore();
         } else if (type === 'iron_bastion') {
           const spr = getVfxSprite('iron_shield_plate');
@@ -1503,21 +1793,22 @@ export const worldRendererMethods = {
           const tailAng = this.time * 4.0 + index * 2.1;
           ctx.save();
           ctx.imageSmoothingEnabled = false;
-          // Cold forged-steel ground glint + cobalt-steel orbital wake arc
-          ctx.fillStyle = 'rgba(96, 165, 250, 0.24)';
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = 'rgba(96, 165, 250, 0.28)';
           ctx.beginPath();
           ctx.ellipse(osc.x, osc.y - 2, 11, 5, 0, 0, Math.PI * 2);
           ctx.fill();
-          ctx.strokeStyle = 'rgba(59, 130, 246, 0.56)';
-          ctx.lineWidth = 3.2;
+          ctx.strokeStyle = 'rgba(59, 130, 246, 0.62)';
+          ctx.lineWidth = 3.6;
           ctx.beginPath();
           ctx.arc(Math.round(osc.x), Math.round(osc.y - 21 + bob), 14, tailAng, tailAng + Math.PI * 0.95);
           ctx.stroke();
-          ctx.strokeStyle = 'rgba(224, 242, 254, 0.88)';
-          ctx.lineWidth = 1.5;
+          ctx.strokeStyle = 'rgba(224, 242, 254, 0.90)';
+          ctx.lineWidth = 1.6;
           ctx.beginPath();
           ctx.arc(Math.round(osc.x), Math.round(osc.y - 21 + bob), 14, tailAng + 0.25, tailAng + Math.PI * 0.72);
           ctx.stroke();
+          ctx.globalCompositeOperation = 'source-over';
           ctx.drawImage(spr, Math.round(osc.x - 14), Math.round(osc.y - 35 + bob), 28, 28);
           ctx.restore();
         } else if (type === 'holy_crest') {
@@ -1526,21 +1817,23 @@ export const worldRendererMethods = {
           const tailAng = this.time * 4.2 + index * 2.1;
           ctx.save();
           ctx.imageSmoothingEnabled = false;
-          // Golden ground glint + azure-gold orbital wake arc
-          ctx.fillStyle = 'rgba(251, 191, 36, 0.24)';
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = 'rgba(251, 191, 36, 0.28)';
           ctx.beginPath();
           ctx.ellipse(osc.x, osc.y - 2, 10, 4.5, 0, 0, Math.PI * 2);
           ctx.fill();
-          ctx.strokeStyle = 'rgba(96, 165, 250, 0.52)';
-          ctx.lineWidth = 3;
+          ctx.strokeStyle = 'rgba(96, 165, 250, 0.56)';
+          ctx.lineWidth = 3.2;
           ctx.beginPath();
           ctx.arc(Math.round(osc.x), Math.round(osc.y - 22 + bob), 14, tailAng, tailAng + Math.PI * 0.9);
           ctx.stroke();
-          ctx.strokeStyle = 'rgba(254, 240, 138, 0.85)';
-          ctx.lineWidth = 1.6;
+          ctx.strokeStyle = 'rgba(254, 240, 138, 0.90)';
+          ctx.lineWidth = 1.8;
           ctx.beginPath();
           ctx.arc(Math.round(osc.x), Math.round(osc.y - 22 + bob), 12, tailAng + 0.15, tailAng + Math.PI * 0.75);
           ctx.stroke();
+          this._drawSparkleStar(ctx, osc.x, osc.y - 22 + bob, 4.0, '#fef08a', 0.65);
+          ctx.globalCompositeOperation = 'source-over';
           ctx.drawImage(spr, Math.round(osc.x - 13), Math.round(osc.y - 35 + bob), 26, 26);
           ctx.restore();
         } else if (type === 'blessed_hammers') {
@@ -1548,22 +1841,23 @@ export const worldRendererMethods = {
           const spin = this.time * 18 + index * 2.1;
           ctx.save();
           ctx.imageSmoothingEnabled = false;
-          // Warm golden ground reflection beneath spiraling hammer
-          ctx.fillStyle = 'rgba(245, 158, 11, 0.24)';
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = 'rgba(245, 158, 11, 0.28)';
           ctx.beginPath();
           ctx.ellipse(osc.x, osc.y - 2, 13, 6, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.translate(Math.round(osc.x), Math.round(osc.y - 21));
-          ctx.strokeStyle = 'rgba(245, 158, 11, 0.52)';
-          ctx.lineWidth = 5;
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.56)';
+          ctx.lineWidth = 5.4;
           ctx.beginPath();
           ctx.arc(0, 0, 16, spin, spin + Math.PI * 1.25);
           ctx.stroke();
-          ctx.strokeStyle = 'rgba(254, 249, 195, 0.92)';
-          ctx.lineWidth = 2;
+          ctx.strokeStyle = 'rgba(254, 249, 195, 0.94)';
+          ctx.lineWidth = 2.2;
           ctx.beginPath();
           ctx.arc(0, 0, 15, spin + 0.2, spin + Math.PI * 0.95);
           ctx.stroke();
+          ctx.globalCompositeOperation = 'source-over';
           ctx.rotate(spin);
           ctx.drawImage(spr, -16, -16, 32, 32);
           ctx.restore();
@@ -1573,16 +1867,18 @@ export const worldRendererMethods = {
           const tailAng = this.time * 3.8 + index * 2.1;
           ctx.save();
           ctx.imageSmoothingEnabled = false;
-          // Soft spectral teal ground glow & sweeping orbital wake arc
-          ctx.fillStyle = 'rgba(45, 212, 191, 0.22)';
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.fillStyle = 'rgba(45, 212, 191, 0.26)';
           ctx.beginPath();
           ctx.ellipse(osc.x, osc.y - 2, 11, 5, 0, 0, Math.PI * 2);
           ctx.fill();
-          ctx.strokeStyle = 'rgba(94, 234, 212, 0.62)';
-          ctx.lineWidth = 2.4;
+          ctx.strokeStyle = 'rgba(94, 234, 212, 0.72)';
+          ctx.lineWidth = 2.8;
           ctx.beginPath();
           ctx.arc(Math.round(osc.x), Math.round(osc.y - 22 + bob), 14, tailAng, tailAng + Math.PI * 0.95);
           ctx.stroke();
+          this._drawSparkleStar(ctx, osc.x, osc.y - 22 + bob, 3.6, '#5eead4', 0.62);
+          ctx.globalCompositeOperation = 'source-over';
           ctx.drawImage(spr, Math.round(osc.x - 13), Math.round(osc.y - 35 + bob), 26, 26);
           ctx.restore();
         } else {
@@ -2132,23 +2428,97 @@ export const worldRendererMethods = {
     }
   },
 
+  /**
+   * Draws a razor-tapered crescent slash ribbon (single additive polygon fill + hot inner core + tip glint).
+   * Ultra-cheap Canvas 2D primitive (zero gradients, zero shadowBlur) for crisp 16-bit/32-bit melee smears.
+   */
+  _drawTaperedSlashArc(ctx, r, startAng, endAng, maxWidth, outerColor, coreColor, alpha, showTipGlint = false) {
+    if (alpha <= 0.02 || r <= 2) return;
+    const steps = 8;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Outer tapered crescent ribbon
+    ctx.globalAlpha = alpha * 0.72;
+    ctx.fillStyle = outerColor;
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const f = i / steps;
+      const a = startAng + (endAng - startAng) * f;
+      const w = Math.sin(f * Math.PI) * maxWidth * (0.65 + f * 0.55);
+      const px = Math.cos(a) * (r + w * 0.55);
+      const py = Math.sin(a) * (r + w * 0.55);
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    for (let i = steps; i >= 0; i--) {
+      const f = i / steps;
+      const a = startAng + (endAng - startAng) * f;
+      const w = Math.sin(f * Math.PI) * maxWidth * (0.65 + f * 0.55);
+      ctx.lineTo(Math.cos(a) * Math.max(1, r - w * 0.45), Math.sin(a) * Math.max(1, r - w * 0.45));
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    // Hot white/bright inner razor core
+    if (coreColor) {
+      ctx.globalAlpha = alpha * 0.92;
+      ctx.fillStyle = coreColor;
+      const coreW = maxWidth * 0.36;
+      ctx.beginPath();
+      for (let i = 1; i < steps; i++) {
+        const f = i / steps;
+        const a = startAng + (endAng - startAng) * f;
+        const w = Math.sin(f * Math.PI) * coreW * (0.6 + f * 0.55);
+        const px = Math.cos(a) * (r + w * 0.5);
+        const py = Math.sin(a) * (r + w * 0.5);
+        if (i === 1) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      for (let i = steps - 1; i >= 1; i--) {
+        const f = i / steps;
+        const a = startAng + (endAng - startAng) * f;
+        const w = Math.sin(f * Math.PI) * coreW * (0.6 + f * 0.55);
+        ctx.lineTo(Math.cos(a) * Math.max(1, r - w * 0.5), Math.sin(a) * Math.max(1, r - w * 0.5));
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Crisp 4-point pixel impact glint at the leading tip during swing peak
+    if (showTipGlint) {
+      const tipA = startAng + (endAng - startAng) * 0.84;
+      const tx = Math.round(Math.cos(tipA) * r);
+      const ty = Math.round(Math.sin(tipA) * r);
+      const gLen = Math.max(5, Math.round(maxWidth * 1.15));
+      ctx.globalAlpha = Math.min(1, alpha * 1.15);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(tx - gLen, ty - 1, gLen * 2, 2);
+      ctx.fillRect(tx - 1, ty - gLen, 2, gLen * 2);
+    }
+
+    ctx.restore();
+  },
+
   _renderSlashesAndProjectiles(ctx) {
     for (const s of this.slashes) {
       if (!s || s.life <= 0 || !Number.isFinite(s.radius) || s.radius <= 0) continue;
       const sc = this.worldToScreen(s.x, s.y);
       const t = 1 - s.life / s.maxLife;
+      const easeT = 1 - Math.pow(1 - t, 2);
       const halfSpan = (s.span || 2.0) / 2;
       const isoDx = Math.cos(s.angle) - Math.sin(s.angle);
       const isoDy = (Math.cos(s.angle) + Math.sin(s.angle)) * 0.5;
       const screenAng = Math.atan2(isoDy, isoDx);
+      const peakGlint = t < 0.32;
       ctx.save();
       ctx.imageSmoothingEnabled = false;
       ctx.globalAlpha = Math.max(0, 1 - t * 0.92);
 
       if (s.slashStyle === 'whirlwind') {
-        // Dual counter-phased forged-steel, crimson & ember whirlwind blades
+        // Dual counter-phased forged-steel, crimson & ember whirlwind blades + tapered additive vortex ribbons
         const spinSprite = getVfxSprite('slash_spin_arc');
-        const rot = screenAng + t * Math.PI * 2.8;
+        const rot = screenAng + t * Math.PI * 2.9;
         const dw = Math.round(s.radius * 40);
         const dh = Math.round(s.radius * 20);
         for (let pass = 0; pass < 2; pass++) {
@@ -2159,48 +2529,35 @@ export const worldRendererMethods = {
           ctx.drawImage(spinSprite, -dw / 2, -dh / 2 - 12, dw, dh);
           ctx.restore();
         }
-        ctx.strokeStyle = 'rgba(244, 63, 94, 0.68)';
-        ctx.lineWidth = 5 * (1 - t * 0.55);
-        ctx.beginPath();
-        ctx.ellipse(sc.x, sc.y - 14, s.radius * 28, s.radius * 14, 0, rot + Math.PI, rot + Math.PI * 2.35);
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(255, 159, 67, 0.85)';
-        ctx.lineWidth = 3.6 * (1 - t * 0.55);
-        ctx.beginPath();
-        ctx.ellipse(sc.x, sc.y - 14, s.radius * 25, s.radius * 12.5, 0, rot, rot + Math.PI * 1.45);
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.82)';
-        ctx.lineWidth = 1.6 * (1 - t * 0.6);
-        ctx.beginPath();
-        ctx.ellipse(sc.x, sc.y - 14, s.radius * 25, s.radius * 12.5, 0, rot + 0.35, rot + Math.PI * 0.95);
-        ctx.stroke();
+        ctx.save();
+        ctx.translate(sc.x, sc.y - 14);
+        ctx.scale(1, 0.5);
+        this._drawTaperedSlashArc(ctx, s.radius * 27, rot, rot + Math.PI * 1.45, 9 * (1 - t * 0.45), '#f97316', '#fef08a', (1 - t * 0.75) * 0.92, peakGlint);
+        this._drawTaperedSlashArc(ctx, s.radius * 25, rot + Math.PI, rot + Math.PI * 2.35, 8 * (1 - t * 0.45), '#f43f5e', '#ffffff', (1 - t * 0.78) * 0.85, false);
+        ctx.restore();
       } else if (s.slashStyle === 'steel_cleave') {
         const spr = getVfxSprite('slash_steel_cleave');
-        const sweepRot = screenAng + Math.PI / 2 + (s.flip ? 0.35 - t * 0.7 : -0.35 + t * 0.7);
+        const sweepRot = screenAng + Math.PI / 2 + (s.flip ? 0.38 - easeT * 0.76 : -0.38 + easeT * 0.76);
         const dw = Math.round(s.radius * 34);
         const dh = Math.round(s.radius * 19);
         ctx.save();
         ctx.translate(sc.x, sc.y - 16);
         ctx.rotate(sweepRot);
+        this._drawTaperedSlashArc(ctx, Math.round(dw * 0.43), -Math.PI * 0.84, -Math.PI * 0.16, 7.5 * (1 - t * 0.4), '#94a3b8', '#f8fafc', (1 - t) * 0.85, peakGlint);
         ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.85), dw, dh);
         ctx.restore();
       } else if (s.slashStyle === 'savage_execute') {
-        // Twin crossed crimson guillotine X-cleave + white-hot crimson flash arcs
+        // Twin crossed crimson guillotine X-cleave + tapered crimson-white flash ribbons
         const spr = getVfxSprite('slash_savage_execute');
         const dw = Math.round(s.radius * 41);
         const dh = Math.round(s.radius * 26);
         for (let pass = 0; pass < 2; pass++) {
-          const offsetAng = pass === 0 ? -0.42 + t * 0.25 : 0.42 - t * 0.25;
+          const offsetAng = pass === 0 ? -0.44 + easeT * 0.28 : 0.44 - easeT * 0.28;
           ctx.save();
           ctx.translate(sc.x, sc.y - 16);
           ctx.rotate(screenAng + Math.PI / 2 + offsetAng);
           if (pass === 1) ctx.scale(-1, 1);
-          ctx.globalAlpha = Math.max(0, (1 - t) * 0.62);
-          ctx.strokeStyle = '#e11d48';
-          ctx.lineWidth = 5.5;
-          ctx.beginPath();
-          ctx.arc(0, 4, Math.round(dw * 0.44), -Math.PI * 0.82, -Math.PI * 0.18);
-          ctx.stroke();
+          this._drawTaperedSlashArc(ctx, Math.round(dw * 0.45), -Math.PI * 0.85, -Math.PI * 0.15, 11 * (1 - t * 0.35), '#e11d48', '#fff1f2', (1 - t) * 0.92, peakGlint);
           ctx.globalAlpha = Math.max(0, 1 - t * 0.88);
           ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.88), dw, dh);
           ctx.restore();
@@ -2212,18 +2569,7 @@ export const worldRendererMethods = {
         ctx.save();
         ctx.translate(sc.x, sc.y - 10);
         ctx.rotate(screenAng + Math.PI / 2);
-        // Molten amber-gold seismic shock-arc behind Earthshatter slam
-        ctx.globalAlpha = Math.max(0, (1 - t) * 0.64);
-        ctx.strokeStyle = '#f59e0b';
-        ctx.lineWidth = 6.5;
-        ctx.beginPath();
-        ctx.arc(0, 4, Math.round(dw * 0.44), -Math.PI * 0.82, -Math.PI * 0.18);
-        ctx.stroke();
-        ctx.strokeStyle = '#fef08a';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.arc(0, 4, Math.round(dw * 0.44), -Math.PI * 0.78, -Math.PI * 0.22);
-        ctx.stroke();
+        this._drawTaperedSlashArc(ctx, Math.round(dw * 0.45), -Math.PI * 0.86, -Math.PI * 0.14, 12 * (1 - t * 0.35), '#f59e0b', '#fef9c3', (1 - t) * 0.92, peakGlint);
         ctx.globalAlpha = Math.max(0, 1 - t * 0.86);
         ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.82), dw, dh);
         ctx.restore();
@@ -2234,18 +2580,7 @@ export const worldRendererMethods = {
         ctx.save();
         ctx.translate(sc.x, sc.y - 48);
         ctx.rotate(screenAng + Math.PI / 2);
-        // Emerald-gold wind-release arc behind Split Volley's bow fan
-        ctx.globalAlpha = Math.max(0, (1 - t) * 0.56);
-        ctx.strokeStyle = '#4ade80';
-        ctx.lineWidth = 4.5;
-        ctx.beginPath();
-        ctx.arc(0, 4, Math.round(dw * 0.42), -Math.PI * 0.82, -Math.PI * 0.18);
-        ctx.stroke();
-        ctx.strokeStyle = '#fef08a';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.arc(0, 4, Math.round(dw * 0.42), -Math.PI * 0.76, -Math.PI * 0.24);
-        ctx.stroke();
+        this._drawTaperedSlashArc(ctx, Math.round(dw * 0.43), -Math.PI * 0.84, -Math.PI * 0.16, 8 * (1 - t * 0.4), '#4ade80', '#fef08a', (1 - t) * 0.85, peakGlint);
         ctx.globalAlpha = Math.max(0, 1 - t * 0.86);
         ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.85), dw, dh);
         ctx.restore();
@@ -2255,59 +2590,44 @@ export const worldRendererMethods = {
         const dh = Math.round(s.radius * 20);
         ctx.save();
         ctx.translate(sc.x, sc.y - 24);
-        ctx.rotate(screenAng + Math.PI / 2 + t * 0.4);
-        // Spectral beast claw backing swipe matching Falcon / Wolf / Bear tint
-        ctx.globalAlpha = Math.max(0, (1 - t) * 0.54);
-        ctx.strokeStyle = s.color || '#34d399';
-        ctx.lineWidth = 5;
-        ctx.beginPath();
-        ctx.arc(0, 4, Math.round(dw * 0.40), -Math.PI * 0.80, -Math.PI * 0.20);
-        ctx.stroke();
+        ctx.rotate(screenAng + Math.PI / 2 + easeT * 0.42);
+        this._drawTaperedSlashArc(ctx, Math.round(dw * 0.41), -Math.PI * 0.82, -Math.PI * 0.18, 9 * (1 - t * 0.4), s.color || '#34d399', '#ecfdf5', (1 - t) * 0.86, peakGlint);
         ctx.globalAlpha = Math.max(0, 1 - t * 0.86);
         ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.7), dw, dh);
         ctx.restore();
       } else if (s.slashStyle === 'solar_mace') {
         const spr = getVfxSprite('slash_solar_mace');
-        const sweepRot = screenAng + Math.PI / 2 + (s.flip ? 0.34 - t * 0.68 : -0.34 + t * 0.68);
+        const sweepRot = screenAng + Math.PI / 2 + (s.flip ? 0.36 - easeT * 0.72 : -0.36 + easeT * 0.72);
         const dw = Math.round(s.radius * 35);
         const dh = Math.round(s.radius * 20);
         ctx.save();
         ctx.translate(sc.x, sc.y - 15);
         ctx.rotate(sweepRot);
+        this._drawTaperedSlashArc(ctx, Math.round(dw * 0.43), -Math.PI * 0.84, -Math.PI * 0.16, 8 * (1 - t * 0.4), '#f59e0b', '#fef9c3', (1 - t) * 0.88, peakGlint);
         ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.85), dw, dh);
         ctx.restore();
       } else if (s.slashStyle === 'solar_hammer') {
         const spr = getVfxSprite('slash_solar_hammer');
-        const sweepRot = screenAng + Math.PI / 2 + (s.flip ? 0.26 - t * 0.52 : -0.26 + t * 0.52);
+        const sweepRot = screenAng + Math.PI / 2 + (s.flip ? 0.28 - easeT * 0.56 : -0.28 + easeT * 0.56);
         const dw = Math.round(s.radius * 41);
         const dh = Math.round(s.radius * 24);
         ctx.save();
         ctx.translate(sc.x, sc.y - 15);
         ctx.rotate(sweepRot);
-        // Radiant white-gold shockwave halo behind Solar Hammer's heavy mace arc
-        ctx.globalAlpha = Math.max(0, (1 - t) * 0.58);
-        ctx.strokeStyle = '#fde047';
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.arc(0, 4, Math.round(dw * 0.44), -Math.PI * 0.82, -Math.PI * 0.18);
-        ctx.stroke();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2.2;
-        ctx.beginPath();
-        ctx.arc(0, 4, Math.round(dw * 0.44), -Math.PI * 0.78, -Math.PI * 0.22);
-        ctx.stroke();
+        this._drawTaperedSlashArc(ctx, Math.round(dw * 0.45), -Math.PI * 0.86, -Math.PI * 0.14, 12 * (1 - t * 0.35), '#fde047', '#ffffff', (1 - t) * 0.94, peakGlint);
         ctx.globalAlpha = Math.max(0, 1 - t * 0.85);
         ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.84), dw, dh);
         ctx.restore();
       } else if (s.slashStyle === 'twin_fang') {
         const spr = getVfxSprite('slash_twin_fang');
-        const sweepRot = screenAng + Math.PI / 2 + (s.flip ? 0.38 - t * 0.76 : -0.38 + t * 0.76);
+        const sweepRot = screenAng + Math.PI / 2 + (s.flip ? 0.40 - easeT * 0.80 : -0.40 + easeT * 0.80);
         const dw = Math.round(s.radius * 34);
         const dh = Math.round(s.radius * 19);
         ctx.save();
         ctx.translate(sc.x, sc.y - 15);
         ctx.rotate(sweepRot);
         if (s.flip) ctx.scale(-1, 1);
+        this._drawTaperedSlashArc(ctx, Math.round(dw * 0.43), -Math.PI * 0.86, -Math.PI * 0.14, 7.5 * (1 - t * 0.42), '#a855f7', '#f5d0fe', (1 - t) * 0.88, peakGlint);
         ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.85), dw, dh);
         ctx.restore();
       } else if (s.slashStyle === 'shadow_cross') {
@@ -2315,58 +2635,49 @@ export const worldRendererMethods = {
         const dw = Math.round(s.radius * 39);
         const dh = Math.round(s.radius * 24);
         for (let pass = 0; pass < 2; pass++) {
-          const offsetAng = pass === 0 ? -0.36 + t * 0.24 : 0.36 - t * 0.24;
+          const offsetAng = pass === 0 ? -0.38 + easeT * 0.26 : 0.38 - easeT * 0.26;
           ctx.save();
           ctx.translate(sc.x, sc.y - 15);
           ctx.rotate(screenAng + Math.PI / 2 + offsetAng);
           if (pass === 1) ctx.scale(-1, 1);
-          // Razor crimson-violet shadow streak backing behind X-cross slash
-          ctx.globalAlpha = Math.max(0, (1 - t) * 0.62);
-          ctx.strokeStyle = pass === 0 ? '#f43f5e' : '#a855f7';
-          ctx.lineWidth = 4.6;
-          ctx.beginPath();
-          ctx.arc(0, 4, Math.round(dw * 0.43), -Math.PI * 0.80, -Math.PI * 0.20);
-          ctx.stroke();
+          this._drawTaperedSlashArc(ctx, Math.round(dw * 0.44), -Math.PI * 0.84, -Math.PI * 0.16, 10 * (1 - t * 0.36), pass === 0 ? '#f43f5e' : '#a855f7', '#ffffff', (1 - t) * 0.92, peakGlint);
           ctx.globalAlpha = Math.max(0, 1 - t * 0.86);
           ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.84), dw, dh);
           ctx.restore();
         }
       } else if (s.slashStyle === 'soul_scythe') {
         const spr = getVfxSprite('slash_soul_scythe');
-        const sweepRot = screenAng + Math.PI / 2 + (s.flip ? 0.32 - t * 0.64 : -0.32 + t * 0.64);
+        const sweepRot = screenAng + Math.PI / 2 + (s.flip ? 0.34 - easeT * 0.68 : -0.34 + easeT * 0.68);
         const dw = Math.round(s.radius * 38);
         const dh = Math.round(s.radius * 22);
         ctx.save();
         ctx.translate(sc.x, sc.y - 14);
         ctx.rotate(sweepRot);
         if (s.flip) ctx.scale(-1, 1);
+        this._drawTaperedSlashArc(ctx, Math.round(dw * 0.44), -Math.PI * 0.85, -Math.PI * 0.15, 9 * (1 - t * 0.38), '#14b8a6', '#ccfbf1', (1 - t) * 0.90, peakGlint);
         ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.84), dw, dh);
         ctx.restore();
       } else if (s.slashStyle === 'holy_cleave') {
         const spr = getVfxSprite('slash_holy_cleave');
-        const sweepRot = screenAng + Math.PI / 2 + (s.flip ? 0.34 - t * 0.68 : -0.34 + t * 0.68);
+        const sweepRot = screenAng + Math.PI / 2 + (s.flip ? 0.36 - easeT * 0.72 : -0.36 + easeT * 0.72);
         const dw = Math.round(s.radius * 36);
         const dh = Math.round(s.radius * 20);
         ctx.save();
         ctx.translate(sc.x, sc.y - 15);
         ctx.rotate(sweepRot);
         if (s.flip) ctx.scale(-1, 1);
+        this._drawTaperedSlashArc(ctx, Math.round(dw * 0.43), -Math.PI * 0.84, -Math.PI * 0.16, 8.5 * (1 - t * 0.4), '#facc15', '#ffffff', (1 - t) * 0.88, peakGlint);
         ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.85), dw, dh);
         ctx.restore();
       } else if (s.slashStyle === 'shield_bash') {
         const spr = getVfxSprite('slash_shield_bash');
-        const expand = 0.88 + t * 0.26;
+        const expand = 0.88 + easeT * 0.28;
         const dw = Math.round(s.radius * 37 * expand);
         const dh = Math.round(s.radius * 24 * expand);
         ctx.save();
         ctx.translate(sc.x, sc.y - 14);
         ctx.rotate(screenAng + Math.PI / 2);
-        // Expanding golden-azure impact shockwave arc behind shield wave
-        ctx.strokeStyle = 'rgba(253, 224, 71, 0.72)';
-        ctx.lineWidth = Math.max(1.5, 4.5 * (1 - t * 0.65));
-        ctx.beginPath();
-        ctx.arc(0, 6, Math.round(dw * 0.48), -Math.PI * 0.85, -Math.PI * 0.15);
-        ctx.stroke();
+        this._drawTaperedSlashArc(ctx, Math.round(dw * 0.48), -Math.PI * 0.88, -Math.PI * 0.12, 10 * (1 - t * 0.42), '#facc15', '#e0f2fe', (1 - t) * 0.92, peakGlint);
         ctx.drawImage(spr, Math.round(-dw / 2), Math.round(-dh * 0.86), dw, dh);
         if (t < 0.42) {
           const crossSpr = getVfxSprite('retribution_burst_cross');
@@ -2389,18 +2700,11 @@ export const worldRendererMethods = {
             ctx.restore();
           }
         }
-        ctx.strokeStyle = s.color;
-        ctx.lineWidth = 6 * (1 - t * 0.45);
-        ctx.beginPath();
-        ctx.ellipse(sc.x, sc.y - 12, s.radius * 22, s.radius * 12, 0, s.angle - halfSpan, s.angle + halfSpan);
-        ctx.stroke();
-        if (s.colorEnd) {
-          ctx.strokeStyle = s.colorEnd;
-          ctx.lineWidth = 2.5 * (1 - t * 0.5);
-          ctx.beginPath();
-          ctx.ellipse(sc.x, sc.y - 12, s.radius * 19, s.radius * 10, 0, s.angle - halfSpan * 0.85, s.angle + halfSpan * 0.85);
-          ctx.stroke();
-        }
+        ctx.save();
+        ctx.translate(sc.x, sc.y - 12);
+        ctx.scale(1, 0.55);
+        this._drawTaperedSlashArc(ctx, s.radius * 22, s.angle - halfSpan, s.angle + halfSpan, 8.5 * (1 - t * 0.4), s.color || '#ffffff', s.colorEnd || '#ffffff', (1 - t * 0.85), peakGlint);
+        ctx.restore();
       }
       ctx.restore();
     }
@@ -2409,47 +2713,93 @@ export const worldRendererMethods = {
       const b = this.worldToScreen(l.x2, l.y2);
       if (l.skyBeam) {
         const frac = Math.max(0, Math.min(1, l.life / (l.maxLife || 0.4)));
-        const w = (l.width || 24) * (0.45 + frac * 0.75);
-        const topY = b.y - 320;
+        const age = 1 - frac;
+        const w = (l.width || 24) * (0.42 + frac * 0.82);
+        const topY = b.y - 330;
         ctx.save();
         ctx.imageSmoothingEnabled = false;
-        ctx.globalAlpha = Math.min(1, frac * 1.35);
-        // Outer warm amber aura shaft
-        ctx.fillStyle = 'rgba(245, 158, 11, 0.32)';
-        ctx.fillRect(Math.round(b.x - w), Math.round(topY), Math.round(w * 2), Math.round(b.y - topY + 6));
+        ctx.globalCompositeOperation = 'lighter';
+        // Expanding radiant ground shockwave disc
+        ctx.globalAlpha = frac * 0.42;
+        ctx.fillStyle = l.color || '#fde047';
+        ctx.beginPath();
+        ctx.ellipse(b.x, b.y, w * (1.2 + age * 0.9), w * (0.52 + age * 0.35), 0, 0, Math.PI * 2);
+        ctx.fill();
+        // Outer warm amber aura shaft (stepped top fade)
+        ctx.globalAlpha = Math.min(1, frac * 1.25);
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.34)';
+        ctx.fillRect(Math.round(b.x - w), Math.round(topY + 40), Math.round(w * 2), Math.round(b.y - topY - 34));
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.16)';
+        ctx.fillRect(Math.round(b.x - w * 1.35), Math.round(topY + 95), Math.round(w * 2.7), Math.round(b.y - topY - 90));
         // Mid solar golden pillar
         ctx.fillStyle = l.color || '#fde047';
-        ctx.fillRect(Math.round(b.x - w * 0.52), Math.round(topY), Math.round(w * 1.04), Math.round(b.y - topY + 4));
+        ctx.fillRect(Math.round(b.x - w * 0.5), Math.round(topY), Math.round(w), Math.round(b.y - topY + 4));
         // Blinding white core beam
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(Math.round(b.x - w * 0.22), Math.round(topY), Math.max(2, Math.round(w * 0.44)), Math.round(b.y - topY + 2));
+        // Rising luminous light shards along the column
+        for (let k = 0; k < 4; k++) {
+          const sx = b.x + Math.sin(k * 2.4 + b.x) * (w * 0.95);
+          const sy = b.y - 24 - ((age * 240 + k * 64) % 210);
+          ctx.fillStyle = k % 2 === 0 ? '#ffffff' : '#fef08a';
+          ctx.fillRect(Math.round(sx) - 1, Math.round(sy) - 9, 2, 14);
+        }
         // Ground sunburst cross flare
-        const flareR = w * 1.15;
+        const flareR = w * (1.25 + (1 - frac) * 0.45);
         ctx.fillStyle = '#fef9c3';
         ctx.fillRect(Math.round(b.x - flareR), Math.round(b.y - 2), Math.round(flareR * 2), 4);
-        ctx.fillRect(Math.round(b.x - 3), Math.round(b.y - flareR * 0.55), 6, Math.round(flareR * 1.1));
+        ctx.fillRect(Math.round(b.x - 3), Math.round(b.y - flareR * 0.58), 6, Math.round(flareR * 1.16));
         ctx.restore();
         continue;
       }
       const a = l.skyBolt ? { x: b.x + (Math.random() - 0.5) * 22, y: b.y - 165 } : this.worldToScreen(l.x1, l.y1);
-      ctx.save();
-      ctx.strokeStyle = l.skyBolt ? '#38bdf8' : '#7dd3fc';
-      ctx.lineWidth = l.skyBolt ? 3.4 : 2.5;
-      ctx.beginPath();
-      ctx.moveTo(a.x, l.skyBolt ? a.y : a.y - 14);
-      const segs = l.skyBolt ? 6 : 4;
+      const startY = l.skyBolt ? a.y : a.y - 14;
+      const endY = l.skyBolt ? b.y - 4 : b.y - 14;
+      const segs = l.skyBolt ? 6 : 5;
+      const pts = [{ x: a.x, y: startY }];
       for (let i = 1; i < segs; i++) {
         const f = i / segs;
-        ctx.lineTo(
-          a.x + (b.x - a.x) * f + (Math.random() - 0.5) * (l.skyBolt ? 18 : 16),
-          (l.skyBolt ? a.y : a.y - 14) + ((l.skyBolt ? b.y : b.y - 14) - (l.skyBolt ? a.y : a.y - 14)) * f + (Math.random() - 0.5) * 10
-        );
+        pts.push({
+          x: a.x + (b.x - a.x) * f + (Math.random() - 0.5) * (l.skyBolt ? 20 : 16),
+          y: startY + (endY - startY) * f + (Math.random() - 0.5) * 11,
+        });
       }
-      ctx.lineTo(b.x, l.skyBolt ? b.y - 4 : b.y - 14);
+      pts.push({ x: b.x, y: endY });
+
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      // Wide additive outer plasma halo
+      ctx.strokeStyle = l.skyBolt ? 'rgba(56, 189, 248, 0.42)' : 'rgba(125, 211, 252, 0.38)';
+      ctx.lineWidth = l.skyBolt ? 8.5 : 6.5;
+      ctx.beginPath();
+      pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
       ctx.stroke();
+      // Mid electric bolt
+      ctx.strokeStyle = l.skyBolt ? '#38bdf8' : '#7dd3fc';
+      ctx.lineWidth = l.skyBolt ? 3.2 : 2.4;
+      ctx.stroke();
+      // Crisp micro-fork branch off mid-vertex
+      const midPt = pts[Math.floor(segs / 2)];
+      const forkDx = (Math.random() < 0.5 ? -1 : 1) * (12 + Math.random() * 14);
+      const forkDy = 10 + Math.random() * 14;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(midPt.x, midPt.y);
+      ctx.lineTo(midPt.x + forkDx * 0.55, midPt.y + forkDy * 0.45);
+      ctx.lineTo(midPt.x + forkDx, midPt.y + forkDy);
+      ctx.stroke();
+      // Blinding white core
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = l.skyBolt ? 1.5 : 1;
+      ctx.lineWidth = l.skyBolt ? 1.5 : 1.1;
+      ctx.beginPath();
+      pts.forEach((pt, idx) => (idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
       ctx.stroke();
+      // Target impact spark-cross
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.round(b.x) - 6, Math.round(endY) - 1, 12, 2);
+      ctx.fillRect(Math.round(b.x) - 1, Math.round(endY) - 6, 2, 12);
       ctx.restore();
     }
 

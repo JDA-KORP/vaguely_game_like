@@ -144,6 +144,9 @@ import {
   createControlModeIntent,
 } from './core/intents.js';
 import {
+  BASE_DODGE_CAP,
+  ABSOLUTE_DODGE_CAP,
+  MIN_ATTACK_COOLDOWN_SEC,
   applyStatus,
   applyStunWithDR,
   tickStatuses,
@@ -1103,11 +1106,14 @@ export class ArenaEngine {
       shield: 0,
       atk: 16,
       def: 4,
+      int: 8,
+      agi: 10,
       speed: 4.1,
       attackSpeed: 1.0,
       crit: 0.12,
       critDmg: 1.7,
       dodge: 0,
+      dodgeCap: BASE_DODGE_CAP,
       rageGainMult: 1.0,
       rageEfficiency: 0,
       rageCostMult: 1.0,
@@ -2167,24 +2173,31 @@ export class ArenaEngine {
     const treeBonuses = computeSkillTreeBonuses(this.classId, this.skillTreeRanks?.[this.classId] || {});
     this.skillTreeBonuses = treeBonuses;
 
+    this._refreshEquipmentCaches();
+    const setBonuses = this._cachedSetBonuses || collectEquipmentSetBonuses(this.equipment, this.classId);
+
     const hpRatio = p.maxHp > 0 ? p.hp / p.maxHp : 1;
     p.maxHp = Math.max(20, Math.round(stats.maxHp * (1 + treeBonuses.maxHpPct)));
     p.hp = healFull ? p.maxHp : Math.min(p.maxHp, Math.max(1, Math.round(p.maxHp * hpRatio)));
     p.atk = Math.max(2, Math.round(stats.atk * (1 + treeBonuses.atkPct)));
     p.def = Math.max(0, Math.round(stats.def * (1 + treeBonuses.defPct)));
     p.int = Math.max(1, Math.round((stats.int ?? 8) * (1 + treeBonuses.intPct)));
+    p.agi = Math.max(1, Math.round(stats.agi ?? 10));
     p.speed = +(stats.speed * (1 + treeBonuses.speedPct)).toFixed(2);
-    p.attackSpeed = +((stats.attackSpeed || 1.0) * (1 + treeBonuses.atkSpeedPct)).toFixed(3);
-    p.crit = +Math.max(0.05, Math.min(0.85, (stats.crit || 0.1) + treeBonuses.critAdd)).toFixed(4);
-    p.critDmg = +((stats.critDmg || 1.7) + treeBonuses.critDmgAdd).toFixed(3);
-    p.rageGainMult = +((stats.rageGainMult || 1.0) * (1 + treeBonuses.rageGainPct)).toFixed(3);
-    p.rageEfficiency = stats.rageEfficiency;
-    p.rageCostMult = +Math.max(0.45, (stats.rageCostMult || 1.0) * (1 + treeBonuses.resourceCostPct)).toFixed(3);
-    p.skillCdrPct = treeBonuses.cdrPct || 0;
-    p.dodge = +Math.max(0, Math.min(0.65, (stats.dodge || 0) + treeBonuses.dodgeAdd)).toFixed(4);
+    p.attackSpeed = +Math.min(4.2, (stats.attackSpeed || 1.0) * (1 + treeBonuses.atkSpeedPct)).toFixed(3);
+    p.crit = +Math.max(0.05, Math.min(0.75, (stats.crit || 0.1) + treeBonuses.critAdd)).toFixed(4);
+    p.critDmg = +Math.min(3.5, (stats.critDmg || 1.7) + treeBonuses.critDmgAdd).toFixed(3);
+
+    const totalResEff = Math.min(0.60, (stats.rageEfficiency || 0) + (setBonuses.resourceEffAdd || 0));
+    p.rageEfficiency = +totalResEff.toFixed(4);
+    p.rageGainMult = +((1 + totalResEff * 0.85) * (1 + (treeBonuses.rageGainPct || 0))).toFixed(3);
+    p.rageCostMult = +Math.max(0.45, (1 - Math.min(0.45, totalResEff * 0.65)) * (1 + (treeBonuses.resourceCostPct || 0))).toFixed(3);
+    p.skillCdrPct = +Math.min(0.50, (treeBonuses.cdrPct || 0) + (stats.gearCdrPct || 0) + (setBonuses.resourceEffAdd || 0) * 0.35).toFixed(4);
+
+    p.dodgeCap = +Math.min(ABSOLUTE_DODGE_CAP, (stats.dodgeCap || BASE_DODGE_CAP) + (setBonuses.dodgeCapAdd || 0)).toFixed(4);
+    p.dodge = +Math.max(0, Math.min(p.dodgeCap, (stats.dodge || 0) + (treeBonuses.dodgeAdd || 0))).toFixed(4);
     p.procs = procs;
     p.auras = auras;
-    this._refreshEquipmentCaches();
 
     if (this.partner && this.partnerUnlocked) {
       this._syncPartnerStats(false);
@@ -2212,16 +2225,29 @@ export class ArenaEngine {
     const blessingMult = p.activeBuffs.divineBlessing > 0 ? 1.15 : 1.0;
     const slowMult = p.stunTimer > 0 ? 0 : (p.chillTimer > 0 || p.slowTimer > 0) ? 0.62 : 1.0;
     const blCritAdd = bloodlust ? (0.20 + (setMods.bloodlustCritAdd || 0)) : 0;
+    const blCritDmgAdd = bloodlust ? (setMods.bloodlustCritDmgAdd || 0) : 0;
+    const blAtkSpdMult = bloodlust ? (1.30 * (setMods.bloodlustAtkSpdMult || 1.0)) : 1.0;
     const blRageMult = bloodlust ? (setMods.bloodlustRageMult || 1.0) : 1.0;
+    const effDodgeCap = +Math.min(ABSOLUTE_DODGE_CAP, p.dodgeCap || BASE_DODGE_CAP).toFixed(4);
+    const rawAtkSpd =
+      (p.attackSpeed || 1.0) *
+      (pace ? 1.35 : 1.0) *
+      (beastCommand ? 1.20 : 1.0) *
+      blAtkSpdMult *
+      setBonuses.atkSpeedMult *
+      blessingMult;
     return {
       atk: Math.round(p.atk * (rally ? 1.25 : 1.0) * (beastCommand ? 1.18 : 1.0) * setBonuses.atkMult * blessingMult),
       def: Math.round(p.def * (rally ? 1.20 : 1.0) * (ironWard ? 1.35 : 1.0) * (aegis ? 1.35 : 1.0) * setBonuses.defMult * blessingMult),
       int: Math.round((p.int ?? 8) * setBonuses.intMult * blessingMult),
+      agi: Math.round((p.agi ?? 10) * blessingMult),
       speed: +(p.speed * (pace ? 1.28 : 1.0) * (bloodlust ? 1.18 : 1.0) * setBonuses.speedMult * blessingMult * slowMult).toFixed(2),
-      atkSpeedMult: +((p.attackSpeed || 1.0) * (pace ? 1.35 : 1.0) * (beastCommand ? 1.20 : 1.0) * (bloodlust ? 1.30 : 1.0) * setBonuses.atkSpeedMult * blessingMult).toFixed(3),
+      atkSpeedMult: +Math.min(5.8, rawAtkSpd).toFixed(3),
       crit: +Math.max(0.05, Math.min(0.75, ((p.crit || 0.1) + blCritAdd + setBonuses.critAdd) * blessingMult)).toFixed(4),
-      critDmg: +((p.critDmg || 1.7) + setBonuses.critDmgAdd + ((p.stealthTimer || 0) > 0 ? (setMods.stealthBleedCritDmgAdd || 0) : 0)).toFixed(3),
-      dodge: +Math.max(0, Math.min(0.60, (p.dodge || 0) * blessingMult)).toFixed(4),
+      critDmg: +Math.min(3.5, (p.critDmg || 1.7) + blCritDmgAdd + setBonuses.critDmgAdd + ((p.stealthTimer || 0) > 0 ? (setMods.stealthBleedCritDmgAdd || 0) : 0)).toFixed(3),
+      dodge: +Math.max(0, Math.min(effDodgeCap, (p.dodge || 0) * blessingMult)).toFixed(4),
+      dodgeCap: effDodgeCap,
+      skillCdrPct: p.skillCdrPct || 0,
       rageGainMult: (p.rageGainMult || 1.0) * blRageMult,
       rageEfficiency: p.rageEfficiency || 0,
       rageCostMult: p.rageCostMult || 1.0,
@@ -2256,10 +2282,12 @@ export class ArenaEngine {
     if (!this.partner || !this.partnerDef) return;
     const lvl = this.player.level;
     const prof = resolveTagProfile(this.partnerDef.tags, 'partner', lvl, this.partnerDef.variant);
-    if (this.classId === 'ranger' && this.player) {
+    if (this.player) {
       const heroStats = {
         maxHp: this.player.maxHp,
         atk: this.player.atk,
+        int: this.player.int,
+        agi: this.player.agi,
         def: this.player.def,
         crit: this.player.crit,
         critDmg: this.player.critDmg,
@@ -2289,14 +2317,6 @@ export class ArenaEngine {
       this.partner.procChanceBonus = scaled.procChanceBonus;
       this.partner.procPowerMult = scaled.procPowerMult;
       this.partner.sigCdScale = scaled.sigCdScale;
-    } else {
-      const rally = (this.player?.activeBuffs?.rally || 0) > 0;
-      this.partner.maxHp = Math.max(25, Math.round(prof.stats.maxHp * (this.partnerDef.hpMult || 1)));
-      this.partner.hp = healFull ? this.partner.maxHp : Math.min(this.partner.maxHp, this.partner.hp + 15);
-      this.partner.atk = Math.max(4, Math.round(prof.stats.atk * (this.partnerDef.atkMult || 1) * (rally ? 1.25 : 1.0)));
-      this.partner.def = Math.round(prof.stats.def * (rally ? 1.20 : 1.0));
-      this.partner.speed = this.partnerDef.speed || prof.stats.speed;
-      this.partner.crit = Math.min(0.85, prof.stats.crit + (this.partnerDef.critBonus || 0));
     }
     this.partner.scale = this.partnerDef.scale || prof.stats.scale;
     this.partner.procs = prof.procs;
@@ -2450,7 +2470,7 @@ export class ArenaEngine {
     if (this.paused || this.gameOver || p.attackCd > 0 || !cls) return;
 
     const eff = this._getEffectivePlayerStats();
-    p.attackCd = cls.primary.cooldown / eff.atkSpeedMult;
+    p.attackCd = Math.max(MIN_ATTACK_COOLDOWN_SEC, cls.primary.cooldown / eff.atkSpeedMult);
     const dir = this._getAimDirection();
     p.facingX = dir.x;
     p.facingY = dir.y;
@@ -2478,7 +2498,7 @@ export class ArenaEngine {
     if (this.paused || this.gameOver || p.attackCd > 0 || !def) return;
 
     const eff = this._getEffectivePlayerStats();
-    p.attackCd = def.cooldown / eff.atkSpeedMult;
+    p.attackCd = Math.max(MIN_ATTACK_COOLDOWN_SEC, def.cooldown / eff.atkSpeedMult);
     const dir = this._getAimDirection();
     p.facingX = dir.x;
     p.facingY = dir.y;
@@ -2617,7 +2637,7 @@ export class ArenaEngine {
     const cdrScale = Math.max(0.45, 1 - (p.skillCdrPct || 0));
     p.skillCds[slotIndex] = Math.max(
       0.35,
-      (skill.cooldown * rankMod.cooldownMult * cdrScale) / (eff.atkSpeedMult || 1.0)
+      +(skill.cooldown * rankMod.cooldownMult * cdrScale).toFixed(2)
     );
     const dir = this._getAimDirection();
     p.facingX = dir.x;
@@ -2628,6 +2648,7 @@ export class ArenaEngine {
 
     if (resOutcome.momentumSpent > 0) {
       eff.atk = Math.round(eff.atk * resOutcome.atkMult);
+      eff.int = Math.round((eff.int || 0) * resOutcome.atkMult);
     }
     this._applyCasterMotion(skill.motion, dir, { ...skill, atkSpeedMult: eff.atkSpeedMult });
 
@@ -2641,6 +2662,12 @@ export class ArenaEngine {
       if (rankMod.powerMult !== 1) {
         if (typeof pClone.dmgMult === 'number') {
           pClone.dmgMult = +(pClone.dmgMult * rankMod.powerMult).toFixed(3);
+        }
+        if (typeof pClone.intScale === 'number') {
+          pClone.intScale = +(pClone.intScale * rankMod.powerMult).toFixed(3);
+        }
+        if (typeof pClone.baseHeal === 'number') {
+          pClone.baseHeal = Math.round(pClone.baseHeal * rankMod.powerMult);
         }
         if (typeof pClone.healPct === 'number') {
           pClone.healPct = +(pClone.healPct * rankMod.powerMult).toFixed(3);
@@ -2802,12 +2829,13 @@ export class ArenaEngine {
           ? p.maxHp * 0.55 + (eff.int || 0) * 2.5
           : p.maxHp * 0.72 + (eff.int || 0) * 3.5) * minionMult * (eff.minionHpMult || 1)
     );
+    const casterPower = Math.max(eff.atk || 10, eff.int || 0);
     const atk = Math.round(
       (isColossus
-        ? eff.atk * 1.45 + (eff.int || 0) * 0.9
+        ? casterPower * 1.45
         : isArcher
-          ? eff.atk * 0.78 + (eff.int || 0) * 0.55
-          : eff.atk * 0.85 + (eff.int || 0) * 0.45) * minionMult * (eff.minionAtkMult || 1)
+          ? casterPower * 0.82
+          : casterPower * 0.88) * minionMult * (eff.minionAtkMult || 1)
     );
 
     const minion = {
@@ -3019,7 +3047,7 @@ export class ArenaEngine {
     p.bloodlustHealCd = Math.max(0, (p.bloodlustHealCd || 0) - dt);
 
     const pStatus = tickStatuses(p, dt, Math.max(8, Math.round((p.maxHp || 100) * 0.05)));
-    if (pStatus.dotTicks.length > 0 && !(p.activeBuffs?.immunityBubble > 0)) {
+    if (pStatus.dotTicks.length > 0 && !(p.bubbleTimer > 0)) {
       for (const dot of pStatus.dotTicks) {
         p.hp = Math.max(0, p.hp - dot.dmg);
         p.hitFlash = Math.max(p.hitFlash, 0.08);
@@ -3032,119 +3060,141 @@ export class ArenaEngine {
       }
     }
 
-    // Subtle body-level buff embers/wind sparks (no flat ground puddles)
-    if (p.activeBuffs.bloodlust > 0 && Math.random() < dt * 11) {
-      this.particles.push({
-        x: p.x + (Math.random() - 0.5) * 0.55,
-        y: p.y + (Math.random() - 0.5) * 0.55,
-        z: 0.7 + Math.random() * 0.5,
-        vx: (Math.random() - 0.5) * 0.4,
-        vy: (Math.random() - 0.5) * 0.4,
-        vz: 1.8 + Math.random() * 1.1,
-        color: Math.random() < 0.5 ? '#f43f5e' : '#fda4af',
-        life: 0.34,
-      });
-    } else if (p.activeBuffs.rally > 0 && Math.random() < dt * 7) {
-      this.particles.push({
-        x: p.x + (Math.random() - 0.5) * 0.55,
-        y: p.y + (Math.random() - 0.5) * 0.55,
-        z: 0.8 + Math.random() * 0.45,
-        vx: 0,
-        vy: 0,
-        vz: 1.4 + Math.random() * 0.8,
-        color: Math.random() < 0.5 ? '#fde047' : '#f59e0b',
-        life: 0.32,
-      });
-    } else if (p.activeBuffs.pace > 0 && Math.random() < dt * 9) {
-      this.particles.push({
-        x: p.x + (Math.random() - 0.5) * 0.5,
-        y: p.y + (Math.random() - 0.5) * 0.5,
-        z: 0.65 + Math.random() * 0.5,
-        vx: -p.aimX * 1.2 + (Math.random() - 0.5) * 0.4,
-        vy: -p.aimY * 1.2 + (Math.random() - 0.5) * 0.4,
-        vz: 0.9 + Math.random() * 0.7,
-        color: Math.random() < 0.4 ? '#fef08a' : '#4ade80',
-        life: 0.28,
-      });
-    } else if (p.activeBuffs.beastCommand > 0 && Math.random() < dt * 7) {
-      this.particles.push({
-        x: p.x + (Math.random() - 0.5) * 0.55,
-        y: p.y + (Math.random() - 0.5) * 0.55,
-        z: 0.75 + Math.random() * 0.45,
-        vx: 0,
-        vy: 0,
-        vz: 1.3 + Math.random() * 0.8,
-        color: Math.random() < 0.5 ? '#34d399' : '#a7f3d0',
-        life: 0.30,
-      });
-      if (this.partner && this.partnerUnlocked && this.partner.reviveTimer <= 0) {
+    // RO-style rising twinkling sparkle motes around buffed characters (guarded by particle cap)
+    if (this.particles.length < 250) {
+      if (p.activeBuffs.bloodlust > 0 && Math.random() < dt * 11) {
         this.particles.push({
-          x: this.partner.x + (Math.random() - 0.5) * 0.45,
-          y: this.partner.y + (Math.random() - 0.5) * 0.45,
-          z: 0.55 + Math.random() * 0.35,
+          x: p.x + (Math.random() - 0.5) * 0.55,
+          y: p.y + (Math.random() - 0.5) * 0.55,
+          z: 0.7 + Math.random() * 0.5,
+          vx: (Math.random() - 0.5) * 0.4,
+          vy: (Math.random() - 0.5) * 0.4,
+          vz: 1.8 + Math.random() * 1.1,
+          color: Math.random() < 0.5 ? '#f43f5e' : '#fda4af',
+          life: 0.36,
+          maxLife: 0.36,
+          isSparkle: true,
+        });
+      } else if (p.activeBuffs.rally > 0 && Math.random() < dt * 7) {
+        this.particles.push({
+          x: p.x + (Math.random() - 0.5) * 0.55,
+          y: p.y + (Math.random() - 0.5) * 0.55,
+          z: 0.8 + Math.random() * 0.45,
           vx: 0,
           vy: 0,
-          vz: 1.3 + Math.random() * 0.7,
-          color: '#34d399',
-          life: 0.28,
+          vz: 1.4 + Math.random() * 0.8,
+          color: Math.random() < 0.5 ? '#fde047' : '#f59e0b',
+          life: 0.34,
+          maxLife: 0.34,
+          isSparkle: true,
         });
-      }
-    } else if (p.activeBuffs.arcaneWard > 0 && Math.random() < dt * 8) {
-      this.particles.push({
-        x: p.x + (Math.random() - 0.5) * 0.55,
-        y: p.y + (Math.random() - 0.5) * 0.55,
-        z: 0.75 + Math.random() * 0.5,
-        vx: (Math.random() - 0.5) * 0.35,
-        vy: (Math.random() - 0.5) * 0.35,
-        vz: 1.4 + Math.random() * 0.9,
-        color: Math.random() < 0.5 ? '#e879f9' : '#c084fc',
-        life: 0.32,
-      });
-    } else if (p.activeBuffs.divineBlessing > 0 && Math.random() < dt * 8) {
-      this.particles.push({
-        x: p.x + (Math.random() - 0.5) * 0.55,
-        y: p.y + (Math.random() - 0.5) * 0.55,
-        z: 0.75 + Math.random() * 0.55,
-        vx: (Math.random() - 0.5) * 0.25,
-        vy: (Math.random() - 0.5) * 0.25,
-        vz: 1.5 + Math.random() * 0.9,
-        color: Math.random() < 0.35 ? '#ffffff' : '#fde047',
-        life: 0.34,
-      });
-      if (this.partner && this.partnerUnlocked && this.partner.reviveTimer <= 0) {
+      } else if (p.activeBuffs.pace > 0 && Math.random() < dt * 9) {
         this.particles.push({
-          x: this.partner.x + (Math.random() - 0.5) * 0.4,
-          y: this.partner.y + (Math.random() - 0.5) * 0.4,
-          z: 0.6 + Math.random() * 0.4,
+          x: p.x + (Math.random() - 0.5) * 0.5,
+          y: p.y + (Math.random() - 0.5) * 0.5,
+          z: 0.65 + Math.random() * 0.5,
+          vx: -p.aimX * 1.2 + (Math.random() - 0.5) * 0.4,
+          vy: -p.aimY * 1.2 + (Math.random() - 0.5) * 0.4,
+          vz: 0.9 + Math.random() * 0.7,
+          color: Math.random() < 0.4 ? '#fef08a' : '#4ade80',
+          life: 0.30,
+          maxLife: 0.30,
+          isSparkle: true,
+        });
+      } else if (p.activeBuffs.beastCommand > 0 && Math.random() < dt * 7) {
+        this.particles.push({
+          x: p.x + (Math.random() - 0.5) * 0.55,
+          y: p.y + (Math.random() - 0.5) * 0.55,
+          z: 0.75 + Math.random() * 0.45,
           vx: 0,
           vy: 0,
-          vz: 1.4 + Math.random() * 0.7,
-          color: '#fde047',
-          life: 0.28,
+          vz: 1.3 + Math.random() * 0.8,
+          color: Math.random() < 0.5 ? '#34d399' : '#fde047',
+          life: 0.32,
+          maxLife: 0.32,
+          isSparkle: true,
+        });
+        if (this.partner && this.partnerUnlocked && this.partner.reviveTimer <= 0) {
+          this.particles.push({
+            x: this.partner.x + (Math.random() - 0.5) * 0.45,
+            y: this.partner.y + (Math.random() - 0.5) * 0.45,
+            z: 0.55 + Math.random() * 0.35,
+            vx: 0,
+            vy: 0,
+            vz: 1.3 + Math.random() * 0.7,
+            color: '#34d399',
+            life: 0.30,
+            maxLife: 0.30,
+            isSparkle: true,
+          });
+        }
+      } else if (p.activeBuffs.arcaneWard > 0 && Math.random() < dt * 8) {
+        this.particles.push({
+          x: p.x + (Math.random() - 0.5) * 0.55,
+          y: p.y + (Math.random() - 0.5) * 0.55,
+          z: 0.75 + Math.random() * 0.5,
+          vx: (Math.random() - 0.5) * 0.35,
+          vy: (Math.random() - 0.5) * 0.35,
+          vz: 1.4 + Math.random() * 0.9,
+          color: Math.random() < 0.5 ? '#e879f9' : '#c084fc',
+          life: 0.34,
+          maxLife: 0.34,
+          isSparkle: true,
+        });
+      } else if (p.activeBuffs.divineBlessing > 0 && Math.random() < dt * 8) {
+        this.particles.push({
+          x: p.x + (Math.random() - 0.5) * 0.55,
+          y: p.y + (Math.random() - 0.5) * 0.55,
+          z: 0.75 + Math.random() * 0.55,
+          vx: (Math.random() - 0.5) * 0.25,
+          vy: (Math.random() - 0.5) * 0.25,
+          vz: 1.5 + Math.random() * 0.9,
+          color: Math.random() < 0.4 ? '#bae6fd' : '#fde047',
+          life: 0.36,
+          maxLife: 0.36,
+          isSparkle: true,
+        });
+        if (this.partner && this.partnerUnlocked && this.partner.reviveTimer <= 0) {
+          this.particles.push({
+            x: this.partner.x + (Math.random() - 0.5) * 0.4,
+            y: this.partner.y + (Math.random() - 0.5) * 0.4,
+            z: 0.6 + Math.random() * 0.4,
+            vx: 0,
+            vy: 0,
+            vz: 1.4 + Math.random() * 0.7,
+            color: '#fde047',
+            life: 0.30,
+            maxLife: 0.30,
+            isSparkle: true,
+          });
+        }
+      } else if (p.stealthTimer > 0 && Math.random() < dt * 8) {
+        this.particles.push({
+          x: p.x + (Math.random() - 0.5) * 0.5,
+          y: p.y + (Math.random() - 0.5) * 0.5,
+          z: 0.45 + Math.random() * 0.45,
+          vx: (Math.random() - 0.5) * 0.35,
+          vy: (Math.random() - 0.5) * 0.35,
+          vz: 1.2 + Math.random() * 0.7,
+          color: Math.random() < 0.5 ? '#a855f7' : '#f43f5e',
+          life: 0.32,
+          maxLife: 0.32,
+          isSparkle: true,
+        });
+      } else if (p.activeBuffs.bastionRetribution > 0 && Math.random() < dt * 9) {
+        this.particles.push({
+          x: p.x + (Math.random() - 0.5) * 0.6,
+          y: p.y + (Math.random() - 0.5) * 0.6,
+          z: 0.65 + Math.random() * 0.55,
+          vx: (Math.random() - 0.5) * 0.3,
+          vy: (Math.random() - 0.5) * 0.3,
+          vz: 1.7 + Math.random() * 0.9,
+          color: Math.random() < 0.4 ? '#93c5fd' : '#fbbf24',
+          life: 0.36,
+          maxLife: 0.36,
+          isSparkle: true,
         });
       }
-    } else if (p.stealthTimer > 0 && Math.random() < dt * 8) {
-      this.particles.push({
-        x: p.x + (Math.random() - 0.5) * 0.5,
-        y: p.y + (Math.random() - 0.5) * 0.5,
-        z: 0.45 + Math.random() * 0.45,
-        vx: (Math.random() - 0.5) * 0.35,
-        vy: (Math.random() - 0.5) * 0.35,
-        vz: 1.2 + Math.random() * 0.7,
-        color: Math.random() < 0.5 ? '#a855f7' : '#94a3b8',
-        life: 0.32,
-      });
-    } else if (p.activeBuffs.bastionRetribution > 0 && Math.random() < dt * 9) {
-      this.particles.push({
-        x: p.x + (Math.random() - 0.5) * 0.6,
-        y: p.y + (Math.random() - 0.5) * 0.6,
-        z: 0.65 + Math.random() * 0.55,
-        vx: (Math.random() - 0.5) * 0.3,
-        vy: (Math.random() - 0.5) * 0.3,
-        vz: 1.7 + Math.random() * 0.9,
-        color: Math.random() < 0.4 ? '#ffffff' : '#fbbf24',
-        life: 0.34,
-      });
     }
 
     p.consecrateManaCd = Math.max(0, (p.consecrateManaCd || 0) - dt);
@@ -3432,7 +3482,7 @@ export class ArenaEngine {
           for (let i = this.enemies.length - 1; i >= 0; i--) {
             const e = this.enemies[i];
             if (Math.hypot(e.x - p.x, e.y - p.y) <= aura.radius) {
-              const dmg = Math.max(2, Math.round(eff.atk * 0.25));
+              const dmg = Math.max(2, Math.round(Math.max(eff.atk || 10, eff.int || 0) * 0.25));
               this._dealDamageToEnemy(e, dmg, 0, [{ type: aura.type === 'poison' ? 'poison' : 'chill', chance: 0.6 }], 0, 0, 0, false);
             }
           }
@@ -3517,8 +3567,6 @@ export class ArenaEngine {
 
   _updatePartner(dt) {
     const p = this.player;
-    p.bubbleTimer = Math.max(0, (p.bubbleTimer || 0) - dt);
-
     const m = this.partner;
     if (!m || !this.partnerUnlocked || !this.partnerDef) return;
 
@@ -4055,7 +4103,8 @@ export class ArenaEngine {
       e.lungeTimer = Math.max(0, e.lungeTimer - dt);
       e.soulMarkedTimer = Math.max(0, (e.soulMarkedTimer || 0) - dt);
 
-      const statusRes = tickStatuses(e, dt, p.atk);
+      const dotBasePower = Math.max(p.atk || 10, p.int || 0);
+      const statusRes = tickStatuses(e, dt, dotBasePower);
       let diedFromDot = false;
       for (const dot of statusRes.dotTicks) {
         e.hp -= dot.dmg;
@@ -4214,19 +4263,6 @@ export class ArenaEngine {
       e.facingY = dy;
       e.flip = (dx - dy) < 0;
 
-      for (let j = i - 1; j >= 0; j--) {
-        const o = this.enemies[j];
-        const sx = nx - o.x;
-        const sy = ny - o.y;
-        const sd = Math.hypot(sx, sy);
-        const minSep = Math.min(1.85, Math.max(0.85, (enemyR + getEnemyHitRadius(o)) * 0.62));
-        if (sd > 0.001 && sd < minSep) {
-          const push = (minSep - sd) * 2.2 * dt;
-          nx += (sx / sd) * push;
-          ny += (sy / sd) * push;
-        }
-      }
-
       nx += e.vx * dt;
       ny += e.vy * dt;
       e.vx *= Math.pow(0.0015, dt);
@@ -4301,6 +4337,118 @@ export class ArenaEngine {
             }
           }
         }
+      }
+    }
+
+    // 2-pass hard-circle physical separation so enemies never stack into a single blob
+    const eCount = this.enemies.length;
+    if (eCount > 0) {
+      const bodyRadii = new Float32Array(eCount);
+      for (let i = 0; i < eCount; i++) {
+        const e = this.enemies[i];
+        bodyRadii[i] = Math.max(0.42, Math.min(1.25, getEnemyHitRadius(e) * 0.65));
+      }
+
+      const playerDashing = (p.dashTimer || 0) > 0;
+      const partnerAlive = this.partnerUnlocked && this.partner && this.partner.reviveTimer <= 0;
+
+      for (let pass = 0; pass < 2; pass++) {
+        // Enemy vs Enemy solid body separation (heavier bosses/elites yield less)
+        for (let i = 0; i < eCount; i++) {
+          const a = this.enemies[i];
+          const rA = bodyRadii[i];
+          const heavyA = a.isBoss ? 3 : (a.scale || 1) >= 1.25 ? 2 : 1;
+          for (let j = i + 1; j < eCount; j++) {
+            const b = this.enemies[j];
+            const rB = bodyRadii[j];
+            const minDist = rA + rB;
+            let dx = b.x - a.x;
+            let dy = b.y - a.y;
+            let dist = Math.hypot(dx, dy);
+            if (dist < minDist) {
+              if (dist < 0.001) {
+                const ang = i * 2.39996 + j * 1.17;
+                dx = Math.cos(ang);
+                dy = Math.sin(ang);
+                dist = 1;
+              }
+              const overlap = minDist - dist;
+              const nx = dx / dist;
+              const ny = dy / dist;
+              const heavyB = b.isBoss ? 3 : (b.scale || 1) >= 1.25 ? 2 : 1;
+              const totalHeavy = heavyA + heavyB;
+              const wA = heavyB / totalHeavy;
+              const wB = heavyA / totalHeavy;
+              a.x -= nx * overlap * wA;
+              a.y -= ny * overlap * wA;
+              b.x += nx * overlap * wB;
+              b.y += ny * overlap * wB;
+            }
+          }
+        }
+
+        // Enemy vs Player & Companion body spacing (mobs fan into a melee ring without stacking on hero)
+        for (let i = 0; i < eCount; i++) {
+          const e = this.enemies[i];
+          const rE = bodyRadii[i];
+
+          if (!playerDashing) {
+            const minP = rE + HERO_RADIUS_M;
+            let dx = e.x - p.x;
+            let dy = e.y - p.y;
+            let d = Math.hypot(dx, dy);
+            if (d < minP) {
+              if (d < 0.001) {
+                const ang = i * 2.39996;
+                dx = Math.cos(ang);
+                dy = Math.sin(ang);
+                d = 1;
+              }
+              const push = (minP - d) * 0.85;
+              e.x += (dx / d) * push;
+              e.y += (dy / d) * push;
+            }
+          }
+
+          if (partnerAlive) {
+            const minM = rE + 0.38;
+            let dx = e.x - this.partner.x;
+            let dy = e.y - this.partner.y;
+            let d = Math.hypot(dx, dy);
+            if (d < minM) {
+              if (d < 0.001) {
+                const ang = i * 2.39996 + 0.7;
+                dx = Math.cos(ang);
+                dy = Math.sin(ang);
+                d = 1;
+              }
+              const push = (minM - d) * 0.7;
+              e.x += (dx / d) * push;
+              e.y += (dy / d) * push;
+            }
+          }
+        }
+      }
+
+      // Clamp separated positions against arena obstacles & safe zone
+      for (let i = 0; i < eCount; i++) {
+        const e = this.enemies[i];
+        let ex = e.x;
+        let ey = e.y;
+        if (safeZone) {
+          const dxSz = ex - safeZone.x;
+          const dySz = ey - safeZone.y;
+          const distSz = Math.hypot(dxSz, dySz);
+          if (distSz < safeZone.radius) {
+            const dirX = distSz > 0.001 ? dxSz / distSz : 1;
+            const dirY = distSz > 0.001 ? dySz / distSz : 0;
+            ex = safeZone.x + dirX * safeZone.radius;
+            ey = safeZone.y + dirY * safeZone.radius;
+          }
+        }
+        const safe = this._resolveObstacles(ex, ey, Math.min(0.65, bodyRadii[i] * 0.85));
+        e.x = safe.x;
+        e.y = safe.y;
       }
     }
   }
@@ -4456,18 +4604,20 @@ export class ArenaEngine {
         this.lightnings.push({ x1: bx, y1: by, x2: bx, y2: by, skyBolt: true, life: 0.16 });
         this._spawnRing(bx, by, 0.72, '#38bdf8', 0.18);
         this._spawnParticles(bx, by, '#bae6fd', 4);
-      } else if ((z.zoneType === 'miasma' || z.zoneType === 'smoke' || z.zoneType === 'wither' || z.zoneType === 'hallowed' || z.zoneType === 'consecrated') && Math.random() < 0.35) {
+      } else if ((z.zoneType === 'miasma' || z.zoneType === 'smoke' || z.zoneType === 'wither' || z.zoneType === 'hallowed' || z.zoneType === 'consecrated') && Math.random() < 0.35 && this.particles.length < 250) {
         const ang = Math.random() * Math.PI * 2;
         const r = Math.random() * z.radius * 0.85;
         this.particles.push({
           x: z.x + Math.cos(ang) * r,
           y: z.y + Math.sin(ang) * r,
           z: 0.1,
-          vx: (Math.random() - 0.5) * 0.4,
-          vy: (Math.random() - 0.5) * 0.4,
-          vz: z.zoneType === 'consecrated' ? 2.0 : 1.6,
-          color: z.zoneType === 'smoke' ? '#94a3b8' : z.zoneType === 'consecrated' ? '#fde047' : z.color,
-          life: 0.45,
+          vx: (Math.random() - 0.5) * 0.35,
+          vy: (Math.random() - 0.5) * 0.35,
+          vz: z.zoneType === 'consecrated' ? 2.1 : 1.7,
+          color: z.zoneType === 'smoke' ? '#c084fc' : z.zoneType === 'consecrated' ? '#fde047' : z.zoneType === 'wither' ? '#5eead4' : z.color,
+          life: 0.48,
+          maxLife: 0.48,
+          isSparkle: true,
         });
       }
 
@@ -4682,11 +4832,14 @@ export class ArenaEngine {
     let ampRawDmg = rawDmg;
     if (isPlayer && (e.markedTimer || 0) > 0) ampRawDmg = Math.round(ampRawDmg * 1.25);
     if (isPlayer && (e.hexedTimer || 0) > 0) ampRawDmg = Math.round(ampRawDmg * 1.18);
+    const effPlayer = isPlayer ? this._getEffectivePlayerStats() : null;
+    const ringIdx = this.currentZone?.ringIndex ?? this.currentZone?.mapIndex ?? 1;
     const { dmg, isCrit } = computeDamage({
       rawDmg: ampRawDmg,
       critChance,
-      critDmg: isPlayer ? (this.player?.critDmg || 1.7) : 1.7,
+      critDmg: isPlayer ? (effPlayer?.critDmg || this.player?.critDmg || 1.7) : 1.7,
       targetDef: e.def,
+      attackerLevel: isPlayer ? (this.player?.level || 1) : Math.max(1, (ringIdx - 1) * 3 + 1),
       defDownActive: (e.shredTimer || 0) > 0 || (e.defDownTimer || 0) > 0,
       isCritRoll: Math.random(),
     });
@@ -4712,7 +4865,7 @@ export class ArenaEngine {
       this.hitStopTimer = Math.max(this.hitStopTimer, 0.036);
     }
     if (isPlayer && this.player.resourceState) {
-      applyHitResourceGain(this.player.resourceState, 0.35, this.player.rageGainMult || 1.0);
+      applyHitResourceGain(this.player.resourceState, 0.52, effPlayer?.rageGainMult || this.player.rageGainMult || 1.0);
       // Ranger Hunting Pace: crits refund +6 Focus
       if (isCrit && this.player.activeBuffs.pace > 0 && this.classId === 'ranger') {
         const gained = applySkillResource(this.player.resourceState, { focusGain: 6 }).gained;
@@ -4976,12 +5129,13 @@ export class ArenaEngine {
       }
     }
     if (killMythic.onKillNovas.length > 0 && this.player) {
-      const effAtk = this._getEffectivePlayerStats().atk || 10;
+      const effKill = this._getEffectivePlayerStats();
+      const effPower = Math.max(effKill.atk || 10, effKill.int || 0);
       for (const nova of killMythic.onKillNovas) {
         const healAmt = Math.max(2, Math.round(this.player.maxHp * nova.healPct));
         this.player.hp = Math.min(this.player.maxHp, this.player.hp + healAmt);
         this._spawnRing(e.x, e.y, nova.radius, '#f43f5e', 0.34);
-        const nDmg = Math.max(4, Math.round(effAtk * nova.atkMult));
+        const nDmg = Math.max(4, Math.round(effPower * nova.atkMult));
         for (let j = this.enemies.length - 1; j >= 0; j--) {
           const foe = this.enemies[j];
           if (foe && foe.hp > 0 && Math.hypot(foe.x - e.x, foe.y - e.y) <= nova.radius + getEnemyHitRadius(foe)) {
@@ -5083,8 +5237,11 @@ export class ArenaEngine {
 
   _damageAlly(target, rawDmg, kbX, kbY, customTag = null, attacker = null) {
     if (target === this.player) {
-      const effDef = this._getEffectivePlayerStats().def;
-      const mit = resolvePlayerMitigation(target, rawDmg, effDef, Math.random());
+      const effStats = this._getEffectivePlayerStats();
+      const attackerRing = attacker?.currentRingIndex ?? this.currentZone?.ringIndex ?? this.currentZone?.mapIndex ?? 1;
+      const attackerLevel = attacker?.level || Math.max(1, (attackerRing - 1) * 3 + 1);
+      const mitTarget = { ...target, dodge: effStats.dodge, dodgeCap: effStats.dodgeCap };
+      const mit = resolvePlayerMitigation(mitTarget, rawDmg, effStats.def, Math.random(), attackerLevel);
       if (mit.blocked) {
         if (mit.tag === 'IMMUNE') {
           this._addFloatText(target.x, target.y - 0.8, 'IMMUNE', '#fde047');
@@ -5749,16 +5906,20 @@ export class ArenaEngine {
   }
 
   _spawnParticles(x, y, color, count) {
-    for (let i = 0; i < count; i++) {
+    const budget = Math.max(0, 260 - this.particles.length);
+    const n = Math.min(count, budget);
+    for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       const spd = 1.2 + Math.random() * 2.8;
+      const life = 0.32 + Math.random() * 0.2;
       this.particles.push({
         x, y, z: 0.25,
         vx: Math.cos(a) * spd,
         vy: Math.sin(a) * spd,
         vz: 2.5 + Math.random() * 2.5,
         color,
-        life: 0.32 + Math.random() * 0.2,
+        life,
+        maxLife: life,
       });
     }
   }

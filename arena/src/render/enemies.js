@@ -27,68 +27,125 @@ import warlordBackUrl from '../../assets/sprites/enemies/warlord_back.png';
 import warlordLeftUrl from '../../assets/sprites/enemies/warlord_left.png';
 import warlordRightUrl from '../../assets/sprites/enemies/warlord_right.png';
 import tsMageUrl from '../../assets/sprites/enemies/mage.png';
+import tsMageStrip4Url from '../../assets/sprites/enemies/mage_strip4.png';
 import tsWolfUrl from '../../assets/sprites/enemies/wolf.png';
+import tsWolfStrip4Url from '../../assets/sprites/enemies/wolf_strip4.png';
 import boarUrl from '../../assets/sprites/enemies/boar.png';
+import boarStrip4Url from '../../assets/sprites/enemies/boar_strip4.png';
 import beeUrl from '../../assets/sprites/enemies/bee.png';
 import scavengerUrl from '../../assets/sprites/enemies/scavenger.png';
+import scavengerStrip4Url from '../../assets/sprites/enemies/scavenger_strip4.png';
 import hellHoundUrl from '../../assets/sprites/enemies/hell_hound.png';
+import hellHoundStrip4Url from '../../assets/sprites/enemies/hell_hound_strip4.png';
 import demonicSlugUrl from '../../assets/sprites/enemies/demonic_slug.png';
 import hopperCorruptUrl from '../../assets/sprites/enemies/hopper_corrupt.png';
+import hopperCorruptStrip4Url from '../../assets/sprites/enemies/hopper_corrupt_strip4.png';
 import zombieUrl from '../../assets/sprites/enemies/zombie.png';
+import zombieStrip4Url from '../../assets/sprites/enemies/zombie_strip4.png';
 import armoredMinionUrl from '../../assets/sprites/enemies/armored_minion.png';
+import armoredMinionStrip4Url from '../../assets/sprites/enemies/armored_minion_strip4.png';
 import goblinUrl from '../../assets/sprites/enemies/goblin.png';
+import goblinStrip4Url from '../../assets/sprites/enemies/goblin_strip4.png';
 import packLeaderUrl from '../../assets/sprites/enemies/pack_leader.png';
+import packLeaderStrip4Url from '../../assets/sprites/enemies/pack_leader_strip4.png';
 import priestUrl from '../../assets/sprites/enemies/priest.png';
+import priestStrip4Url from '../../assets/sprites/enemies/priest_strip4.png';
 import bruteUrl from '../../assets/sprites/enemies/brute.png';
+import bruteStrip4Url from '../../assets/sprites/enemies/brute_strip4.png';
 import doomKnightUrl from '../../assets/sprites/enemies/doom_knight.png';
+import doomKnightStrip4Url from '../../assets/sprites/enemies/doom_knight_strip4.png';
 import abyssalMageUrl from '../../assets/sprites/enemies/abyssal_mage.png';
+import abyssalMageStrip4Url from '../../assets/sprites/enemies/abyssal_mage_strip4.png';
 import pitBruteUrl from '../../assets/sprites/enemies/pit_brute.png';
+import pitBruteStrip4Url from '../../assets/sprites/enemies/pit_brute_strip4.png';
 import bossMonarchUrl from '../../assets/sprites/enemies/boss_monarch.png';
+import bossMonarchStrip4Url from '../../assets/sprites/enemies/boss_monarch_strip4.png';
 import golemUrl from '../../assets/sprites/enemies/golem.png';
+import golemStrip4Url from '../../assets/sprites/enemies/golem_strip4.png';
 import wraithUrl from '../../assets/sprites/enemies/wraith.png';
 import beeCorruptUrl from '../../assets/sprites/enemies/bee_corrupt.webp';
 import beeCorrupt2Url from '../../assets/sprites/enemies/bee_corrupt2.webp';
 import beeMorphUrl from '../../assets/sprites/enemies/bee_morph.webp';
 import boarCorruptUrl from '../../assets/sprites/enemies/boar_corrupt.webp';
+import boarCorruptStrip4Url from '../../assets/sprites/enemies/boar_corrupt_strip4.png';
 import boarMorphUrl from '../../assets/sprites/enemies/boar_morph.webp';
+import boarMorphStrip4Url from '../../assets/sprites/enemies/boar_morph_strip4.png';
 import bruteCorruptUrl from '../../assets/sprites/enemies/brute_corrupt.webp';
+import bruteCorruptStrip4Url from '../../assets/sprites/enemies/brute_corrupt_strip4.png';
 import bruteBlightUrl from '../../assets/sprites/enemies/brute_blight.webp';
+import bruteBlightStrip4Url from '../../assets/sprites/enemies/brute_blight_strip4.png';
 import bruteIceUrl from '../../assets/sprites/enemies/brute_ice.webp';
+import bruteIceStrip4Url from '../../assets/sprites/enemies/brute_ice_strip4.png';
 import monarchCorruptUrl from '../../assets/sprites/enemies/monarch_corrupt.webp';
+import monarchCorruptStrip4Url from '../../assets/sprites/enemies/monarch_corrupt_strip4.png';
 import monarchBlightUrl from '../../assets/sprites/enemies/monarch_blight.webp';
+import monarchBlightStrip4Url from '../../assets/sprites/enemies/monarch_blight_strip4.png';
 import monarchIceUrl from '../../assets/sprites/enemies/monarch_ice.webp';
+import monarchIceStrip4Url from '../../assets/sprites/enemies/monarch_ice_strip4.png';
 import doomKnightCorruptUrl from '../../assets/sprites/enemies/doom_knight_corrupt.webp';
+import doomKnightCorruptStrip4Url from '../../assets/sprites/enemies/doom_knight_corrupt_strip4.png';
 import hellHoundCorruptUrl from '../../assets/sprites/enemies/hell_hound_corrupt.webp';
+import hellHoundCorruptStrip4Url from '../../assets/sprites/enemies/hell_hound_corrupt_strip4.png';
 import hellHoundCorrupt2Url from '../../assets/sprites/enemies/hell_hound_corrupt2.webp';
+import hellHoundCorrupt2Strip4Url from '../../assets/sprites/enemies/hell_hound_corrupt2_strip4.png';
 import hellHoundMorphUrl from '../../assets/sprites/enemies/hell_hound_morph.webp';
+import hellHoundMorphStrip4Url from '../../assets/sprites/enemies/hell_hound_morph_strip4.png';
 import packLeaderCorruptUrl from '../../assets/sprites/enemies/pack_leader_corrupt.webp';
+import packLeaderCorruptStrip4Url from '../../assets/sprites/enemies/pack_leader_corrupt_strip4.png';
 import priestCorruptUrl from '../../assets/sprites/enemies/priest_corrupt.webp';
+import priestCorruptStrip4Url from '../../assets/sprites/enemies/priest_corrupt_strip4.png';
 import priestCorrupt2Url from '../../assets/sprites/enemies/priest_corrupt2.webp';
+import priestCorrupt2Strip4Url from '../../assets/sprites/enemies/priest_corrupt2_strip4.png';
 import priestCorrupt3Url from '../../assets/sprites/enemies/priest_corrupt3.webp';
+import priestCorrupt3Strip4Url from '../../assets/sprites/enemies/priest_corrupt3_strip4.png';
 import priestMorphUrl from '../../assets/sprites/enemies/priest_morph.webp';
+import priestMorphStrip4Url from '../../assets/sprites/enemies/priest_morph_strip4.png';
 import wolfCorruptUrl from '../../assets/sprites/enemies/wolf_corrupt.webp';
+import wolfCorruptStrip4Url from '../../assets/sprites/enemies/wolf_corrupt_strip4.png';
 import wolfCorrupt2Url from '../../assets/sprites/enemies/wolf_corrupt2.webp';
+import wolfCorrupt2Strip4Url from '../../assets/sprites/enemies/wolf_corrupt2_strip4.png';
 import wolfMorphUrl from '../../assets/sprites/enemies/wolf_morph.webp';
+import wolfMorphStrip4Url from '../../assets/sprites/enemies/wolf_morph_strip4.png';
 import zombieCorruptUrl from '../../assets/sprites/enemies/zombie_corrupt.webp';
+import zombieCorruptStrip4Url from '../../assets/sprites/enemies/zombie_corrupt_strip4.png';
 import zombieBlightUrl from '../../assets/sprites/enemies/zombie_blight.webp';
+import zombieBlightStrip4Url from '../../assets/sprites/enemies/zombie_blight_strip4.png';
 import zombieIceUrl from '../../assets/sprites/enemies/zombie_ice.webp';
+import zombieIceStrip4Url from '../../assets/sprites/enemies/zombie_ice_strip4.png';
 import zombieCorrupt2Url from '../../assets/sprites/enemies/zombie_corrupt2.webp';
+import zombieCorrupt2Strip4Url from '../../assets/sprites/enemies/zombie_corrupt2_strip4.png';
 import pigBeltedUrl from '../../assets/sprites/enemies/pig_belted.webp';
+import pigBeltedStrip4Url from '../../assets/sprites/enemies/pig_belted_strip4.png';
 import pigBeltedBruisedUrl from '../../assets/sprites/enemies/pig_belted_bruised.webp';
+import pigBeltedBruisedStrip4Url from '../../assets/sprites/enemies/pig_belted_bruised_strip4.png';
 import pigBeltedCorruptUrl from '../../assets/sprites/enemies/pig_belted_corrupt.webp';
+import pigBeltedCorruptStrip4Url from '../../assets/sprites/enemies/pig_belted_corrupt_strip4.png';
 import pigBeltedCorrupt2Url from '../../assets/sprites/enemies/pig_belted_corrupt2.webp';
+import pigBeltedCorrupt2Strip4Url from '../../assets/sprites/enemies/pig_belted_corrupt2_strip4.png';
 import pigSpottedUrl from '../../assets/sprites/enemies/pig_spotted.webp';
+import pigSpottedStrip4Url from '../../assets/sprites/enemies/pig_spotted_strip4.png';
 import pigSpottedBruisedUrl from '../../assets/sprites/enemies/pig_spotted_bruised.webp';
+import pigSpottedBruisedStrip4Url from '../../assets/sprites/enemies/pig_spotted_bruised_strip4.png';
 import pigSpottedCorruptUrl from '../../assets/sprites/enemies/pig_spotted_corrupt.webp';
+import pigSpottedCorruptStrip4Url from '../../assets/sprites/enemies/pig_spotted_corrupt_strip4.png';
 import pigSpottedCorrupt2Url from '../../assets/sprites/enemies/pig_spotted_corrupt2.webp';
+import pigSpottedCorrupt2Strip4Url from '../../assets/sprites/enemies/pig_spotted_corrupt2_strip4.png';
 import pigSproutUrl from '../../assets/sprites/enemies/pig_sprout.webp';
+import pigSproutStrip4Url from '../../assets/sprites/enemies/pig_sprout_strip4.png';
 import pigSproutBruisedUrl from '../../assets/sprites/enemies/pig_sprout_bruised.webp';
+import pigSproutBruisedStrip4Url from '../../assets/sprites/enemies/pig_sprout_bruised_strip4.png';
 import pigSproutCorruptUrl from '../../assets/sprites/enemies/pig_sprout_corrupt.webp';
+import pigSproutCorruptStrip4Url from '../../assets/sprites/enemies/pig_sprout_corrupt_strip4.png';
 import pigSproutCorrupt2Url from '../../assets/sprites/enemies/pig_sprout_corrupt2.webp';
+import pigSproutCorrupt2Strip4Url from '../../assets/sprites/enemies/pig_sprout_corrupt2_strip4.png';
 import pigTeacupUrl from '../../assets/sprites/enemies/pig_teacup.webp';
+import pigTeacupStrip4Url from '../../assets/sprites/enemies/pig_teacup_strip4.png';
 import pigTeacupBruisedUrl from '../../assets/sprites/enemies/pig_teacup_bruised.webp';
+import pigTeacupBruisedStrip4Url from '../../assets/sprites/enemies/pig_teacup_bruised_strip4.png';
 import pigTeacupCorruptUrl from '../../assets/sprites/enemies/pig_teacup_corrupt.webp';
+import pigTeacupCorruptStrip4Url from '../../assets/sprites/enemies/pig_teacup_corrupt_strip4.png';
 import pigTeacupCorrupt2Url from '../../assets/sprites/enemies/pig_teacup_corrupt2.webp';
+import pigTeacupCorrupt2Strip4Url from '../../assets/sprites/enemies/pig_teacup_corrupt2_strip4.png';
 
 const OUTLINE = '#1b141a';
 
@@ -725,6 +782,102 @@ const TOWERSHIT_SPRITE_URLS = Object.freeze({
   ts_wolf: Object.freeze({ directional: false, url: tsWolfUrl }),
 });
 
+/**
+ * 4-frame horizontal animation strips (`[0: idle, 1: strideA, 2: strideB, 3: attack]`).
+ * Registering any enemy spriteKey here automatically enables 4-frame walk/strike playback,
+ * single-frame hitbox sizing, white hit-flash slicing, elemental tint slicing, and frame-0 thumbnails.
+ */
+const ENEMY_STRIP4_URLS = Object.freeze({
+  scavenger: scavengerStrip4Url,
+  hopper: hopperCorruptStrip4Url,
+  hopper_corrupt: hopperCorruptStrip4Url,
+  boar: boarStrip4Url,
+  zombie: zombieStrip4Url,
+  wolf: tsWolfStrip4Url,
+  ts_wolf: tsWolfStrip4Url,
+  armored_minion: armoredMinionStrip4Url,
+  priest: priestStrip4Url,
+  pack_leader: packLeaderStrip4Url,
+  hell_hound: hellHoundStrip4Url,
+  brute: bruteStrip4Url,
+  doom_knight: doomKnightStrip4Url,
+  pit_brute: pitBruteStrip4Url,
+  boss_monarch: bossMonarchStrip4Url,
+  abyssal_mage: abyssalMageStrip4Url,
+  ts_mage: tsMageStrip4Url,
+  goblin: goblinStrip4Url,
+  golem: golemStrip4Url,
+  boar_corrupt: boarCorruptStrip4Url,
+  boar_morph: boarMorphStrip4Url,
+  wolf_corrupt: wolfCorruptStrip4Url,
+  wolf_corrupt2: wolfCorrupt2Strip4Url,
+  zombie_corrupt: zombieCorruptStrip4Url,
+  zombie_blight: zombieBlightStrip4Url,
+  zombie_ice: zombieIceStrip4Url,
+  zombie_corrupt2: zombieCorrupt2Strip4Url,
+  hell_hound_corrupt: hellHoundCorruptStrip4Url,
+  hell_hound_morph: hellHoundMorphStrip4Url,
+  hell_hound_corrupt2: hellHoundCorrupt2Strip4Url,
+  wolf_morph: wolfMorphStrip4Url,
+  pack_leader_corrupt: packLeaderCorruptStrip4Url,
+  brute_corrupt: bruteCorruptStrip4Url,
+  brute_blight: bruteBlightStrip4Url,
+  brute_ice: bruteIceStrip4Url,
+  doom_knight_corrupt: doomKnightCorruptStrip4Url,
+  priest_corrupt: priestCorruptStrip4Url,
+  priest_morph: priestMorphStrip4Url,
+  priest_corrupt2: priestCorrupt2Strip4Url,
+  priest_corrupt3: priestCorrupt3Strip4Url,
+  monarch_corrupt: monarchCorruptStrip4Url,
+  monarch_blight: monarchBlightStrip4Url,
+  monarch_ice: monarchIceStrip4Url,
+  pig_belted: pigBeltedStrip4Url,
+  pig_belted_bruised: pigBeltedBruisedStrip4Url,
+  pig_belted_corrupt: pigBeltedCorruptStrip4Url,
+  pig_belted_corrupt2: pigBeltedCorrupt2Strip4Url,
+  pig_spotted: pigSpottedStrip4Url,
+  pig_spotted_bruised: pigSpottedBruisedStrip4Url,
+  pig_spotted_corrupt: pigSpottedCorruptStrip4Url,
+  pig_spotted_corrupt2: pigSpottedCorrupt2Strip4Url,
+  pig_sprout: pigSproutStrip4Url,
+  pig_sprout_bruised: pigSproutBruisedStrip4Url,
+  pig_sprout_corrupt: pigSproutCorruptStrip4Url,
+  pig_sprout_corrupt2: pigSproutCorrupt2Strip4Url,
+  pig_teacup: pigTeacupStrip4Url,
+  pig_teacup_bruised: pigTeacupBruisedStrip4Url,
+  pig_teacup_corrupt: pigTeacupCorruptStrip4Url,
+  pig_teacup_corrupt2: pigTeacupCorrupt2Strip4Url,
+});
+
+const STRIP4_WALK_CYCLE = Object.freeze([0, 1, 0, 2]);
+
+function attachStripMeta(spec) {
+  if (!spec) return null;
+  const stripUrl = ENEMY_STRIP4_URLS[spec.spriteKey];
+  if (stripUrl) {
+    return {
+      ...spec,
+      cacheKey: `${spec.cacheKey}:strip4`,
+      url: stripUrl,
+      frames: 4,
+    };
+  }
+  return { ...spec, frames: 1 };
+}
+
+function resolveEnemyStrip4Frame(pose, enemy) {
+  if (pose.state === 'strike' || pose.state === 'cast' || (enemy?.lungeTimer || 0) > 0) {
+    return 3;
+  }
+  if (pose.state === 'windup') {
+    return 2;
+  }
+  if (pose.state === 'walk' || pose.state === 'dash') {
+    return STRIP4_WALK_CYCLE[(pose.strideStep || 0) & 3];
+  }
+  return 0;
+}
+
 const externalSpriteCache = new Map();
 const pendingThumbDraws = new Map();
 
@@ -925,52 +1078,52 @@ function resolveExternalSprite(norm, enemy) {
           view = screenDy >= 0 ? 'front' : 'back';
         }
       }
-      return {
+      return attachStripMeta({
         cacheKey: `${tsKey}:${view}`,
         url: spec.views[view],
         useFlip: false,
         spriteKey: tsKey,
         tintVariant,
-      };
+      });
     }
-    return {
+    return attachStripMeta({
       cacheKey: tsKey,
       url: spec.url,
       useFlip: true,
       spriteKey: tsKey,
       tintVariant,
-    };
+    });
   }
 
   // Stage-evolved bespoke overrides
   if ((norm.archetype === 'slime' || norm.archetype === 'mint_gel') && (norm.stageIdx >= 3 || norm.spriteKey === 'demonic_slug')) {
-    return {
+    return attachStripMeta({
       cacheKey: 'demonic_slug',
       url: ENEMY_SPRITE_URLS.demonic_slug,
       useFlip: true,
       spriteKey: 'demonic_slug',
       tintVariant: 'base',
-    };
+    });
   }
   if (norm.archetype === 'scavenger' && (norm.stageIdx >= 3 || norm.spriteKey === 'hell_hound')) {
-    return {
+    return attachStripMeta({
       cacheKey: 'hell_hound',
       url: ENEMY_SPRITE_URLS.hell_hound,
       useFlip: true,
       spriteKey: 'hell_hound',
       tintVariant: 'base',
-    };
+    });
   }
 
   const map1Key = resolveMap1SpriteKey(norm);
   if (map1Key && MAP1_SPRITE_URLS[map1Key]) {
-    return {
+    return attachStripMeta({
       cacheKey: map1Key,
       url: MAP1_SPRITE_URLS[map1Key],
       useFlip: true,
       spriteKey: map1Key,
       tintVariant: resolveTintVariant(map1Key, norm),
-    };
+    });
   }
 
   const enemyKey = ENEMY_SPRITE_URLS[norm.spriteKey]
@@ -982,13 +1135,13 @@ function resolveExternalSprite(norm, enemy) {
         : null;
 
   if (enemyKey && ENEMY_SPRITE_URLS[enemyKey]) {
-    return {
+    return attachStripMeta({
       cacheKey: enemyKey,
       url: ENEMY_SPRITE_URLS[enemyKey],
       useFlip: true,
       spriteKey: enemyKey,
       tintVariant: resolveTintVariant(enemyKey, norm),
-    };
+    });
   }
 
   return null;
@@ -1828,7 +1981,9 @@ export function getEnemyScreenHitbox(enemy, groundX, groundY, time = 0) {
 
   let drawW;
   if (extEntry?.img?.naturalWidth && extEntry?.img?.naturalHeight) {
-    const aspect = extEntry.img.naturalWidth / Math.max(1, extEntry.img.naturalHeight);
+    const frames = Math.max(1, extSpec?.frames || 1);
+    const frameW = extEntry.img.naturalWidth / frames;
+    const aspect = frameW / Math.max(1, extEntry.img.naturalHeight);
     drawW = Math.max(20, Math.round(renderHeightPx * aspect));
   } else {
     const fallbackAspect = norm.isBoss || WIDE_ENEMY_KEYS.has(norm.spriteKey) || COMPACT_ENEMY_KEYS.has(norm.spriteKey)
@@ -1907,7 +2062,10 @@ export function drawCompositeEnemy(ctx, enemy, sx, sy, time = 0, options = {}) {
   ctx.save();
   if (extEntry) {
     const { img, flashCanvas } = extEntry;
-    const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+    const frames = Math.max(1, extSpec?.frames || 1);
+    const frameW = frames > 1 ? img.naturalWidth / frames : img.naturalWidth;
+    const frameH = Math.max(1, img.naturalHeight);
+    const aspect = frameW / frameH;
     const drawH = renderHeightPx;
     const drawW = Math.max(12, Math.round(drawH * aspect));
 
@@ -1940,7 +2098,23 @@ export function drawCompositeEnemy(ctx, enemy, sx, sy, time = 0, options = {}) {
       ? getTintedExternalCanvas(extEntry, extSpec.tintVariant)
       : img;
     const srcImg = pal.isFlash && flashCanvas ? flashCanvas : (tinted || img);
-    ctx.drawImage(srcImg, Math.round(-drawW / 2), Math.round(-drawH), drawW, drawH);
+    if (frames > 1) {
+      const frameIdx = resolveEnemyStrip4Frame(pose, enemy);
+      const sx = Math.round(frameIdx * frameW);
+      ctx.drawImage(
+        srcImg,
+        sx,
+        0,
+        Math.round(frameW),
+        frameH,
+        Math.round(-drawW / 2),
+        Math.round(-drawH),
+        drawW,
+        drawH
+      );
+    } else {
+      ctx.drawImage(srcImg, Math.round(-drawW / 2), Math.round(-drawH), drawW, drawH);
+    }
     drawStatusEffects(ctx, u, enemy, renderHeightPx, time);
   } else {
     ctx.translate(groundX, Math.round(groundY - pose.hop - zHeight + pose.bodyOy));

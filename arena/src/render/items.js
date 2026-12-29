@@ -7,7 +7,487 @@
 import { RARITIES } from '../gear.js';
 import { RENDER_SCALE } from './renderScale.js';
 
+// Existing 24 pixel-art weapon/gear PNGs (reused from hero equipment layer)
+import amuletPendantPng from '../../assets/sprites/weapons/amulet_pendant.png';
+import axeHandaxePng from '../../assets/sprites/weapons/axe_handaxe.png';
+import bowLongbowPng from '../../assets/sprites/weapons/bow_longbow.png';
+import chestMantlePng from '../../assets/sprites/weapons/chest_mantle.png';
+import chestPlatePng from '../../assets/sprites/weapons/chest_plate.png';
+import chestRobePng from '../../assets/sprites/weapons/chest_robe.png';
+import chestShadowPng from '../../assets/sprites/weapons/chest_shadow.png';
+import daggerCrimsonPng from '../../assets/sprites/weapons/dagger_crimson.png';
+import daggerVenomPng from '../../assets/sprites/weapons/dagger_venom.png';
+import focusOrbPng from '../../assets/sprites/weapons/focus_orb.png';
+import grimoireTomePng from '../../assets/sprites/weapons/grimoire_tome.png';
+import helmBeretPng from '../../assets/sprites/weapons/helm_beret.png';
+import helmBonePng from '../../assets/sprites/weapons/helm_bone.png';
+import helmCrownPng from '../../assets/sprites/weapons/helm_crown.png';
+import helmIronPng from '../../assets/sprites/weapons/helm_iron.png';
+import maceSunmacePng from '../../assets/sprites/weapons/mace_sunmace.png';
+import quiverEmeraldPng from '../../assets/sprites/weapons/quiver_emerald.png';
+import relicHolyPng from '../../assets/sprites/weapons/relic_holy.png';
+import shieldAegisPng from '../../assets/sprites/weapons/shield_aegis.png';
+import shieldBucklerPng from '../../assets/sprites/weapons/shield_buckler.png';
+import spearTemplarPng from '../../assets/sprites/weapons/spear_templar.png';
+import staffEldritchPng from '../../assets/sprites/weapons/staff_eldritch.png';
+import swordBroadswordPng from '../../assets/sprites/weapons/sword_broadsword.png';
+import wandOakwoodPng from '../../assets/sprites/weapons/wand_oakwood.png';
+
+// 24 bespoke pixel-art item PNGs (consumables, salvage materials, gloves, boots, scepter, sapphire tear, mythic pack 1)
+import consRedPotionPng from '../../assets/sprites/items/cons_red_potion.png';
+import consCrimsonDraughtPng from '../../assets/sprites/items/cons_crimson_draught.png';
+import consBlueElixirPng from '../../assets/sprites/items/cons_blue_elixir.png';
+import consWaystoneScrollPng from '../../assets/sprites/items/cons_waystone_scroll.png';
+import matIronScrapPng from '../../assets/sprites/items/mat_iron_scrap.png';
+import matTemperedIngotPng from '../../assets/sprites/items/mat_tempered_ingot.png';
+import matMithrilBilletPng from '../../assets/sprites/items/mat_mithril_billet.png';
+import matAdamantiteCorePng from '../../assets/sprites/items/mat_adamantite_core.png';
+import matAshwoodSplinterPng from '../../assets/sprites/items/mat_ashwood_splinter.png';
+import matRunicReagentPng from '../../assets/sprites/items/mat_runic_reagent.png';
+import matAstralEssencePng from '../../assets/sprites/items/mat_astral_essence.png';
+import matVoidheartCrystalPng from '../../assets/sprites/items/mat_voidheart_crystal.png';
+import glovesSteelPng from '../../assets/sprites/items/gloves_steel.png';
+import glovesBracersPng from '../../assets/sprites/items/gloves_bracers.png';
+import glovesSpellwrapsPng from '../../assets/sprites/items/gloves_spellwraps.png';
+import wpnHolyScepterPng from '../../assets/sprites/items/wpn_holy_scepter.png';
+import bootsIronPng from '../../assets/sprites/items/boots_iron.png';
+import bootsZephyrPng from '../../assets/sprites/items/boots_zephyr.png';
+import bootsShadowPng from '../../assets/sprites/items/boots_shadow.png';
+import amuletSapphirePng from '../../assets/sprites/items/amulet_sapphire.png';
+import mythicAegisUndyingPng from '../../assets/sprites/items/mythic_aegis_undying.png';
+import mythicCrownFrostwardPng from '../../assets/sprites/items/mythic_crown_frostward.png';
+import mythicSignetPlaguewardPng from '../../assets/sprites/items/mythic_signet_plagueward.png';
+import mythicCinderheartCuirassPng from '../../assets/sprites/items/mythic_cinderheart_cuirass.png';
+
+// 24 bespoke pixel-art item PNGs (Batch 2: remaining 6 Mythics, Soulstone Amulet, Tempered Broadsword, 4 Sets)
+import mythicGauntletsBloodlustPng from '../../assets/sprites/items/mythic_gauntlets_bloodlust.png';
+import mythicStormcallerCrestPng from '../../assets/sprites/items/mythic_stormcaller_crest.png';
+import mythicReaperExecutionerPng from '../../assets/sprites/items/mythic_reaper_executioner.png';
+import mythicSoulreaverGraspPng from '../../assets/sprites/items/mythic_soulreaver_grasp.png';
+import mythicZephyrStridersPng from '../../assets/sprites/items/mythic_zephyr_striders.png';
+import mythicChronoweavePendantPng from '../../assets/sprites/items/mythic_chronoweave_pendant.png';
+import amuletSoulstonePng from '../../assets/sprites/items/amulet_soulstone.png';
+import wpnTemperedBroadswordPng from '../../assets/sprites/items/wpn_tempered_broadsword.png';
+import setAstralHelmPng from '../../assets/sprites/items/set_astral_helm.png';
+import setAstralChestPng from '../../assets/sprites/items/set_astral_chest.png';
+import setAstralGlovesPng from '../../assets/sprites/items/set_astral_gloves.png';
+import setAstralAmuletPng from '../../assets/sprites/items/set_astral_amulet.png';
+import setOssuaryHelmPng from '../../assets/sprites/items/set_ossuary_helm.png';
+import setOssuaryChestPng from '../../assets/sprites/items/set_ossuary_chest.png';
+import setOssuaryGlovesPng from '../../assets/sprites/items/set_ossuary_gloves.png';
+import setOssuaryBootsPng from '../../assets/sprites/items/set_ossuary_boots.png';
+import setMarrowHelmPng from '../../assets/sprites/items/set_marrow_helm.png';
+import setMarrowChestPng from '../../assets/sprites/items/set_marrow_chest.png';
+import setMarrowGlovesPng from '../../assets/sprites/items/set_marrow_gloves.png';
+import setMarrowBootsPng from '../../assets/sprites/items/set_marrow_boots.png';
+import setTitanHelmPng from '../../assets/sprites/items/set_titan_helm.png';
+import setTitanChestPng from '../../assets/sprites/items/set_titan_chest.png';
+import setTitanGlovesPng from '../../assets/sprites/items/set_titan_gloves.png';
+import setTitanBootsPng from '../../assets/sprites/items/set_titan_boots.png';
+
+// 20 bespoke pixel-art item PNGs (Batch 3: 5 complete Class Sets)
+import setBloodreaverHelmPng from '../../assets/sprites/items/set_bloodreaver_helm.png';
+import setBloodreaverChestPng from '../../assets/sprites/items/set_bloodreaver_chest.png';
+import setBloodreaverGlovesPng from '../../assets/sprites/items/set_bloodreaver_gloves.png';
+import setBloodreaverBootsPng from '../../assets/sprites/items/set_bloodreaver_boots.png';
+import setAlphasHelmPng from '../../assets/sprites/items/set_alphas_helm.png';
+import setAlphasChestPng from '../../assets/sprites/items/set_alphas_chest.png';
+import setAlphasGlovesPng from '../../assets/sprites/items/set_alphas_gloves.png';
+import setAlphasBootsPng from '../../assets/sprites/items/set_alphas_boots.png';
+import setTempestHelmPng from '../../assets/sprites/items/set_tempest_helm.png';
+import setTempestChestPng from '../../assets/sprites/items/set_tempest_chest.png';
+import setTempestGlovesPng from '../../assets/sprites/items/set_tempest_gloves.png';
+import setTempestBootsPng from '../../assets/sprites/items/set_tempest_boots.png';
+import setCovenHelmPng from '../../assets/sprites/items/set_coven_helm.png';
+import setCovenChestPng from '../../assets/sprites/items/set_coven_chest.png';
+import setCovenGlovesPng from '../../assets/sprites/items/set_coven_gloves.png';
+import setCovenBootsPng from '../../assets/sprites/items/set_coven_boots.png';
+import setStormweaverHelmPng from '../../assets/sprites/items/set_stormweaver_helm.png';
+import setStormweaverChestPng from '../../assets/sprites/items/set_stormweaver_chest.png';
+import setStormweaverGlovesPng from '../../assets/sprites/items/set_stormweaver_gloves.png';
+import setStormweaverBootsPng from '../../assets/sprites/items/set_stormweaver_boots.png';
+
 const OUTLINE_DARK = '#141018';
+
+const ITEM_PNG_URLS = Object.freeze({
+  // Existing 24 weapon/gear sprites
+  amulet_pendant: amuletPendantPng,
+  axe_handaxe: axeHandaxePng,
+  bow_longbow: bowLongbowPng,
+  chest_mantle: chestMantlePng,
+  chest_plate: chestPlatePng,
+  chest_robe: chestRobePng,
+  chest_shadow: chestShadowPng,
+  dagger_crimson: daggerCrimsonPng,
+  dagger_venom: daggerVenomPng,
+  focus_orb: focusOrbPng,
+  grimoire_tome: grimoireTomePng,
+  helm_beret: helmBeretPng,
+  helm_bone: helmBonePng,
+  helm_crown: helmCrownPng,
+  helm_iron: helmIronPng,
+  mace_sunmace: maceSunmacePng,
+  quiver_emerald: quiverEmeraldPng,
+  relic_holy: relicHolyPng,
+  shield_aegis: shieldAegisPng,
+  shield_buckler: shieldBucklerPng,
+  spear_templar: spearTemplarPng,
+  staff_eldritch: staffEldritchPng,
+  sword_broadsword: swordBroadswordPng,
+  wand_oakwood: wandOakwoodPng,
+
+  // Bespoke 24 item sprites (Batch 1)
+  cons_red_potion: consRedPotionPng,
+  cons_crimson_draught: consCrimsonDraughtPng,
+  cons_blue_elixir: consBlueElixirPng,
+  cons_waystone_scroll: consWaystoneScrollPng,
+  mat_iron_scrap: matIronScrapPng,
+  mat_tempered_ingot: matTemperedIngotPng,
+  mat_mithril_billet: matMithrilBilletPng,
+  mat_adamantite_core: matAdamantiteCorePng,
+  mat_ashwood_splinter: matAshwoodSplinterPng,
+  mat_runic_reagent: matRunicReagentPng,
+  mat_astral_essence: matAstralEssencePng,
+  mat_voidheart_crystal: matVoidheartCrystalPng,
+  gloves_steel: glovesSteelPng,
+  gloves_bracers: glovesBracersPng,
+  gloves_spellwraps: glovesSpellwrapsPng,
+  wpn_holy_scepter: wpnHolyScepterPng,
+  boots_iron: bootsIronPng,
+  boots_zephyr: bootsZephyrPng,
+  boots_shadow: bootsShadowPng,
+  amulet_sapphire: amuletSapphirePng,
+  mythic_aegis_undying: mythicAegisUndyingPng,
+  mythic_crown_frostward: mythicCrownFrostwardPng,
+  mythic_signet_plagueward: mythicSignetPlaguewardPng,
+  mythic_cinderheart_cuirass: mythicCinderheartCuirassPng,
+
+  // Bespoke 24 item sprites (Batch 2)
+  mythic_gauntlets_bloodlust: mythicGauntletsBloodlustPng,
+  mythic_stormcaller_crest: mythicStormcallerCrestPng,
+  mythic_reaper_executioner: mythicReaperExecutionerPng,
+  mythic_soulreaver_grasp: mythicSoulreaverGraspPng,
+  mythic_zephyr_striders: mythicZephyrStridersPng,
+  mythic_chronoweave_pendant: mythicChronoweavePendantPng,
+  amulet_soulstone: amuletSoulstonePng,
+  wpn_tempered_broadsword: wpnTemperedBroadswordPng,
+  set_astral_helm: setAstralHelmPng,
+  set_astral_chest: setAstralChestPng,
+  set_astral_gloves: setAstralGlovesPng,
+  set_astral_amulet: setAstralAmuletPng,
+  set_ossuary_helm: setOssuaryHelmPng,
+  set_ossuary_chest: setOssuaryChestPng,
+  set_ossuary_gloves: setOssuaryGlovesPng,
+  set_ossuary_boots: setOssuaryBootsPng,
+  set_marrow_helm: setMarrowHelmPng,
+  set_marrow_chest: setMarrowChestPng,
+  set_marrow_gloves: setMarrowGlovesPng,
+  set_marrow_boots: setMarrowBootsPng,
+  set_titan_helm: setTitanHelmPng,
+  set_titan_chest: setTitanChestPng,
+  set_titan_gloves: setTitanGlovesPng,
+  set_titan_boots: setTitanBootsPng,
+
+  // Bespoke 20 item sprites (Batch 3)
+  set_bloodreaver_helm: setBloodreaverHelmPng,
+  set_bloodreaver_chest: setBloodreaverChestPng,
+  set_bloodreaver_gloves: setBloodreaverGlovesPng,
+  set_bloodreaver_boots: setBloodreaverBootsPng,
+  set_alphas_helm: setAlphasHelmPng,
+  set_alphas_chest: setAlphasChestPng,
+  set_alphas_gloves: setAlphasGlovesPng,
+  set_alphas_boots: setAlphasBootsPng,
+  set_tempest_helm: setTempestHelmPng,
+  set_tempest_chest: setTempestChestPng,
+  set_tempest_gloves: setTempestGlovesPng,
+  set_tempest_boots: setTempestBootsPng,
+  set_coven_helm: setCovenHelmPng,
+  set_coven_chest: setCovenChestPng,
+  set_coven_gloves: setCovenGlovesPng,
+  set_coven_boots: setCovenBootsPng,
+  set_stormweaver_helm: setStormweaverHelmPng,
+  set_stormweaver_chest: setStormweaverChestPng,
+  set_stormweaver_gloves: setStormweaverGlovesPng,
+  set_stormweaver_boots: setStormweaverBootsPng,
+});
+
+const MYTHIC_EFFECT_TO_PNG = Object.freeze({
+  aegis_bubble: 'mythic_aegis_undying',
+  frostward: 'mythic_crown_frostward',
+  plagueward: 'mythic_signet_plagueward',
+  emberward: 'mythic_cinderheart_cuirass',
+  bloodlust_surge: 'mythic_gauntlets_bloodlust',
+  storm_crit_arc: 'mythic_stormcaller_crest',
+  culling_strike: 'mythic_reaper_executioner',
+  kill_blood_nova: 'mythic_soulreaver_grasp',
+  dodge_haste_surge: 'mythic_zephyr_striders',
+  kill_cd_shave: 'mythic_chronoweave_pendant',
+});
+
+const SET_SLOT_TO_PNG = Object.freeze({
+  'astral_conduit:Helmet': 'set_astral_helm',
+  'astral_conduit:Chest': 'set_astral_chest',
+  'astral_conduit:Gloves': 'set_astral_gloves',
+  'astral_conduit:Amulet': 'set_astral_amulet',
+  'ossuary_sovereign:Helmet': 'set_ossuary_helm',
+  'ossuary_sovereign:Chest': 'set_ossuary_chest',
+  'ossuary_sovereign:Gloves': 'set_ossuary_gloves',
+  'ossuary_sovereign:Boots': 'set_ossuary_boots',
+  'marrow_harvester:Helmet': 'set_marrow_helm',
+  'marrow_harvester:Chest': 'set_marrow_chest',
+  'marrow_harvester:Gloves': 'set_marrow_gloves',
+  'marrow_harvester:Boots': 'set_marrow_boots',
+  'bulwark_of_the_titan:Helmet': 'set_titan_helm',
+  'bulwark_of_the_titan:Chest': 'set_titan_chest',
+  'bulwark_of_the_titan:Gloves': 'set_titan_gloves',
+  'bulwark_of_the_titan:Boots': 'set_titan_boots',
+  'bloodreavers_fury:Helmet': 'set_bloodreaver_helm',
+  'bloodreavers_fury:Chest': 'set_bloodreaver_chest',
+  'bloodreavers_fury:Gloves': 'set_bloodreaver_gloves',
+  'bloodreavers_fury:Boots': 'set_bloodreaver_boots',
+  'alphas_kin:Helmet': 'set_alphas_helm',
+  'alphas_kin:Chest': 'set_alphas_chest',
+  'alphas_kin:Gloves': 'set_alphas_gloves',
+  'alphas_kin:Boots': 'set_alphas_boots',
+  'tempest_quiver:Helmet': 'set_tempest_helm',
+  'tempest_quiver:Chest': 'set_tempest_chest',
+  'tempest_quiver:Gloves': 'set_tempest_gloves',
+  'tempest_quiver:Boots': 'set_tempest_boots',
+  'coven_of_ruin:Helmet': 'set_coven_helm',
+  'coven_of_ruin:Chest': 'set_coven_chest',
+  'coven_of_ruin:Gloves': 'set_coven_gloves',
+  'coven_of_ruin:Boots': 'set_coven_boots',
+  'stormweavers_regalia:Helmet': 'set_stormweaver_helm',
+  'stormweavers_regalia:Chest': 'set_stormweaver_chest',
+  'stormweavers_regalia:Gloves': 'set_stormweaver_gloves',
+  'stormweavers_regalia:Boots': 'set_stormweaver_boots',
+});
+
+const _pngCache = new Map();
+const _pngIconCache = new Map();
+
+function loadItemPng(artKey) {
+  if (!artKey || !ITEM_PNG_URLS[artKey] || typeof Image === 'undefined') return null;
+  let entry = _pngCache.get(artKey);
+  if (entry) return entry;
+  const img = new Image();
+  entry = { img, loaded: false, failed: false, waiters: [] };
+  img.onload = () => {
+    entry.loaded = true;
+    const list = entry.waiters.splice(0, entry.waiters.length);
+    for (const fn of list) {
+      try { fn(); } catch { /* ignore detached canvas errors */ }
+    }
+  };
+  img.onerror = () => {
+    entry.failed = true;
+    entry.waiters.length = 0;
+  };
+  img.src = ITEM_PNG_URLS[artKey];
+  _pngCache.set(artKey, entry);
+  return entry;
+}
+
+// Preload all item PNGs immediately in browser environments
+if (typeof Image !== 'undefined') {
+  for (const key of Object.keys(ITEM_PNG_URLS)) {
+    loadItemPng(key);
+  }
+}
+
+function hexToRgb(hex) {
+  if (!hex || typeof hex !== 'string' || hex[0] !== '#') return [148, 163, 184];
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+function resolveItemArtSpec(item, resolved) {
+  if (!item) return null;
+  const slot = item.slot || 'MainHand';
+  const subtype = item.subtype || '';
+  const spriteKey = item.spriteKey || item.iconKey || '';
+  const catId = item.catalogId || item.id || '';
+  const name = String(item.name || '').toLowerCase();
+
+  // 1. Bespoke Mythic PNGs (all 10/10 — zero tint, native legendary art)
+  const mythicEffId = item.mythicEffect?.id;
+  if (mythicEffId && MYTHIC_EFFECT_TO_PNG[mythicEffId]) {
+    return { artKey: MYTHIC_EFFECT_TO_PNG[mythicEffId], tintKey: null, recolor: null };
+  }
+
+  // 1b. Bespoke Set Gear PNGs (zero tint — unified custom set art)
+  if (item.setId) {
+    const setKey = `${item.setId}:${slot}`;
+    if (SET_SLOT_TO_PNG[setKey]) {
+      return { artKey: SET_SLOT_TO_PNG[setKey], tintKey: null, recolor: null };
+    }
+  }
+
+  // 2. Consumables (4/4 bespoke)
+  if (catId === 'cons-greater-pot' || name.includes('crimson draught')) {
+    return { artKey: 'cons_crimson_draught', tintKey: null, recolor: null };
+  }
+  if (catId === 'cons-red-pot' || spriteKey === 'item_red_potion' || subtype === 'Potion') {
+    return { artKey: 'cons_red_potion', tintKey: null, recolor: null };
+  }
+  if (catId === 'cons-blue-elixir' || spriteKey === 'item_blue_elixir' || subtype === 'Elixir') {
+    return { artKey: 'cons_blue_elixir', tintKey: null, recolor: null };
+  }
+  if (catId === 'cons-town-scroll' || spriteKey === 'item_scroll' || subtype === 'Scroll') {
+    return { artKey: 'cons_waystone_scroll', tintKey: null, recolor: null };
+  }
+
+  // 3. Salvage Materials (8/8 bespoke)
+  if (catId === 'mat_phys_t1' || spriteKey === 'mat_phys_t1') return { artKey: 'mat_iron_scrap', tintKey: null, recolor: null };
+  if (catId === 'mat_phys_t2' || spriteKey === 'mat_phys_t2') return { artKey: 'mat_tempered_ingot', tintKey: null, recolor: null };
+  if (catId === 'mat_phys_t3' || spriteKey === 'mat_phys_t3') return { artKey: 'mat_mithril_billet', tintKey: null, recolor: null };
+  if (catId === 'mat_phys_t4' || spriteKey === 'mat_phys_t4') return { artKey: 'mat_adamantite_core', tintKey: null, recolor: null };
+  if (catId === 'mat_arc_t1' || spriteKey === 'mat_arc_t1') return { artKey: 'mat_ashwood_splinter', tintKey: null, recolor: null };
+  if (catId === 'mat_arc_t2' || spriteKey === 'mat_arc_t2') return { artKey: 'mat_runic_reagent', tintKey: null, recolor: null };
+  if (catId === 'mat_arc_t3' || spriteKey === 'mat_arc_t3') return { artKey: 'mat_astral_essence', tintKey: null, recolor: null };
+  if (catId === 'mat_arc_t4' || spriteKey === 'mat_arc_t4') return { artKey: 'mat_voidheart_crystal', tintKey: null, recolor: null };
+
+  // Helper: should a shared/prefixed gear PNG receive a subtle elemental/set tint?
+  const palKey = resolved?.paletteKey || 'steel';
+  const hasExplicitTint = Boolean(
+    item.setId ||
+    item.mythicEffect ||
+    (item.variant && item.variant !== 'base' && ITEM_ICON_PALETTES[item.variant])
+  );
+  const tintFor = (nativePalettes = []) => {
+    if (nativePalettes.includes(palKey)) return null;
+    if (hasExplicitTint) return palKey;
+    return null;
+  };
+
+  // 4. Quivers: pixel-smart fletching recolor so all 6 named quivers look crisp & distinct
+  if (subtype === 'Quiver' || spriteKey === 'gear_quiver' || name.includes('quiver')) {
+    const isEmerald = palKey === 'wood' && name.includes('emerald');
+    return {
+      artKey: 'quiver_emerald',
+      tintKey: null,
+      recolor: isEmerald ? null : { mode: 'quiver', palKey: palKey === 'wood' ? 'venom' : palKey },
+    };
+  }
+
+  // 5. Helmets
+  if (slot === 'Helmet') {
+    if (spriteKey === 'gear_beret' || name.includes('beret') || name.includes('feather')) {
+      return { artKey: 'helm_beret', tintKey: tintFor(['venom', 'steel']), recolor: null };
+    }
+    if (spriteKey === 'gear_crown' || name.includes('crown') || name.includes('circlet') || name.includes('halo') || name.includes('diadem') && !name.includes('bone')) {
+      return { artKey: 'helm_crown', tintKey: tintFor(['gold', 'arcane']), recolor: null };
+    }
+    if (name.includes('bone') || name.includes('skull') || name.includes('ossuary') || name.includes('marrow')) {
+      return { artKey: 'helm_bone', tintKey: tintFor(['cryo', 'steel']), recolor: null };
+    }
+    return { artKey: 'helm_iron', tintKey: tintFor(['steel']), recolor: null };
+  }
+
+  // 6. Chests
+  if (slot === 'Chest') {
+    if (name.includes('mantle') || name.includes('forest') || name.includes('pelt') || name.includes('jerkin') || name.includes('scalehide')) {
+      return { artKey: 'chest_mantle', tintKey: tintFor(['cloth', 'leather', 'steel']), recolor: null };
+    }
+    if (spriteKey === 'gear_robe' || name.includes('robe') || name.includes('vestment') || name.includes('raiment') || name.includes('shroud') || name.includes('regalia') || name.includes('coat')) {
+      return { artKey: 'chest_robe', tintKey: tintFor(['arcane', 'cloth']), recolor: null };
+    }
+    if (name.includes('shadow') || name.includes('veil') || name.includes('harness')) {
+      return { artKey: 'chest_shadow', tintKey: tintFor(['steel', 'arcane']), recolor: null };
+    }
+    return { artKey: 'chest_plate', tintKey: tintFor(['steel']), recolor: null };
+  }
+
+  // 7. Gloves
+  if (slot === 'Gloves') {
+    if (name.includes('spellwrap') || name.includes('wrap') || name.includes('mitt') || name.includes('silk')) {
+      return { artKey: 'gloves_spellwraps', tintKey: tintFor(['pyro']), recolor: null };
+    }
+    if (name.includes('bracer') || name.includes('glove') || name.includes('claw') || name.includes('grip') || name.includes('grasp')) {
+      return { artKey: 'gloves_bracers', tintKey: tintFor(['leather', 'steel']), recolor: null };
+    }
+    return { artKey: 'gloves_steel', tintKey: tintFor(['steel']), recolor: null };
+  }
+
+  // 8. Boots
+  if (slot === 'Boots') {
+    if (name.includes('zephyr') || name.includes('strider') || name.includes('froststride')) {
+      return { artKey: 'boots_zephyr', tintKey: tintFor(['arcane', 'cryo']), recolor: null };
+    }
+    if (name.includes('shadow') || name.includes('silent') || name.includes('stalker') || name.includes('mire') || name.includes('slipper') || name.includes('sepulcher')) {
+      return { artKey: 'boots_shadow', tintKey: tintFor(['arcane', 'steel']), recolor: null };
+    }
+    return { artKey: 'boots_iron', tintKey: tintFor(['steel']), recolor: null };
+  }
+
+  // 9. Amulets
+  if (slot === 'Amulet') {
+    if (catId === 'cat-amulet-sapphire' || name.includes('sapphire')) {
+      return { artKey: 'amulet_sapphire', tintKey: null, recolor: null };
+    }
+    if (catId === 'cat-amulet-soul' || name.includes('soulstone')) {
+      return { artKey: 'amulet_soulstone', tintKey: null, recolor: null };
+    }
+    const isRuby = catId === 'cat-amulet-ruby' || name.includes('ruby') || palKey === 'pyro' || palKey === 'ruby';
+    return {
+      artKey: 'amulet_pendant',
+      tintKey: null,
+      recolor: isRuby ? null : { mode: 'gem', palKey },
+    };
+  }
+
+  // 10. MainHand & OffHand weapons/shields/focuses
+  if (subtype === 'Scepter' || name.includes('scepter')) {
+    return { artKey: 'wpn_holy_scepter', tintKey: tintFor(['gold', 'holy']), recolor: null };
+  }
+  if (subtype === '1H Sword' || spriteKey === 'relic_blade') {
+    if (catId.startsWith('merch-mh-sword') || name.includes('tempered broadsword')) {
+      return { artKey: 'wpn_tempered_broadsword', tintKey: tintFor(['steel', 'pyro']), recolor: null };
+    }
+    return { artKey: 'sword_broadsword', tintKey: tintFor(['steel']), recolor: null };
+  }
+  if (subtype === '1H Axe' || spriteKey === 'gear_axe') {
+    return { artKey: 'axe_handaxe', tintKey: tintFor(['steel']), recolor: null };
+  }
+  if (subtype === 'Bow' || spriteKey === 'gear_bow') {
+    return { artKey: 'bow_longbow', tintKey: tintFor(['wood']), recolor: null };
+  }
+  if (subtype === 'Wand' || spriteKey === 'gear_wand') {
+    return { artKey: 'wand_oakwood', tintKey: tintFor(['wood', 'cryo']), recolor: null };
+  }
+  if (subtype === 'Staff' || spriteKey === 'gear_staff') {
+    return { artKey: 'staff_eldritch', tintKey: tintFor(['arcane', 'wood']), recolor: null };
+  }
+  if (subtype === 'Mace' || spriteKey === 'gear_mace') {
+    return { artKey: 'mace_sunmace', tintKey: tintFor(['pyro', 'holy', 'gold']), recolor: null };
+  }
+  if (subtype === 'Spear' || spriteKey === 'gear_spear') {
+    return { artKey: 'spear_templar', tintKey: tintFor(['steel', 'holy']), recolor: null };
+  }
+  if (subtype === 'Dagger' || spriteKey === 'gear_dagger') {
+    if (name.includes('venom') || name.includes('katar') || palKey === 'venom') {
+      return { artKey: 'dagger_venom', tintKey: tintFor(['venom', 'steel']), recolor: null };
+    }
+    return { artKey: 'dagger_crimson', tintKey: tintFor(['arcane', 'ruby', 'pyro']), recolor: null };
+  }
+  if (subtype === 'Aegis' || name.includes('aegis')) {
+    return { artKey: 'shield_aegis', tintKey: tintFor(['cryo', 'holy', 'gold', 'steel']), recolor: null };
+  }
+  if (subtype === 'Shield' || spriteKey === 'gear_shield') {
+    return { artKey: 'shield_buckler', tintKey: tintFor(['steel', 'wood']), recolor: null };
+  }
+  if (subtype === 'Focus' || spriteKey === 'relic_orb') {
+    return { artKey: 'focus_orb', tintKey: tintFor(['cryo']), recolor: null };
+  }
+  if (subtype === 'Grimoire' || spriteKey === 'gear_grimoire') {
+    return { artKey: 'grimoire_tome', tintKey: tintFor(['arcane', 'leather']), recolor: null };
+  }
+  if (subtype === 'Relic' || spriteKey === 'relic_vial') {
+    return { artKey: 'relic_holy', tintKey: tintFor(['gold', 'holy']), recolor: null };
+  }
+
+  return null;
+}
 
 /**
  * 4-tone shading ramps keyed by material/variant, plus rarity trim colors
@@ -742,19 +1222,20 @@ function paintShape(g, shape, pal) {
     }
 
     case 'wpn_bow': {
-      // Recurve wooden limbs
-      g.line(13, 4, 8, 8, wood.mid);
-      g.line(8, 8, 8, 15, wood.mid);
-      g.line(8, 15, 13, 19, wood.shadow);
-      g.line(12, 4, 7, 8, wood.highlight);
-      g.line(7, 8, 7, 15, wood.highlight);
-      // Horn tips
-      g.set(14, 4, parchment.highlight);
-      g.set(14, 19, parchment.mid);
+      const limbPal = pal === wood ? wood : pal;
+      // Recurve limbs
+      g.line(13, 4, 8, 8, limbPal.mid);
+      g.line(8, 8, 8, 15, limbPal.mid);
+      g.line(8, 15, 13, 19, limbPal.shadow);
+      g.line(12, 4, 7, 8, limbPal.highlight);
+      g.line(7, 8, 7, 15, limbPal.highlight);
+      // Horn / elemental tips
+      g.set(14, 4, pal === wood ? parchment.highlight : pal.highlight);
+      g.set(14, 19, pal === wood ? parchment.mid : pal.mid);
       // Center grip
       g.rect(7, 10, 2, 4, gold.mid);
       // Taut bowstring
-      g.line(14, 5, 14, 18, '#e2e8f0');
+      g.line(14, 5, 14, 18, pal === wood ? '#e2e8f0' : pal.highlight);
       break;
     }
 
@@ -838,18 +1319,28 @@ function paintShape(g, shape, pal) {
     }
 
     case 'oh_quiver': {
+      // Elemental / variant fletchings & quiver wrap
+      const isBaseWood = pal === wood;
+      const bodyPal = isBaseWood ? leather : pal;
+      const fletchHi = isBaseWood ? '#6ee7b7' : pal.highlight;
+      const fletchMid = isBaseWood ? '#10b981' : pal.mid;
       // 3 fletched arrows protruding
       g.line(11, 4, 10, 9, parchment.highlight);
-      g.line(14, 4, 12, 9, ruby.highlight);
-      g.line(17, 5, 14, 9, parchment.mid);
-      // Stitched leather quiver body
-      g.line(9, 9, 6, 18, leather.mid);
-      g.line(10, 9, 7, 18, leather.mid);
-      g.line(11, 9, 8, 18, leather.mid);
-      g.line(12, 9, 9, 18, leather.shadow);
-      g.line(13, 9, 10, 18, leather.shadow);
+      g.line(14, 4, 12, 9, fletchHi);
+      g.line(17, 5, 14, 9, fletchMid);
+      g.set(10, 4, fletchHi);
+      g.set(14, 4, '#ffffff');
+      g.set(17, 5, fletchHi);
+      // Stitched quiver body tinted by variant
+      g.line(9, 9, 6, 18, bodyPal.highlight);
+      g.line(10, 9, 7, 18, bodyPal.mid);
+      g.line(11, 9, 8, 18, bodyPal.mid);
+      g.line(12, 9, 9, 18, bodyPal.shadow);
+      g.line(13, 9, 10, 18, bodyPal.shadow);
+      // Ornate collar & diagonal strap accent
       g.rect(9, 9, 5, 2, gold.mid);
       g.set(10, 9, gold.highlight);
+      g.line(8, 13, 11, 14, isBaseWood ? '#10b981' : gold.highlight);
       break;
     }
 
@@ -1183,8 +1674,134 @@ function getCachedIconCanvas(shape, paletteKey, rarity, targetSize, showFrame, e
   return out;
 }
 
+function applyPixelRecolor(srcCtx, w, h, recolor) {
+  if (!recolor || !recolor.palKey) return;
+  const pal = ITEM_ICON_PALETTES[recolor.palKey];
+  if (!pal) return;
+  const [sr, sg, sb] = hexToRgb(pal.shadow);
+  const [mr, mg, mb] = hexToRgb(pal.mid);
+  const [hr, hg, hb] = hexToRgb(pal.highlight);
+  const imgData = srcCtx.getImageData(0, 0, w, h);
+  const d = imgData.data;
+
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 20) continue;
+    const r = d[i];
+    const g = d[i + 1];
+    const b = d[i + 2];
+    let match = false;
+    if (recolor.mode === 'quiver') {
+      // Target the green fletching feathers on quiver_emerald.png while leaving leather & gold untouched
+      match = g > r + 14 && g > b + 8 && g > 55;
+    } else if (recolor.mode === 'gem') {
+      // Target the crimson ruby gem pixels on amulet_pendant.png while leaving the gold chain untouched
+      match = r > g + 35 && r > 90 && (r - b > 15 || b > g + 20);
+    }
+    if (!match) continue;
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    if (lum < 0.36) {
+      const t = lum / 0.36;
+      d[i] = Math.round(sr * (0.65 + 0.35 * t));
+      d[i + 1] = Math.round(sg * (0.65 + 0.35 * t));
+      d[i + 2] = Math.round(sb * (0.65 + 0.35 * t));
+    } else if (lum < 0.72) {
+      const t = (lum - 0.36) / 0.36;
+      d[i] = Math.round(sr + (mr - sr) * t);
+      d[i + 1] = Math.round(sg + (mg - sg) * t);
+      d[i + 2] = Math.round(sb + (mb - sb) * t);
+    } else {
+      const t = (lum - 0.72) / 0.28;
+      d[i] = Math.round(mr + (hr - mr) * t);
+      d[i + 1] = Math.round(mg + (hg - mg) * t);
+      d[i + 2] = Math.round(mb + (hb - mb) * t);
+    }
+  }
+  srcCtx.putImageData(imgData, 0, 0);
+}
+
+function getCachedPngIconCanvas(artSpec, rarity, targetSize, showFrame) {
+  const entry = loadItemPng(artSpec?.artKey);
+  if (!entry) return { canvas: null, pending: null };
+  if (entry.failed) return { canvas: null, pending: null };
+  if (!entry.loaded) return { canvas: null, pending: entry };
+
+  const recolorSig = artSpec.recolor ? `${artSpec.recolor.mode}:${artSpec.recolor.palKey}` : '';
+  const key = `${artSpec.artKey}:${artSpec.tintKey || ''}:${recolorSig}:${rarity}:${targetSize}:${showFrame ? 1 : 0}`;
+  if (_pngIconCache.has(key)) return { canvas: _pngIconCache.get(key), pending: null };
+
+  const out = createCanvas(targetSize, targetSize);
+  if (!out) return { canvas: null, pending: null };
+  const oCtx = out.getContext('2d');
+  oCtx.imageSmoothingEnabled = false;
+
+  // 1. Subtle rarity sheen behind framed icons
+  const rar = RARITIES[rarity] || RARITIES.common;
+  if (showFrame && rarity !== 'common') {
+    const grad = oCtx.createLinearGradient(0, 0, targetSize, targetSize);
+    grad.addColorStop(0, rar.glow);
+    grad.addColorStop(0.55, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, rar.glow);
+    oCtx.fillStyle = grad;
+    oCtx.fillRect(1, 1, targetSize - 2, targetSize - 2);
+  }
+
+  // 2. Prepare native or recolored/tinted sprite buffer preserving aspect ratio
+  const img = entry.img;
+  const nw = img.naturalWidth || img.width || 32;
+  const nh = img.naturalHeight || img.height || 32;
+  const pad = showFrame ? Math.max(2, Math.round(targetSize * 0.08)) : 1;
+  const inner = Math.max(8, targetSize - pad * 2);
+  const scale = Math.min(inner / nw, inner / nh);
+  const dw = Math.max(1, Math.round(nw * scale));
+  const dh = Math.max(1, Math.round(nh * scale));
+  const ox = Math.floor((targetSize - dw) / 2);
+  const oy = Math.floor((targetSize - dh) / 2);
+
+  let spriteSource = img;
+  if (artSpec.recolor || artSpec.tintKey) {
+    const work = createCanvas(nw, nh);
+    if (work) {
+      const wCtx = work.getContext('2d');
+      wCtx.imageSmoothingEnabled = false;
+      wCtx.drawImage(img, 0, 0, nw, nh);
+      if (artSpec.recolor) {
+        applyPixelRecolor(wCtx, nw, nh, artSpec.recolor);
+      }
+      if (artSpec.tintKey && ITEM_ICON_PALETTES[artSpec.tintKey]) {
+        const pal = ITEM_ICON_PALETTES[artSpec.tintKey];
+        wCtx.save();
+        wCtx.globalCompositeOperation = 'source-atop';
+        wCtx.globalAlpha = 0.34;
+        wCtx.fillStyle = pal.mid;
+        wCtx.fillRect(0, 0, nw, nh);
+        wCtx.restore();
+      }
+      spriteSource = work;
+    }
+  }
+
+  oCtx.drawImage(spriteSource, ox, oy, dw, dh);
+
+  // 3. 1px inner corner L-ticks for rarity frame
+  if (showFrame) {
+    oCtx.fillStyle = rar.color;
+    oCtx.fillRect(1, 1, 3, 1);
+    oCtx.fillRect(1, 1, 1, 3);
+    oCtx.fillRect(targetSize - 4, 1, 3, 1);
+    oCtx.fillRect(targetSize - 2, 1, 1, 3);
+    oCtx.fillRect(1, targetSize - 2, 3, 1);
+    oCtx.fillRect(1, targetSize - 4, 1, 3);
+    oCtx.fillRect(targetSize - 4, targetSize - 2, 3, 1);
+    oCtx.fillRect(targetSize - 2, targetSize - 4, 1, 3);
+  }
+
+  _pngIconCache.set(key, out);
+  return { canvas: out, pending: null };
+}
+
 /**
- * Draws a crisp RO-style 4-tone pixel item icon onto ctx.
+ * Draws a crisp 16-bit/32-bit pixel item icon onto ctx (PNG sprite when available,
+ * with automatic async redraw for standalone DOM icon canvases and procedural fallback).
  */
 export function drawItemIcon(ctx, item, size = 32, options = {}) {
   if (!ctx) return;
@@ -1200,6 +1817,7 @@ export function drawItemIcon(ctx, item, size = 32, options = {}) {
   let shape;
   let paletteKey;
   let rarity;
+  let resolved = null;
 
   if (!item) {
     const slotKey = options.slot || 'MainHand';
@@ -1207,13 +1825,37 @@ export function drawItemIcon(ctx, item, size = 32, options = {}) {
     paletteKey = 'steel';
     rarity = 'common';
   } else {
-    const resolved = resolveItemIconKey(item);
+    resolved = resolveItemIconKey(item);
     shape = resolved.shape;
     paletteKey = resolved.paletteKey;
     rarity = resolved.rarity;
   }
 
-  const cached = getCachedIconCanvas(shape, paletteKey, rarity, targetSize, showFrame, emptySlot);
+  let cached = null;
+  if (!emptySlot && item) {
+    const artSpec = resolveItemArtSpec(item, resolved);
+    if (artSpec) {
+      const pngRes = getCachedPngIconCanvas(artSpec, rarity, targetSize, showFrame);
+      if (pngRes.canvas) {
+        cached = pngRes.canvas;
+      } else if (
+        pngRes.pending &&
+        !options._retryingPng &&
+        ctx.canvas &&
+        ctx.canvas.width <= 128 &&
+        ctx.canvas.height <= 128
+      ) {
+        pngRes.pending.waiters.push(() => {
+          ctx.clearRect(dx, dy, targetSize, targetSize);
+          drawItemIcon(ctx, item, targetSize, { ...options, _retryingPng: true });
+        });
+      }
+    }
+  }
+
+  if (!cached) {
+    cached = getCachedIconCanvas(shape, paletteKey, rarity, targetSize, showFrame, emptySlot);
+  }
   if (!cached) return;
 
   ctx.save();

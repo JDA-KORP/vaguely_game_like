@@ -1790,10 +1790,10 @@ export function executeSkillPrimitive(prim, dir, eff, slotIndex = -1) {
     if (eff.setMods?.packHuntSpectralWolves) {
       for (let w = 0; w < 2; w++) {
         const ang = w * Math.PI;
-        const sk = this._spawnSkeletonMinion(tx + Math.cos(ang) * 0.9, ty + Math.sin(ang) * 0.9, { role: 'melee', maxMinions: 8 });
+        const sk = this._spawnSkeletonMinion(tx + Math.cos(ang) * 0.9, ty + Math.sin(ang) * 0.9, 'vanguard', eff, { maxMinions: 8 });
         if (sk) {
           sk.life = Math.min(sk.life || 6.0, 6.0);
-          sk.atk = Math.max(4, Math.round((eff.atk || 10) * 0.75));
+          sk.atk = Math.max(4, Math.round(Math.max(eff.atk || 10, eff.int || 0) * 0.75));
         }
       }
       this._addFloatText(tx, ty - 1.1, 'SPECTRAL WOLVES!', '#34d399');

@@ -220,6 +220,23 @@ export function tickStatuses(entity, dt, baseDotAtk = 10) {
   return { dotTicks, isStunned, isDisoriented, speedMult };
 }
 
+export const BASE_DODGE_CAP = 0.45;
+export const ABSOLUTE_DODGE_CAP = 0.75;
+export const MIN_ATTACK_COOLDOWN_SEC = 0.10; // RO-style 195 ASPD ceiling = 10.0 attacks/sec
+export const MAX_ASPD_DISPLAY = 195;
+
+/**
+ * Converts effective attacks-per-second into classic RO-style ASPD score (140..195).
+ * At 195 ASPD -> 10.0 atk/s (0.10s); 190 ASPD -> 5.0 atk/s (0.20s); 175 ASPD -> 2.0 atk/s.
+ * @param {number} attacksPerSec
+ * @returns {number}
+ */
+export function attacksPerSecToAspd(attacksPerSec) {
+  const aps = Math.max(0.5, Number(attacksPerSec) || 1.0);
+  const raw = 200 - 50 / aps;
+  return Math.max(130, Math.min(MAX_ASPD_DISPLAY, Math.round(raw)));
+}
+
 /**
  * Computes canonical 7-slot hero combat stats from level, equipped gear/relic stats,
  * and active buff timers.
@@ -233,17 +250,24 @@ export function computeHeroCombatStats({
   inGroup = false,
 } = {}) {
   const lvl = Math.max(1, level || 1);
-  let maxHp = Math.round(105 + (lvl - 1) * 18);
-  let atk = Math.round(14 + (lvl - 1) * 2.5);
-  let def = Math.round(3 + (lvl - 1) * 1.5);
-  let int = Math.round(8 + (lvl - 1) * 2.5);
+  // Modest class-flavored base stats so Lv1 feels distinct before gear
+  const isCaster = classId === 'witch' || classId === 'necromancer' || classId === 'cleric';
+  const isAgile = classId === 'assassin' || classId === 'ranger';
+  const isTank = classId === 'warrior' || classId === 'paladin';
+
+  let maxHp = Math.round((isTank ? 120 : isCaster ? 96 : 106) + (lvl - 1) * (isTank ? 20 : 16));
+  let atk = Math.round((isCaster ? 11 : 14) + (lvl - 1) * (isCaster ? 1.8 : 2.6));
+  let def = Math.round((isTank ? 6 : 4) + (lvl - 1) * (isTank ? 1.8 : 1.2));
+  let int = Math.round((isCaster ? 14 : classId === 'paladin' ? 10 : 6) + (lvl - 1) * (isCaster ? 2.8 : classId === 'paladin' ? 1.8 : 1.0));
+  let agi = Math.round((isAgile ? 12 : 8) + (lvl - 1) * (isAgile ? 1.3 : 1.0));
+
   let speedPct = 0;
-  let critPct = 10;
+  let critPct = isAgile ? 10 : 8;
   let critDmgPct = 0;
   let attackSpeedPct = 0;
-  let rageGainPct = 0;
-  let rageEfficiencyPct = 0;
+  let resourceEffPct = 0;
   let dodgePct = 0;
+  let dodgeCapBonusPct = 0;
 
   for (const st of itemStatsList || []) {
     if (!st) continue;
@@ -251,13 +275,19 @@ export function computeHeroCombatStats({
     atk += st.atkBonus || 0;
     def += st.defBonus || 0;
     int += st.intBonus || 0;
+    agi += st.agiBonus || 0;
     speedPct += st.speedBonus || 0;
     critPct += st.critBonus || 0;
     critDmgPct += st.critDmgBonus || 0;
     attackSpeedPct += st.attackSpeedBonus || 0;
-    rageGainPct += st.rageGainBonus || 0;
-    rageEfficiencyPct += st.rageEfficiencyBonus || 0;
+    // Universal resource efficiency (also gracefully reads legacy rageGainBonus/rageEfficiencyBonus from old saves)
+    const itemResEff =
+      st.resourceEffBonus != null
+        ? st.resourceEffBonus
+        : Math.round((st.rageEfficiencyBonus || 0) + (st.rageGainBonus || 0) * 0.4);
+    resourceEffPct += itemResEff;
     dodgePct += st.dodgeBonus || 0;
+    dodgeCapBonusPct += st.dodgeCapBonus || 0;
   }
 
   const rally = (activeBuffs?.rally || 0) > 0;
@@ -275,24 +305,45 @@ export function computeHeroCombatStats({
     0,
     Math.round(def * (rally ? 1.20 : 1.0) * (ironWard ? 1.35 : 1.0) * (aegis ? 1.35 : 1.0) * allMult)
   );
-  const finalInt = Math.max(0, Math.round(int * allMult));
+  const finalInt = Math.max(1, Math.round(int * allMult));
+  const finalAgi = Math.max(1, Math.round(agi * allMult));
+
   const baseSpeed = Math.max(2.6, Math.min(6.4, 4.0 * (1 + speedPct / 100)));
   const finalSpeed = +(baseSpeed * (pace ? 1.28 : 1.0) * (bloodlust ? 1.18 : 1.0) * allMult).toFixed(2);
+
+  // AGI fuels both Attack Speed (+1.15% per AGI above base 8, diminishing gently past 150) & Dodge (+0.28% per AGI)
+  const effectiveAgiForAspd = finalAgi <= 150 ? finalAgi : 150 + (finalAgi - 150) * 0.45;
+  const agiAspdPct = Math.max(0, (effectiveAgiForAspd - 8) * 1.15);
+  const gearAspdMult = Math.min(3.8, Math.max(0.6, 1.0 + (attackSpeedPct + agiAspdPct) / 100));
   const finalAttackSpeed = +(
-    Math.max(0.5, 1.0 + attackSpeedPct / 100) * (pace ? 1.35 : 1.0) * (bloodlust ? 1.30 : 1.0) * allMult
+    Math.min(5.8, gearAspdMult * (pace ? 1.35 : 1.0) * (bloodlust ? 1.30 : 1.0) * allMult)
   ).toFixed(3);
-  const finalCrit = +Math.max(0.05, Math.min(0.75, ((critPct / 100) + (bloodlust ? 0.20 : 0)) * allMult)).toFixed(4);
-  const finalCritDmg = +Math.max(1.5, 1.7 + critDmgPct / 100).toFixed(3);
-  const finalRageGainMult = +Math.max(0.5, 1.0 + rageGainPct / 100).toFixed(3);
-  const finalRageEfficiency = +Math.max(0, Math.min(0.45, rageEfficiencyPct / 100)).toFixed(3);
-  const finalRageCostMult = +Math.max(0.55, Math.min(1.0, 1 - finalRageEfficiency)).toFixed(3);
-  const finalDodge = +Math.max(0, Math.min(0.60, (dodgePct / 100) * allMult)).toFixed(4);
+
+  const finalCrit = +Math.max(0.05, Math.min(0.65, ((critPct / 100) + (bloodlust ? 0.15 : 0)) * allMult)).toFixed(4);
+  const finalCritDmg = +Math.max(1.5, Math.min(3.25, 1.60 + critDmgPct / 100)).toFixed(3);
+
+  // Universal Resource Efficiency: reduces skill costs (up to 40%), boosts resource gain (+0..60%), and grants up to 20% CDR
+  const clampedResEff = Math.max(0, Math.min(0.40, resourceEffPct / 100));
+  const finalRageGainMult = +(1.0 + clampedResEff * 1.5).toFixed(3);
+  const finalRageEfficiency = +clampedResEff.toFixed(3);
+  const finalRageCostMult = +Math.max(0.60, 1.0 - clampedResEff).toFixed(3);
+  const finalGearCdr = +(clampedResEff * 0.5).toFixed(3);
+
+  // Dodge: AGI (+0.28% per point) + flat dodge% gear, hard-capped at 45% + cap-breaking gear (max 75%)
+  const finalDodgeCap = +Math.max(
+    BASE_DODGE_CAP,
+    Math.min(ABSOLUTE_DODGE_CAP, BASE_DODGE_CAP + dodgeCapBonusPct / 100)
+  ).toFixed(4);
+  const agiDodgePct = finalAgi * 0.28;
+  const rawDodge = ((dodgePct + agiDodgePct) / 100) * allMult;
+  const finalDodge = +Math.max(0, Math.min(finalDodgeCap, rawDodge)).toFixed(4);
 
   return {
     maxHp: finalMaxHp,
     atk: finalAtk,
     def: finalDef,
     int: finalInt,
+    agi: finalAgi,
     spellPower: finalInt,
     speed: finalSpeed,
     attackSpeed: finalAttackSpeed,
@@ -301,7 +352,10 @@ export function computeHeroCombatStats({
     rageGainMult: finalRageGainMult,
     rageEfficiency: finalRageEfficiency,
     rageCostMult: finalRageCostMult,
+    resourceEfficiency: finalRageEfficiency,
+    gearCdrPct: finalGearCdr,
     dodge: finalDodge,
+    dodgeCap: finalDodgeCap,
   };
 }
 
@@ -311,11 +365,11 @@ export function computeHeroCombatStats({
  * @returns {{ heal: number, isCrit: boolean }}
  */
 export function computeDirectHeal({
-  baseHeal = 24,
+  baseHeal = 32,
   int = 0,
-  healScale = 1.6,
+  healScale = 2.0,
   critChance = 0,
-  critDmg = 1.7,
+  critDmg = 1.6,
   isCritRoll = 1,
 } = {}) {
   const raw = baseHeal + int * healScale;
@@ -327,15 +381,27 @@ export function computeDirectHeal({
 }
 
 /**
+ * Level-aware armor mitigation curve: keeps DR in a healthy 20%..70% range from Ring 1 to Endless.
+ * @param {number} effDef
+ * @param {number} [attackerLevel=1]
+ */
+export function computeArmorMitigation(effDef, attackerLevel = 1) {
+  const lvl = Math.max(1, Number(attackerLevel) || 1);
+  const k = 65 + lvl * 14;
+  return k / (k + Math.max(0, effDef) * 1.6);
+}
+
+/**
  * Computes post-defense, post-crit damage.
- * @param {{ rawDmg: number, critChance?: number, critDmg?: number, targetDef?: number, defDownActive?: boolean, defUpActive?: boolean, isCritRoll?: number }} params
+ * @param {{ rawDmg: number, critChance?: number, critDmg?: number, targetDef?: number, attackerLevel?: number, defDownActive?: boolean, defUpActive?: boolean, isCritRoll?: number }} params
  * @returns {{ dmg: number, isCrit: boolean }}
  */
 export function computeDamage({
   rawDmg,
   critChance = 0,
-  critDmg = 1.7,
+  critDmg = 1.6,
   targetDef = 0,
+  attackerLevel = 1,
   defDownActive = false,
   defUpActive = false,
   isCritRoll = 1,
@@ -346,7 +412,7 @@ export function computeDamage({
     : defUpActive
     ? targetDef * 1.35
     : targetDef;
-  const mit = 100 / (100 + Math.max(0, effDef) * 2.2);
+  const mit = computeArmorMitigation(effDef, attackerLevel);
   const dmg = Math.max(1, Math.round(rawDmg * (isCrit ? critDmg : 1.0) * mit));
   return { dmg, isCrit };
 }
@@ -357,9 +423,10 @@ export function computeDamage({
  * @param {number} rawDmg
  * @param {number} effDef
  * @param {number} [dodgeRoll=1]
+ * @param {number} [attackerLevel=1]
  * @returns {{ blocked: boolean, tag?: string, hpLoss: number, shieldAbsorbed: number }}
  */
-export function resolvePlayerMitigation(player, rawDmg, effDef, dodgeRoll = 1) {
+export function resolvePlayerMitigation(player, rawDmg, effDef, dodgeRoll = 1, attackerLevel = 1) {
   if (!player) return { blocked: false, hpLoss: Math.max(1, Math.round(rawDmg)), shieldAbsorbed: 0 };
   if (player.bubbleTimer > 0) {
     return { blocked: true, tag: 'IMMUNE', hpLoss: 0, shieldAbsorbed: 0 };
@@ -367,12 +434,17 @@ export function resolvePlayerMitigation(player, rawDmg, effDef, dodgeRoll = 1) {
   if (player.invulnTimer > 0) {
     return { blocked: true, hpLoss: 0, shieldAbsorbed: 0 };
   }
-  const effectiveDodge = Math.min(0.75, (player.dodge || 0) + (player.stealthTimer > 0 ? 0.6 : 0));
+  const baseCap = player.dodgeCap || BASE_DODGE_CAP;
+  const baseDodge = Math.min(baseCap, player.dodge || 0);
+  const effectiveDodge =
+    (player.stealthTimer || 0) > 0
+      ? Math.min(0.85, baseDodge + 0.35)
+      : baseDodge;
   if (effectiveDodge > 0 && dodgeRoll < effectiveDodge) {
     return { blocked: true, tag: 'DODGE', hpLoss: 0, shieldAbsorbed: 0 };
   }
 
-  const mit = 100 / (100 + Math.max(0, effDef) * 2.2);
+  const mit = computeArmorMitigation(effDef, attackerLevel);
   let dmg = Math.max(1, Math.round(rawDmg * mit));
   let shieldAbsorbed = 0;
   if ((player.shield || 0) > 0) {

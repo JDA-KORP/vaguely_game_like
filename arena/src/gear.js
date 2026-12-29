@@ -22,12 +22,12 @@ export const EQUIP_SLOTS = [
 ];
 
 export const RARITIES = {
-  common: { id: 'common', label: 'Common', color: '#cbd5e1', glow: 'rgba(203, 213, 225, 0.32)', mult: 0.9 },
-  magic: { id: 'magic', label: 'Magic', color: '#4cc2ff', glow: 'rgba(76, 194, 255, 0.42)', mult: 1.15 },
-  rare: { id: 'rare', label: 'Rare', color: '#f5c542', glow: 'rgba(245, 197, 66, 0.48)', mult: 1.45 },
-  scanned: { id: 'scanned', label: 'Scanned', color: '#c084fc', glow: 'rgba(192, 132, 252, 0.52)', mult: 1.55 },
-  set: { id: 'set', label: 'Set', color: '#34d399', glow: 'rgba(52, 211, 153, 0.52)', mult: 1.65 },
-  mythic: { id: 'mythic', label: 'Mythic', color: '#ff5e3a', glow: 'rgba(255, 94, 58, 0.58)', mult: 1.95, unbreakable: true },
+  common: { id: 'common', label: 'Common', color: '#cbd5e1', glow: 'rgba(203, 213, 225, 0.32)', mult: 0.90 },
+  magic: { id: 'magic', label: 'Magic', color: '#4cc2ff', glow: 'rgba(76, 194, 255, 0.42)', mult: 1.12 },
+  rare: { id: 'rare', label: 'Rare', color: '#f5c542', glow: 'rgba(245, 197, 66, 0.48)', mult: 1.35 },
+  scanned: { id: 'scanned', label: 'Scanned', color: '#c084fc', glow: 'rgba(192, 132, 252, 0.52)', mult: 1.42 },
+  set: { id: 'set', label: 'Set', color: '#34d399', glow: 'rgba(52, 211, 153, 0.52)', mult: 1.50 },
+  mythic: { id: 'mythic', label: 'Mythic', color: '#ff5e3a', glow: 'rgba(255, 94, 58, 0.58)', mult: 1.70, unbreakable: true },
 };
 
 /**
@@ -71,15 +71,132 @@ export const CLASS_HAND_RULES = {
   },
 };
 
-const SLOT_BASE_STATS = {
-  Helmet: { hpBonus: 20, defBonus: 3, atkBonus: 1, intBonus: 3, speedBonus: 0, critBonus: 0, attackSpeedBonus: 0, critDmgBonus: 4, dodgeBonus: 1, rageGainBonus: 0, rageEfficiencyBonus: 3 },
-  Chest: { hpBonus: 34, defBonus: 5, atkBonus: 1, intBonus: 2, speedBonus: 0, critBonus: 0, attackSpeedBonus: 0, critDmgBonus: 0, dodgeBonus: 2, rageGainBonus: 2, rageEfficiencyBonus: 2 },
-  Gloves: { hpBonus: 10, defBonus: 2, atkBonus: 4, intBonus: 2, speedBonus: 4, critBonus: 3, attackSpeedBonus: 6, critDmgBonus: 8, dodgeBonus: 1, rageGainBonus: 2, rageEfficiencyBonus: 0 },
-  Boots: { hpBonus: 12, defBonus: 2, atkBonus: 1, intBonus: 1, speedBonus: 12, critBonus: 1, attackSpeedBonus: 2, critDmgBonus: 0, dodgeBonus: 5, rageGainBonus: 0, rageEfficiencyBonus: 2 },
-  Amulet: { hpBonus: 14, defBonus: 1, atkBonus: 4, intBonus: 6, speedBonus: 3, critBonus: 5, attackSpeedBonus: 4, critDmgBonus: 10, dodgeBonus: 2, rageGainBonus: 4, rageEfficiencyBonus: 4 },
-  MainHand: { hpBonus: 6, defBonus: 0, atkBonus: 10, intBonus: 7, speedBonus: 2, critBonus: 4, attackSpeedBonus: 6, critDmgBonus: 8, dodgeBonus: 0, rageGainBonus: 5, rageEfficiencyBonus: 0 },
-  OffHand: { hpBonus: 16, defBonus: 4, atkBonus: 5, intBonus: 6, speedBonus: 2, critBonus: 3, attackSpeedBonus: 3, critDmgBonus: 4, dodgeBonus: 3, rageGainBonus: 3, rageEfficiencyBonus: 4 },
+/**
+ * Focused slot/subtype base stat profiles (2-4 purposeful stats per item, never all stats).
+ * Linear stats (hp, def, atk, int) scale with level/tier/rarity/upgrade;
+ * agi scales gently for RO-style ASPD + Dodge; rate stats scale gently with rarity/tier only.
+ */
+const MAINHAND_PROFILES = {
+  '1H Sword': { atk: 14, agi: 2, crit: 2 },
+  '1H Axe': { atk: 16, critDmg: 12 },
+  Dagger: { atk: 11, agi: 4, crit: 4 },
+  Bow: { atk: 13, agi: 3, crit: 4 },
+  Spear: { atk: 13, def: 4, int: 4 },
+  Mace: { atk: 13, int: 7 },       // Melee-holy hybrid (Cleric basic melee + Paladin)
+  Scepter: { int: 10, atk: 11 },   // Spell-leaning melee weapon for Cleric
+  Wand: { int: 11, agi: 4 },       // Fast arcane casting + AGI for Dodge/ASPD
+  Staff: { int: 14, resEff: 6 },
 };
+
+const OFFHAND_PROFILES = {
+  Shield: { def: 8, hp: 28 },
+  Aegis: { def: 9, hp: 24, int: 4 },
+  Quiver: { atk: 6, agi: 4, atkSpd: 6 },
+  Focus: { int: 7, agi: 3, crit: 4 },
+  Grimoire: { int: 8, resEff: 7, hp: 14 },
+  Relic: { int: 8, hp: 18, resEff: 6 },
+  Dagger: { atk: 7, agi: 3, crit: 3 },
+  '1H Sword': { atk: 9, agi: 2 },
+  '1H Axe': { atk: 10, critDmg: 8 },
+};
+
+function resolveSlotArchetypeProfile({ slot, subtype, track, name, spriteKey, tags, mythicEffect }) {
+  const n = `${name || ''} ${tags || ''}`.toLowerCase();
+  if (slot === 'MainHand') {
+    return { ...(MAINHAND_PROFILES[subtype] || MAINHAND_PROFILES['1H Sword']) };
+  }
+  if (slot === 'OffHand') {
+    return { ...(OFFHAND_PROFILES[subtype] || OFFHAND_PROFILES.Shield) };
+  }
+
+  const isShadowOrEvasion =
+    n.includes('shadow') ||
+    n.includes('zephyr') ||
+    n.includes('galewing') ||
+    n.includes('silent') ||
+    n.includes('veil') ||
+    n.includes('tempest') ||
+    n.includes('stalker') ||
+    n.includes('viper') ||
+    n.includes('mire') ||
+    n.includes('phantom') ||
+    n.includes('wolf') ||
+    n.includes('forest') ||
+    n.includes('mantle') ||
+    n.includes('beret') ||
+    n.includes('feather');
+
+  const isArcaneStyle =
+    track === 'arcane' ||
+    spriteKey === 'gear_robe' ||
+    spriteKey === 'gear_crown' ||
+    n.includes('robe') ||
+    n.includes('vestment') ||
+    n.includes('raiment') ||
+    n.includes('shroud') ||
+    n.includes('regalia') ||
+    n.includes('crown') ||
+    n.includes('circlet') ||
+    n.includes('diadem') ||
+    n.includes('mitre') ||
+    n.includes('halo') ||
+    n.includes('spellwrap');
+
+  if (slot === 'Chest') {
+    if (isShadowOrEvasion && track !== 'arcane') {
+      const capBonus = (n.includes('shadow') || n.includes('veil') || n.includes('tempest')) ? 5 : 0;
+      return { hp: 30, def: 5, agi: 4, dodge: 4, ...(capBonus ? { dodgeCap: capBonus } : {}) };
+    }
+    if (isArcaneStyle) {
+      return { hp: 28, def: 4, int: 5, agi: 3 }; // INT spec armor includes AGI for Dodge + ASPD
+    }
+    return { hp: 42, def: 9 }; // Heavy Plate / Bastion / Cinderheart
+  }
+
+  if (slot === 'Helmet') {
+    if (isArcaneStyle) {
+      return { hp: 20, int: 4, resEff: 5, agi: 2 };
+    }
+    if (isShadowOrEvasion || n.includes('hood') || n.includes('cowl') || n.includes('mask') || n.includes('visage')) {
+      return { hp: 20, agi: 3, crit: 4 };
+    }
+    return { hp: 24, def: 6 };
+  }
+
+  if (slot === 'Gloves') {
+    if (isArcaneStyle) {
+      return { int: 4, agi: 3, crit: 4 };
+    }
+    if (isShadowOrEvasion || n.includes('bracer') || n.includes('claw') || n.includes('grip') || n.includes('windstring') || n.includes('venom')) {
+      return { agi: 4, atkSpd: 6, crit: 4 };
+    }
+    return { atk: 7, critDmg: 10, def: 3 };
+  }
+
+  if (slot === 'Boots') {
+    const isMythicGalewing = mythicEffect?.id === 'dodge_haste_surge';
+    if (isMythicGalewing) {
+      return { speed: 14, agi: 6, dodge: 7, dodgeCap: 15 };
+    }
+    if (isShadowOrEvasion) {
+      const capBonus = (n.includes('shadow') || n.includes('zephyr') || n.includes('silent') || n.includes('mire')) ? 5 : 0;
+      return { speed: 12, agi: 4, dodge: 5, ...(capBonus ? { dodgeCap: capBonus } : {}) };
+    }
+    if (isArcaneStyle) {
+      return { speed: 11, agi: 3, int: 3 };
+    }
+    return { speed: 10, def: 5, hp: 18 };
+  }
+
+  if (slot === 'Amulet') {
+    if (isArcaneStyle) {
+      return { int: 5, crit: 4, resEff: 6, agi: 2 };
+    }
+    return { atk: 7, crit: 4, critDmg: 10, agi: 2 };
+  }
+
+  return { hp: 16, def: 3, atk: 5 };
+}
 
 const SUBTYPE_SPRITES = {
   Helmet: 'gear_helmet',
@@ -185,8 +302,8 @@ export const MYTHIC_EFFECT_POOL = Object.freeze([
   }),
   Object.freeze({
     id: 'dodge_haste_surge',
-    label: 'Zephyr Reflex',
-    desc: 'Dodging grants 3s of Pace (+28% SPD, +35% Atk Spd)',
+    label: 'Galewing Reflex',
+    desc: 'Max Dodge Cap +15%; dodging grants 3s of Pace (+28% SPD, +35% Atk Spd)',
     onDodgePace: 3.0,
   }),
   Object.freeze({
@@ -206,7 +323,7 @@ export const MYTHIC_CATALOG = Object.freeze([
   Object.freeze({ name: "Stormcaller's Crest", slot: 'Helmet', track: 'arcane', variant: 'ice', tags: 'mythic lightning crit storm', effectId: 'storm_crit_arc' }),
   Object.freeze({ name: "Reaper's Executioner", slot: 'Amulet', track: 'physical', variant: 'corrupt', tags: 'mythic execute cull reaper', effectId: 'culling_strike' }),
   Object.freeze({ name: "Soulreaver's Grasp", slot: 'Gloves', track: 'arcane', variant: 'corrupt', tags: 'mythic blood nova harvest', effectId: 'kill_blood_nova' }),
-  Object.freeze({ name: 'Zephyr Striders', slot: 'Boots', track: 'physical', variant: 'base', tags: 'mythic dodge swift pace', effectId: 'dodge_haste_surge' }),
+  Object.freeze({ name: 'Galewing Striders', slot: 'Boots', track: 'physical', variant: 'base', tags: 'mythic dodge swift pace', effectId: 'dodge_haste_surge' }),
   Object.freeze({ name: 'Chronoweave Pendant', slot: 'Amulet', track: 'arcane', variant: 'arcane', tags: 'mythic chrono haste cooldown', effectId: 'kill_cd_shave' }),
 ]);
 
@@ -262,16 +379,16 @@ export const SET_DEFS = Object.freeze({
     ]),
     bonuses: Object.freeze({
       2: Object.freeze({
-        label: '+14% ATK & INT, +10% Atk Speed',
-        atkMult: 1.14,
-        intMult: 1.14,
-        atkSpeedMult: 1.10,
+        label: '+12% ATK & INT, +12% Atk Speed',
+        atkMult: 1.12,
+        intMult: 1.12,
+        atkSpeedMult: 1.12,
       }),
       4: Object.freeze({
-        label: '+25% Crit Dmg, +10% Crit, +12% Speed',
+        label: '+25% Crit Dmg, +12% Res Eff, +10% Move Spd',
         critDmgAdd: 0.25,
-        critAdd: 0.10,
-        speedMult: 1.12,
+        resourceEffAdd: 0.12,
+        speedMult: 1.10,
       }),
     }),
   }),
@@ -355,9 +472,9 @@ export const SET_DEFS = Object.freeze({
     ]),
     bonuses: Object.freeze({
       2: Object.freeze({
-        label: '+15% Crit & Rage Gain during Bloodlust',
-        bloodlustCritAdd: 0.15,
-        bloodlustRageMult: 1.15,
+        label: '+25% Crit Dmg & +20% Atk Speed during Bloodlust',
+        bloodlustCritDmgAdd: 0.25,
+        bloodlustAtkSpdMult: 1.20,
       }),
       4: Object.freeze({
         label: 'Savage Execute resets CD on kill & cleaves (125%)',
@@ -400,7 +517,8 @@ export const SET_DEFS = Object.freeze({
     ]),
     bonuses: Object.freeze({
       2: Object.freeze({
-        label: 'Split Volley fires +2 extra arrows',
+        label: '+8% Max Dodge Cap, Split Volley +2 arrows',
+        dodgeCapAdd: 0.08,
         splitVolleyExtraArrows: 2,
       }),
       4: Object.freeze({
@@ -465,7 +583,8 @@ export const SET_DEFS = Object.freeze({
     ]),
     bonuses: Object.freeze({
       2: Object.freeze({
-        label: '+25% Crit Dmg from Stealth or vs Bleeding',
+        label: '+10% Max Dodge Cap, +25% Crit Dmg vs Stealth/Bleed',
+        dodgeCapAdd: 0.10,
         stealthBleedCritDmgAdd: 0.25,
       }),
       4: Object.freeze({
@@ -598,6 +717,8 @@ const SET_BASE_STAT_KEYS = new Set([
   'atkSpeedMult',
   'critAdd',
   'critDmgAdd',
+  'dodgeCapAdd',
+  'resourceEffAdd',
 ]);
 
 export function collectEquipmentSetBonuses(equipment, classId = null) {
@@ -611,6 +732,8 @@ export function collectEquipmentSetBonuses(equipment, classId = null) {
   let atkSpeedMult = 1.0;
   let critAdd = 0;
   let critDmgAdd = 0;
+  let dodgeCapAdd = 0;
+  let resourceEffAdd = 0;
   let maxSkeletonsAdd = 0;
   let minionHpMult = 1.0;
   let minionAtkMult = 1.0;
@@ -640,6 +763,8 @@ export function collectEquipmentSetBonuses(equipment, classId = null) {
       if (b.atkSpeedMult) atkSpeedMult *= b.atkSpeedMult;
       if (b.critAdd) critAdd += b.critAdd;
       if (b.critDmgAdd) critDmgAdd += b.critDmgAdd;
+      if (b.dodgeCapAdd) dodgeCapAdd += b.dodgeCapAdd;
+      if (b.resourceEffAdd) resourceEffAdd += b.resourceEffAdd;
       if (b.maxSkeletonsAdd) maxSkeletonsAdd += b.maxSkeletonsAdd;
       if (b.minionHpMult) minionHpMult *= b.minionHpMult;
       if (b.minionAtkMult) minionAtkMult *= b.minionAtkMult;
@@ -675,6 +800,8 @@ export function collectEquipmentSetBonuses(equipment, classId = null) {
     atkSpeedMult,
     critAdd,
     critDmgAdd,
+    dodgeCapAdd,
+    resourceEffAdd,
     maxSkeletonsAdd,
     minionHpMult,
     minionAtkMult,
@@ -705,13 +832,12 @@ export function buildGearItem({
   const resolvedSprite = spriteKey || SUBTYPE_SPRITES[resolvedSubtype] || SUBTYPE_SPRITES[slot] || 'relic_blade';
   const rarityDef = RARITIES[rarity] || RARITIES.common;
   const prof = resolveTagProfile(tags, 'equippable', level, variant);
-  const base = SLOT_BASE_STATS[slot] || SLOT_BASE_STATS.MainHand;
-  const lvlScale = 1 + (Math.max(1, level) - 1) * 0.10;
+  const lvl = Math.max(1, level || 1);
   const m = rarityDef.mult;
 
   const resolvedTier = Number.isInteger(tier)
     ? Math.max(1, Math.min(4, tier))
-    : resolveItemTier({ level, rarity });
+    : resolveItemTier({ level: lvl, rarity });
   const resolvedTrack = track === 'physical' || track === 'arcane'
     ? track
     : resolveItemTrack({
@@ -730,25 +856,83 @@ export function buildGearItem({
     ? Math.max(0, Math.min(maxDurability, durability))
     : maxDurability;
 
-  const tierScale = Math.pow(1.38, resolvedTier - 1);
-  const stats = {
-    hpBonus: Math.round((base.hpBonus * lvlScale + prof.stats.hpBonus * 0.65) * m * tierScale),
-    atkBonus: Math.round((base.atkBonus * lvlScale + prof.stats.atkBonus * 0.7) * m * tierScale),
-    defBonus: Math.round((base.defBonus * lvlScale + prof.stats.defBonus * 0.7) * m * tierScale),
-    intBonus: Math.round(((base.intBonus || 0) * lvlScale + (prof.stats.intBonus || prof.stats.atkBonus * 0.45)) * m * tierScale * (resolvedTrack === 'arcane' ? 1.25 : 0.85)),
-    speedBonus: Math.round((base.speedBonus + prof.stats.speedBonus * 0.5) * m),
-    critBonus: Math.round((base.critBonus + prof.stats.critBonus * 0.6) * m),
-    attackSpeedBonus: Math.max(0, Math.round(((base.attackSpeedBonus || 0) + prof.stats.speedBonus * 0.45 + prof.stats.critBonus * 0.25) * m)),
-    critDmgBonus: Math.max(0, Math.round(((base.critDmgBonus || 0) + prof.stats.critBonus * 1.1 + prof.stats.atkBonus * 0.35) * m)),
-    dodgeBonus: Math.max(0, Math.round(((base.dodgeBonus || 0) + prof.stats.speedBonus * 0.35) * m)),
-    rageGainBonus: Math.max(0, Math.round(((base.rageGainBonus || 0) + prof.stats.atkBonus * 0.3) * m)),
-    rageEfficiencyBonus: Math.max(0, Math.round(((base.rageEfficiencyBonus || 0) + prof.stats.defBonus * 0.4) * m)),
-  };
-
   const resolvedMythicEffect =
     rarity === 'mythic'
       ? (mythicEffect || MYTHIC_EFFECT_POOL[Math.floor(Math.random() * MYTHIC_EFFECT_POOL.length)])
       : null;
+
+  const arch = resolveSlotArchetypeProfile({
+    slot,
+    subtype: resolvedSubtype,
+    track: resolvedTrack,
+    name,
+    spriteKey: resolvedSprite,
+    tags,
+    mythicEffect: resolvedMythicEffect,
+  });
+
+  // Apply 1-2 focused tag affixes from the primary traits (never splashing all 11 stats)
+  const traitIds = (prof.traits || []).slice(0, 2).map((t) => t.id);
+  const isArcaneSlot = (arch.int || 0) >= (arch.atk || 0) && (arch.int || 0) > 0;
+  for (const tid of traitIds) {
+    if (tid === 'swift') {
+      arch.agi = (arch.agi || 0) + 2;
+      if (slot === 'Boots' || slot === 'Gloves' || slot === 'Amulet') arch.speed = (arch.speed || 0) + 3;
+      if (slot === 'MainHand' || slot === 'OffHand' || slot === 'Gloves') arch.atkSpd = (arch.atkSpd || 0) + 4;
+    } else if (tid === 'glass_cannon') {
+      arch.crit = (arch.crit || 0) + 3;
+      arch.critDmg = (arch.critDmg || 0) + 8;
+    } else if (tid === 'berserk' || tid === 'rabid') {
+      if (isArcaneSlot) arch.int = (arch.int || 0) + 2;
+      else arch.atk = (arch.atk || 0) + 2;
+      if (slot === 'MainHand' || slot === 'Gloves' || slot === 'OffHand') arch.atkSpd = (arch.atkSpd || 0) + 4;
+    } else if (tid === 'colossus' || tid === 'bastion') {
+      if (slot === 'Chest' || slot === 'Helmet' || slot === 'Boots' || resolvedSubtype === 'Shield' || resolvedSubtype === 'Aegis') {
+        arch.hp = (arch.hp || 0) + 8;
+        arch.def = (arch.def || 0) + 2;
+      } else if (slot === 'MainHand') {
+        arch.atk = (arch.atk || 0) + 2;
+      }
+    } else if (tid === 'arcane' || tid === 'cryo') {
+      if (slot !== 'MainHand' || isArcaneSlot) arch.int = (arch.int || 0) + 2;
+      if (slot === 'Helmet' || slot === 'Amulet' || slot === 'OffHand' || resolvedSubtype === 'Staff') {
+        arch.resEff = (arch.resEff || 0) + 3;
+      }
+    } else if (tid === 'regen') {
+      arch.hp = (arch.hp || 0) + 6;
+      if (slot === 'Helmet' || slot === 'Amulet' || slot === 'OffHand') arch.resEff = (arch.resEff || 0) + 3;
+    } else if (tid === 'pyro' || tid === 'cleave' || tid === 'shock' || tid === 'vampiric' || tid === 'noxious') {
+      if (isArcaneSlot) arch.int = (arch.int || 0) + 2;
+      else if (slot === 'MainHand' || slot === 'OffHand' || slot === 'Gloves' || slot === 'Amulet') arch.atk = (arch.atk || 0) + 2;
+      else arch.hp = (arch.hp || 0) + 5;
+    }
+  }
+
+  // Linear stats scale cleanly with level, tier, and rarity (~12-16x from Lv1 Common to Lv26 Mythic before upgrades)
+  const lvlScale = 1 + (lvl - 1) * 0.14;
+  const tierScale = Math.pow(1.24, resolvedTier - 1);
+  const linearScale = lvlScale * tierScale * m;
+
+  // AGI starts modest at Lv1 and scales cleanly to ~210-250 total on T7 endgame AGI builds (RO-style climb to 195 ASPD)
+  const agiScale = (1 + (lvl - 1) * 0.08) * (1 + (resolvedTier - 1) * 0.22) * (0.76 + m * 0.30);
+
+  // Percentage / rate stats scale gently with rarity & tier ONLY (never level-multiplied!)
+  const rateScale = (0.78 + m * 0.28) * (1 + (resolvedTier - 1) * 0.10);
+
+  const stats = {
+    hpBonus: arch.hp ? Math.round(arch.hp * linearScale) : 0,
+    atkBonus: arch.atk ? Math.round(arch.atk * linearScale) : 0,
+    defBonus: arch.def ? Math.round(arch.def * linearScale) : 0,
+    intBonus: arch.int ? Math.round(arch.int * linearScale) : 0,
+    agiBonus: arch.agi ? Math.round(arch.agi * agiScale) : 0,
+    speedBonus: arch.speed ? Math.min(24, Math.round(arch.speed * rateScale)) : 0,
+    critBonus: arch.crit ? Math.min(14, Math.round(arch.crit * rateScale)) : 0,
+    attackSpeedBonus: arch.atkSpd ? Math.min(18, Math.round(arch.atkSpd * rateScale)) : 0,
+    critDmgBonus: arch.critDmg ? Math.min(28, Math.round(arch.critDmg * rateScale)) : 0,
+    dodgeBonus: arch.dodge ? Math.min(14, Math.round(arch.dodge * rateScale)) : 0,
+    dodgeCapBonus: arch.dodgeCap || 0,
+    resourceEffBonus: arch.resEff ? Math.min(14, Math.round(arch.resEff * rateScale)) : 0,
+  };
   let resolvedSetId = null;
   if (rarity === 'set') {
     if (setId) {
@@ -1102,9 +1286,12 @@ export function generateRandomDrop(level = 1, classId = 'warrior', forceRarity =
 export function computeStatDeltas(candidate, equipped) {
   const cur = equipped?.stats || {};
   const cand = candidate.stats || {};
+  const curRes = cur.resourceEffBonus ?? cur.rageEfficiencyBonus ?? 0;
+  const candRes = cand.resourceEffBonus ?? cand.rageEfficiencyBonus ?? 0;
   return [
     { key: 'ATK', val: cand.atkBonus || 0, delta: (cand.atkBonus || 0) - (cur.atkBonus || 0), suffix: '' },
     { key: 'INT', val: cand.intBonus || 0, delta: (cand.intBonus || 0) - (cur.intBonus || 0), suffix: '' },
+    { key: 'AGI', val: cand.agiBonus || 0, delta: (cand.agiBonus || 0) - (cur.agiBonus || 0), suffix: '' },
     { key: 'HP', val: cand.hpBonus || 0, delta: (cand.hpBonus || 0) - (cur.hpBonus || 0), suffix: '' },
     { key: 'DEF', val: cand.defBonus || 0, delta: (cand.defBonus || 0) - (cur.defBonus || 0), suffix: '' },
     { key: 'SPD', val: cand.speedBonus || 0, delta: (cand.speedBonus || 0) - (cur.speedBonus || 0), suffix: '%' },
@@ -1112,7 +1299,7 @@ export function computeStatDeltas(candidate, equipped) {
     { key: 'CRIT', val: cand.critBonus || 0, delta: (cand.critBonus || 0) - (cur.critBonus || 0), suffix: '%' },
     { key: 'CRIT DMG', val: cand.critDmgBonus || 0, delta: (cand.critDmgBonus || 0) - (cur.critDmgBonus || 0), suffix: '%' },
     { key: 'DODGE', val: cand.dodgeBonus || 0, delta: (cand.dodgeBonus || 0) - (cur.dodgeBonus || 0), suffix: '%' },
-    { key: 'RAGE+', val: cand.rageGainBonus || 0, delta: (cand.rageGainBonus || 0) - (cur.rageGainBonus || 0), suffix: '%' },
-    { key: 'RAGE EFF', val: cand.rageEfficiencyBonus || 0, delta: (cand.rageEfficiencyBonus || 0) - (cur.rageEfficiencyBonus || 0), suffix: '%' },
+    { key: 'MAX DODGE', val: cand.dodgeCapBonus || 0, delta: (cand.dodgeCapBonus || 0) - (cur.dodgeCapBonus || 0), suffix: '%' },
+    { key: 'RES EFF', val: candRes, delta: candRes - curRes, suffix: '%' },
   ].filter((d) => d.val !== 0 || d.delta !== 0);
 }

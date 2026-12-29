@@ -182,31 +182,43 @@ export function getEffectiveItemStats(item) {
       hpBonus: 0,
       atkBonus: 0,
       defBonus: 0,
+      intBonus: 0,
+      agiBonus: 0,
       speedBonus: 0,
       critBonus: 0,
       attackSpeedBonus: 0,
       critDmgBonus: 0,
       dodgeBonus: 0,
-      rageGainBonus: 0,
-      rageEfficiencyBonus: 0,
+      dodgeCapBonus: 0,
+      resourceEffBonus: 0,
     };
   }
   const upgradeLevel = Math.max(0, Math.min(10, Math.floor(item.upgradeLevel || 0)));
   const upgradeMult = upgradeLevel > 0 ? (UPGRADE_CURVE[upgradeLevel - 1]?.statMult ?? 1) : 1;
+  // AGI scales more gently with upgrades (+4% per level) so ASPD/Dodge stay balanced
+  const agiUpgMult = 1 + (upgradeMult - 1) * 0.45;
   const durMult = getDurabilityState(item).statMult;
-  const totalMult = upgradeMult * durMult;
+  const linearMult = upgradeMult * durMult;
+
+  const rawResEff =
+    item.stats.resourceEffBonus != null
+      ? item.stats.resourceEffBonus
+      : Math.round((item.stats.rageEfficiencyBonus || 0) + (item.stats.rageGainBonus || 0) * 0.35);
 
   return {
-    hpBonus: Math.round((item.stats.hpBonus || 0) * totalMult),
-    atkBonus: Math.round((item.stats.atkBonus || 0) * totalMult),
-    defBonus: Math.round((item.stats.defBonus || 0) * totalMult),
-    speedBonus: Math.round((item.stats.speedBonus || 0) * totalMult),
-    critBonus: Math.round((item.stats.critBonus || 0) * totalMult),
-    attackSpeedBonus: Math.round((item.stats.attackSpeedBonus || 0) * totalMult),
-    critDmgBonus: Math.round((item.stats.critDmgBonus || 0) * totalMult),
-    dodgeBonus: Math.round((item.stats.dodgeBonus || 0) * totalMult),
-    rageGainBonus: Math.round((item.stats.rageGainBonus || 0) * totalMult),
-    rageEfficiencyBonus: Math.round((item.stats.rageEfficiencyBonus || 0) * totalMult),
+    hpBonus: Math.round((item.stats.hpBonus || 0) * linearMult),
+    atkBonus: Math.round((item.stats.atkBonus || 0) * linearMult),
+    defBonus: Math.round((item.stats.defBonus || 0) * linearMult),
+    intBonus: Math.round((item.stats.intBonus || 0) * linearMult),
+    agiBonus: Math.round((item.stats.agiBonus || 0) * agiUpgMult * durMult),
+    // Rate / percentage stats scale only with durability (never multiplied by upgrade level)
+    speedBonus: Math.round((item.stats.speedBonus || 0) * durMult),
+    critBonus: Math.round((item.stats.critBonus || 0) * durMult),
+    attackSpeedBonus: Math.round((item.stats.attackSpeedBonus || 0) * durMult),
+    critDmgBonus: Math.round((item.stats.critDmgBonus || 0) * durMult),
+    dodgeBonus: Math.round((item.stats.dodgeBonus || 0) * durMult),
+    dodgeCapBonus: Math.round((item.stats.dodgeCapBonus || 0) * durMult),
+    resourceEffBonus: Math.round(rawResEff * durMult),
   };
 }
 

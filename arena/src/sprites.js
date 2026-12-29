@@ -30,6 +30,8 @@ export {
 import falconStripUrl from '../assets/sprites/pets/falcon_strip4.png';
 import wolfStripUrl from '../assets/sprites/pets/wolf_strip4.png';
 import bearStripUrl from '../assets/sprites/pets/bear_strip4.png';
+import blackCatStripUrl from '../assets/sprites/pets/black_cat_strip4.png';
+import tomeStripUrl from '../assets/sprites/pets/tome_strip4.png';
 import skeletonVanguardStripUrl from '../assets/sprites/pets/skeleton_vanguard_strip4.png';
 import skeletonArcherStripUrl from '../assets/sprites/pets/skeleton_archer_strip4.png';
 import skeletonColossusStripUrl from '../assets/sprites/pets/skeleton_colossus_strip4.png';
@@ -39,9 +41,12 @@ const OUTLINE_RGB = [27, 20, 26]; // #1b141a
 const companionStripCache = new Map();
 
 const COMPANION_SPRITE_CONFIG = {
-  pet_falcon: { url: falconStripUrl, frames: 4 },
+  pet_falcon: { url: falconStripUrl, frames: 4, hoverStrip: true },
   pet_wolf: { url: wolfStripUrl, frames: 4, walkStrip: true, heightMult: 1.06, footOffsetPx: 3, shadowScale: 0.36 },
   pet_bear: { url: bearStripUrl, frames: 4, walkStrip: true, heightMult: 1.12, footOffsetPx: 4, shadowScale: 0.42 },
+  pet_black_cat: { url: blackCatStripUrl, frames: 4, walkStrip: true, heightMult: 0.92, footOffsetPx: 3, shadowScale: 0.30 },
+  pet_tome: { url: tomeStripUrl, frames: 4, hoverStrip: true, hoverSpeed: 4.4, hoverAmp: 4.0, hoverBase: 16, sizeMult: 0.80, cycleRate: 4.6 },
+  holy_tome: { url: tomeStripUrl, frames: 4, hoverStrip: true, hoverSpeed: 4.4, hoverAmp: 4.0, hoverBase: 16, sizeMult: 0.80, cycleRate: 4.6 },
   skeleton: { url: skeletonVanguardStripUrl, frames: 4, walkStrip: true, heightMult: 1.06, footOffsetPx: 2, shadowScale: 0.28 },
   skeleton_archer: { url: skeletonArcherStripUrl, frames: 4, walkStrip: true, heightMult: 1.06, footOffsetPx: 2, shadowScale: 0.28 },
   skeleton_colossus: { url: skeletonColossusStripUrl, frames: 4, walkStrip: true, heightMult: 1.12, footOffsetPx: 3, shadowScale: 0.34 },
@@ -1553,45 +1558,69 @@ export function getCompanionPartRig(companionId) {
  */
 export function drawCompanionArticulated(ctx, companionId, poseInput = {}, options = {}) {
   const loadedCompanion = getLoadedCompanionStrip(companionId);
-  if (loadedCompanion && companionId === 'pet_falcon') {
+  if (loadedCompanion && (companionId === 'pet_falcon' || loadedCompanion.cfg?.hoverStrip)) {
     const strip = loadedCompanion;
+    const cfg = strip.cfg || {};
+    const isTome = companionId === 'pet_tome' || companionId === 'holy_tome';
     const pose = computeHeroPose(poseInput, options.time || 0, options);
     const sizePx = options.sizePx || Math.round(55 * HERO_RENDER_SCALE);
     const scale = sizePx / HERO_SPRITE_BASE_PX;
     const x = Math.round(options.x || 0);
     const y = Math.round(options.y || 0);
     const t = options.time || 0;
-    const isStrike = pose.state === 'attack' || pose.state === 'strike' || pose.state === 'dash';
+    const isStrike =
+      pose.state === 'attack' ||
+      pose.state === 'strike' ||
+      pose.state === 'dash' ||
+      (poseInput.lungeTimer || 0) > 0;
     const flapCycle = [0, 1, 2, 1];
-    const frameIdx = isStrike ? 3 : flapCycle[Math.floor(t * 7.5) % flapCycle.length];
+    const cycleRate = cfg.cycleRate || 7.5;
+    const frameIdx = isStrike ? 3 : flapCycle[Math.floor(t * cycleRate) % flapCycle.length];
     const fw = Math.floor(strip.img.naturalWidth / strip.frames);
     const fh = strip.img.naturalHeight;
-    const hoverPx = Math.round((Math.sin(t * 5.2) * 3.5 + 14) * scale * 0.65);
-    const drawSize = Math.max(24, Math.round(sizePx * 0.98));
+    const hoverSpeed = cfg.hoverSpeed || 5.2;
+    const hoverAmp = cfg.hoverAmp || 3.5;
+    const hoverBase = cfg.hoverBase || 14;
+    const hoverPx = Math.round((Math.sin(t * hoverSpeed) * hoverAmp + hoverBase) * scale * 0.65);
+    const drawSize = Math.max(24, Math.round(sizePx * (cfg.sizeMult || 0.98)));
 
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     if (options.drawShadow !== false) {
       const shadowScale = Math.max(0.55, 0.88 - (pose.zHeight || 0) * 0.02);
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+      ctx.fillStyle = isTome ? 'rgba(253, 224, 71, 0.22)' : 'rgba(0, 0, 0, 0.36)';
       ctx.beginPath();
       ctx.ellipse(
         x,
         y + 2,
-        Math.round(sizePx * 0.27 * shadowScale),
-        Math.round(sizePx * 0.12 * shadowScale),
+        Math.round(sizePx * (isTome ? 0.25 : 0.27) * shadowScale),
+        Math.round(sizePx * (isTome ? 0.11 : 0.12) * shadowScale),
         0,
         0,
         Math.PI * 2
       );
       ctx.fill();
+      if (isTome) {
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
+        ctx.beginPath();
+        ctx.ellipse(
+          x,
+          y + 2,
+          Math.round(sizePx * 0.18 * shadowScale),
+          Math.round(sizePx * 0.08 * shadowScale),
+          0,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
     }
 
     const drawY = Math.round(y - (pose.hop + pose.zHeight) * scale - hoverPx);
     const srcImg = pose.hitFlash && strip.flashCanvas ? strip.flashCanvas : strip.img;
     ctx.translate(x, drawY);
     ctx.scale(pose.flip ? -1 : 1, 1);
-    if (isStrike) ctx.rotate(0.14);
+    if (isStrike && !isTome) ctx.rotate(0.14);
     ctx.drawImage(
       srcImg,
       frameIdx * fw,

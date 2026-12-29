@@ -189,7 +189,7 @@ export const CLASS_DEFS = {
     primary: {
       id: 'warrior_primary',
       name: 'Iron Cleave',
-      cooldown: 0.24,
+      cooldown: 0.62,
       motion: 'lunge_forward',
       singleTarget: true,
       angleSpan: 1.15,
@@ -204,7 +204,7 @@ export const CLASS_DEFS = {
           slashStyle: 'steel_cleave',
           colorStart: '#f8fafc',
           colorEnd: '#94a3b8',
-          dmgMult: 1.0,
+          dmgMult: 1.35,
           kb: 1.8,
         },
       ],
@@ -240,11 +240,11 @@ export const CLASS_DEFS = {
     primary: {
       id: 'ranger_primary',
       name: 'Longbow Shot',
-      cooldown: 0.24,
+      cooldown: 0.60,
       motion: 'lunge_forward',
       ...SKILL_RESOURCE_RULES.ranger_primary,
       primitives: [
-        { type: 'projectile_volley', count: 1, spread: 0, speed: 13.4, icon: 'arrow', color: '#4ade80', trailColor: '#bbf7d0', dmgMult: 1.0, life: 1.15 },
+        { type: 'projectile_volley', count: 1, spread: 0, speed: 13.4, icon: 'arrow', color: '#4ade80', trailColor: '#bbf7d0', dmgMult: 1.35, life: 1.15 },
       ],
     },
     dash: {
@@ -270,10 +270,10 @@ export const CLASS_DEFS = {
     resource: CLASS_RESOURCES.witch,
     primary: {
       name: 'Psychic Bolt',
-      cooldown: 0.25,
+      cooldown: 0.68,
       motion: 'cast_raise',
       primitives: [
-        { type: 'projectile_volley', count: 1, spread: 0, speed: 12.6, icon: 'bolt', color: '#c084fc', trailColor: '#e9d5ff', dmgMult: 0.92, intScale: 0.35, life: 1.1 },
+        { type: 'projectile_volley', count: 1, spread: 0, speed: 12.6, icon: 'bolt', color: '#c084fc', trailColor: '#e9d5ff', dmgMult: 0.25, intScale: 0.90, life: 1.1 },
       ],
     },
     dash: {
@@ -297,11 +297,11 @@ export const CLASS_DEFS = {
     primary: {
       id: 'cleric_primary',
       name: 'Sunmace Swing',
-      cooldown: 0.25,
+      cooldown: 0.66,
       motion: 'lunge_forward',
       ...SKILL_RESOURCE_RULES.cleric_primary,
       primitives: [
-        { type: 'arc_sweep', radius: 2.35, angleSpan: 1.75, slashStyle: 'solar_mace', colorStart: '#fef08a', colorEnd: '#f5c542', dmgMult: 0.94, intScale: 0.30, kb: 3.8 },
+        { type: 'arc_sweep', radius: 2.35, angleSpan: 1.75, slashStyle: 'solar_mace', colorStart: '#fef08a', colorEnd: '#f5c542', dmgMult: 1.35, kb: 3.8 },
       ],
     },
     dash: {
@@ -325,7 +325,7 @@ export const CLASS_DEFS = {
     resource: CLASS_RESOURCES.assassin,
     primary: {
       name: 'Twin Fang',
-      cooldown: 0.20,
+      cooldown: 0.50,
       motion: 'lunge_forward',
       ...SKILL_RESOURCE_RULES.assassin_primary,
       primitives: [
@@ -336,7 +336,7 @@ export const CLASS_DEFS = {
           slashStyle: 'twin_fang',
           colorStart: '#f8fafc',
           colorEnd: '#fb7185',
-          dmgMult: 0.95,
+          dmgMult: 1.20,
           stealthBonus: 0.35,
           stealthForceCrit: true,
           kb: 2.6,
@@ -365,7 +365,7 @@ export const CLASS_DEFS = {
     resource: CLASS_RESOURCES.necromancer,
     primary: {
       name: 'Soul Bolt',
-      cooldown: 0.25,
+      cooldown: 0.68,
       motion: 'cast_raise',
       primitives: [
         {
@@ -376,8 +376,8 @@ export const CLASS_DEFS = {
           icon: 'soul_bolt',
           color: '#2dd4bf',
           trailColor: '#99f6e4',
-          dmgMult: 0.95,
-          intScale: 0.35,
+          dmgMult: 0.25,
+          intScale: 0.90,
           soulMark: 5.0,
           life: 1.15,
         },
@@ -404,7 +404,7 @@ export const CLASS_DEFS = {
     resource: CLASS_RESOURCES.paladin,
     primary: {
       name: 'Holy Cleave',
-      cooldown: 0.25,
+      cooldown: 0.68,
       motion: 'lunge_forward',
       primitives: [
         {
@@ -414,8 +414,8 @@ export const CLASS_DEFS = {
           slashStyle: 'holy_cleave',
           colorStart: '#fef08a',
           colorEnd: '#fbbf24',
-          dmgMult: 1.0,
-          defScale: 0.28,
+          dmgMult: 1.30,
+          defScale: 0.32,
           kb: 4.2,
         },
       ],

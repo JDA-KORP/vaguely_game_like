@@ -17,9 +17,14 @@ export function renderProjectiles(ctx, projectiles, worldToScreen, time) {
     const isoDy = (pr.vx + pr.vy) * 0.5;
     const ang = Math.atan2(isoDy, isoDx);
 
-    // Tapered directional pixel motion trail (sleek line for arrows, pixel pips for spells)
+    // Crisp isometric ground contact shadow so airborne projectiles read cleanly in 3D space
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
+    ctx.fillRect(Math.round(sc.x) - 5, Math.round(sc.y) - 1, 10, 3);
+
+    // Tapered directional pixel motion trail (sleek line for arrows, glowing ribbon for spells)
     if (pr.trail && pr.trail.length > 1) {
       ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
       if (pr.icon === 'arrow') {
         if (pr.isSnipe) {
           // Blazing sonic rail-beam streak + wind chevrons for Piercing Snipe
@@ -501,6 +506,52 @@ export function renderProjectiles(ctx, projectiles, worldToScreen, time) {
       ctx.restore();
     } else {
       spriteKey = pr.color === '#2dd4bf' ? 'bolt_teal' : 'bolt_violet';
+      // Sleek additive energy wake + pulsing diamond glow for basic Witch/Necro bolts
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.42;
+      ctx.strokeStyle = pr.color || '#c084fc';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(sc.x - isoDx * 1.8, sc.y - zOff - isoDy * 1.8);
+      ctx.lineTo(sc.x, sc.y - zOff);
+      ctx.stroke();
+      ctx.globalAlpha = 0.88;
+      ctx.strokeStyle = pr.trailColor || '#f5d0fe';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(sc.x - isoDx * 1.15, sc.y - zOff - isoDy * 1.15);
+      ctx.lineTo(sc.x, sc.y - zOff);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Subtle additive glint halo behind magic/radiant projectiles (no shadowBlur cost)
+    const isEnergyProj =
+      pr.icon === 'sunlance' ||
+      pr.icon === 'radiant_lance' ||
+      pr.icon === 'lightning' ||
+      pr.icon === 'hex_orb' ||
+      pr.icon === 'soul_bolt' ||
+      pr.icon === 'icicle' ||
+      pr.icon === 'bolt' ||
+      pr.isSnipe ||
+      pr.isTomeBolt;
+    if (isEnergyProj) {
+      const pulseR = 9 + Math.sin(time * 24 + sc.x * 0.15) * 2;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = pr.color || '#c084fc';
+      ctx.beginPath();
+      ctx.moveTo(sc.x, sc.y - zOff - pulseR);
+      ctx.lineTo(sc.x + pulseR, sc.y - zOff);
+      ctx.lineTo(sc.x, sc.y - zOff + pulseR);
+      ctx.lineTo(sc.x - pulseR, sc.y - zOff);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
     }
 
     const spr = getVfxSprite(spriteKey);
@@ -557,22 +608,90 @@ export function renderParticlesAndFloatText(ctx, particles, floatTexts, worldToS
       ctx.rotate(time * 14 + pt.vx);
       ctx.drawImage(spr, -12, -12, 24, 24);
       ctx.restore();
-    } else {
+    } else if (pt.isSparkle) {
+      const maxL = pt.maxLife || 0.36;
+      const frac = Math.max(0, Math.min(1, pt.life / maxL));
+      const twinkle = Math.sin(frac * Math.PI) * (0.65 + 0.35 * Math.sin(time * 22 + pt.x * 7 + pt.y * 5));
+      const r = Math.max(2, Math.round(2.5 + twinkle * 3.5));
+      const ix = Math.round(sc.x);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = Math.min(1, twinkle * 0.92);
       ctx.fillStyle = pt.color;
-      ctx.fillRect(sc.x - 2, py - 2, 4, 4);
+      // Vertical shimmer tail beneath rising sparkle star
+      ctx.fillRect(ix, py + 1, 1, Math.round(r * 1.4));
+      // 4-point pixel star arms
+      ctx.fillRect(ix - r, py - 1, r * 2 + 1, 2);
+      ctx.fillRect(ix - 1, py - r, 2, r * 2 + 1);
+      // White-hot twinkling center glint
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(ix - 1, py, 3, 1);
+      ctx.fillRect(ix, py - 1, 1, 3);
+      ctx.restore();
+    } else {
+      const maxL = pt.maxLife || 0.45;
+      const frac = Math.max(0, Math.min(1, pt.life / maxL));
+      const spdSq = (pt.vx || 0) * (pt.vx || 0) + (pt.vy || 0) * (pt.vy || 0);
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, frac * 1.45);
+      if (spdSq > 2.2) {
+        // Directional velocity-aligned spark streak for crisp 16-bit hit/explosion energy
+        const ivx = (pt.vx - pt.vy) * 1.9;
+        const ivy = (pt.vx + pt.vy) * 0.95 - (pt.vz || 0) * 0.9;
+        ctx.strokeStyle = pt.color;
+        ctx.lineWidth = frac > 0.55 ? 2.4 : 1.6;
+        ctx.beginPath();
+        ctx.moveTo(sc.x - ivx, py - ivy);
+        ctx.lineTo(sc.x + ivx * 0.45, py + ivy * 0.45);
+        ctx.stroke();
+        if (frac > 0.62) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(sc.x) - 1, Math.round(py) - 1, 2, 2);
+        }
+      } else {
+        const sz = frac > 0.5 ? 4 : 3;
+        const half = sz >> 1;
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(Math.round(sc.x) - half, Math.round(py) - half, sz, sz);
+        if (frac > 0.72) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(Math.round(sc.x) - 1, Math.round(py) - 1, 2, 2);
+        }
+      }
+      ctx.restore();
     }
   }
 
-  ctx.font = 'bold 12px ui-monospace, Consolas, monospace';
   ctx.textAlign = 'center';
   for (const ft of floatTexts) {
     const sc = worldToScreen(ft.x, ft.y);
+    const maxL = ft.maxLife || 0.85;
+    const age = maxL - ft.life;
+    const isCritPop = typeof ft.text === 'string' && ft.text.endsWith('!');
+    const popScale = isCritPop
+      ? age < 0.14
+        ? 1.42 - (age / 0.14) * 0.28
+        : 1.14
+      : 1.0;
+    const drawY = Math.round(sc.y - 26 - ft.rise);
     ctx.save();
-    ctx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
-    ctx.fillStyle = '#090b10';
-    ctx.fillText(ft.text, sc.x + 1, Math.round(sc.y - 26 - ft.rise) + 1);
-    ctx.fillStyle = ft.color;
-    ctx.fillText(ft.text, sc.x, Math.round(sc.y - 26 - ft.rise));
+    ctx.globalAlpha = Math.max(0, Math.min(1, (ft.life / maxL) * 1.25));
+    ctx.font = isCritPop
+      ? '900 13px ui-monospace, Consolas, monospace'
+      : 'bold 12px ui-monospace, Consolas, monospace';
+    if (popScale !== 1.0) {
+      ctx.translate(sc.x, drawY);
+      ctx.scale(popScale, popScale);
+      ctx.fillStyle = '#090b10';
+      ctx.fillText(ft.text, 1, 1);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, 0, 0);
+    } else {
+      ctx.fillStyle = '#090b10';
+      ctx.fillText(ft.text, sc.x + 1, drawY + 1);
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, sc.x, drawY);
+    }
     ctx.restore();
   }
 }

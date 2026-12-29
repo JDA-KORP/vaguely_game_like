@@ -266,18 +266,19 @@ export function computeScaledStats({
     }
   }
 
-  const ringHpPressure = Math.pow(1.28, Math.max(0, currentRing - 1));
-  const ringAtkPressure = Math.pow(1.18, Math.max(0, currentRing - 1));
-  const effectivePower = budget * levelMult * distanceMult * ringHpPressure;
+  // Matched Ring 1..7+ curve: avoids double-exponential spikes while keeping Ring 1 engaging and Endless challenging
+  const hpBudgetCurve = Math.pow(budget, 0.80) * 3.45;
+  const atkBudgetCurve = Math.pow(budget, 0.80) * 2.15;
+  const effectivePower = hpBudgetCurve * levelMult * distanceMult;
 
-  const maxHp = Math.max(10, Math.round(base.maxHp * stageHpMult * effectivePower * modHpMult));
+  const maxHp = Math.max(20, Math.round(base.maxHp * stageHpMult * effectivePower * modHpMult));
   const atk = Math.max(
-    2,
-    Math.round(base.atk * stageAtkMult * Math.pow(budget, 0.95) * ringAtkPressure * Math.pow(levelMult * distanceMult, 0.7) * modAtkMult)
+    4,
+    Math.round(base.atk * stageAtkMult * atkBudgetCurve * Math.pow(levelMult * distanceMult, 0.65) * modAtkMult)
   );
   const def = Math.max(
     0,
-    Math.round(base.def * stageDefMult * (1 + (budget - 1) * 0.65) + Math.max(0, currentRing - 1) * 2.5)
+    Math.round(base.def * stageDefMult * (1 + (Math.pow(budget, 0.65) - 1) * 0.85) + Math.max(0, currentRing - 1) * 3.5)
   );
   const speed = Number((base.speed * stageSpdMult * modSpdMult).toFixed(2));
   const crit = Math.min(0.45, Number((base.crit + stageIndex * 0.015).toFixed(3)));

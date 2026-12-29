@@ -10,6 +10,11 @@ import { getBasicAttackForClass } from './data/basicAttacks.js';
 import { getSkillResourceRule } from './data/resources.js';
 import { canAffordSkill } from './core/resources.js';
 import {
+  BASE_DODGE_CAP,
+  MIN_ATTACK_COOLDOWN_SEC,
+  attacksPerSecToAspd,
+} from './core/combat.js';
+import {
   dispatchIntent,
   createControlModeIntent,
   createEquipItemIntent,
@@ -887,23 +892,51 @@ function renderSidebarAndTopHud() {
   }
 }
 
+function formatItemStatSummary(eff) {
+  if (!eff) return '';
+  const parts = [];
+  if (eff.atkBonus) parts.push(`+${eff.atkBonus} ATK`);
+  if (eff.intBonus) parts.push(`+${eff.intBonus} INT`);
+  if (eff.agiBonus) parts.push(`+${eff.agiBonus} AGI`);
+  if (eff.hpBonus) parts.push(`+${eff.hpBonus} HP`);
+  if (eff.defBonus) parts.push(`+${eff.defBonus} DEF`);
+  if (eff.dodgeCapBonus) parts.push(`+${eff.dodgeCapBonus}% MAX DODGE`);
+  if (eff.atkSpeedBonus) parts.push(`+${eff.atkSpeedBonus}% ASPD`);
+  if (eff.critBonus) parts.push(`+${eff.critBonus}% CRIT`);
+  if (eff.dodgeBonus) parts.push(`+${eff.dodgeBonus}% DODGE`);
+  if (eff.critDmgBonus) parts.push(`+${eff.critDmgBonus}% CRIT DMG`);
+  if (eff.speedBonus) parts.push(`+${eff.speedBonus}% SPD`);
+  const resEff = eff.resourceEffBonus ?? eff.rageEfficiencyBonus ?? 0;
+  if (resEff) parts.push(`+${resEff}% RES`);
+  return parts.slice(0, 3).join(' · ') || 'No Stats';
+}
+
 function renderHeroStatsGrid(force = false) {
   if (!els.heroStatsGrid || !engine.player) return;
   const p = engine.player;
   const eff = engine._getEffectivePlayerStats();
+  const baseAtkCd =
+    getBasicAttackForClass(engine.classId)?.cooldown ||
+    CLASS_DEFS[engine.classId]?.primary?.cooldown ||
+    0.62;
+  const effCd = Math.max(MIN_ATTACK_COOLDOWN_SEC, baseAtkCd / (eff.atkSpeedMult || 1.0));
+  const aps = 1 / effCd;
+  const aspd = attacksPerSecToAspd(aps);
+  const dodgePct = Math.round((eff.dodge || 0) * 100);
+  const dodgeCapPct = Math.round((eff.dodgeCap || BASE_DODGE_CAP) * 100);
   const stats = [
     ['MAX HP', p.maxHp],
     ['ATK', eff.atk],
-    ['ATK SPD', `${Math.round((eff.atkSpeedMult || 1.0) * 100)}%`],
+    ['INT', eff.int ?? 0],
+    ['AGI', eff.agi ?? 0],
+    ['ASPD', `${aspd} (${aps.toFixed(1)}/s)`],
     ['CRIT', `${Math.round((eff.crit || 0) * 100)}%`],
     ['CRIT DMG', `${Math.round((eff.critDmg || 1.7) * 100)}%`],
     ['SPD', Number(eff.speed || p.speed).toFixed(1)],
     ['DEF', eff.def],
-    ['DODGE', `${Math.round((eff.dodge || 0) * 100)}%`],
-    ['INT', eff.int ?? 0],
-    ['RAGE EFF', `${Math.round((eff.rageEfficiency || 0) * 100)}%`],
-    ['PROCS', p.procs.length],
-    ['FOES', engine.enemies.length],
+    ['DODGE', `${dodgePct}%/${dodgeCapPct}%`],
+    ['RES EFF', `${Math.round((eff.rageEfficiency || 0) * 100)}%`],
+    ['CDR', `${Math.round((eff.skillCdrPct || 0) * 100)}%`],
   ];
   const sig = stats.map(([k, v]) => `${k}:${v}`).join('|');
   if (!force && sig === lastHeroStatsSig) return;
@@ -932,7 +965,13 @@ function renderLootTooltip(item, clientX, clientY, isFloorDrop = true) {
 
   const rar = RARITIES[item.rarity] || RARITIES.common;
   const equipped = engine.equipment[item.slot] || null;
-  const deltas = computeStatDeltas(item, equipped);
+  const candForDelta = EQUIP_SLOTS.includes(item.slot)
+    ? { ...item, stats: getEffectiveItemStats(item) }
+    : item;
+  const eqForDelta = equipped && EQUIP_SLOTS.includes(equipped.slot)
+    ? { ...equipped, stats: getEffectiveItemStats(equipped) }
+    : equipped;
+  const deltas = computeStatDeltas(candForDelta, eqForDelta);
   const compatible = isItemCompatibleWithClass(item, engine.classId);
 
   const deltaRows = deltas.map((d) => {
@@ -1491,7 +1530,7 @@ function renderGearDrawer() {
       info.innerHTML = `
         <div class="gear-slot-tag">${slot} · ${item.subtype} ${formatItemMetaBadges(item)}</div>
         <div class="entity-title" style="color:${rar.color}">${item.name}</div>
-        <div class="entity-sub">+${eff.atkBonus} ATK · +${eff.hpBonus} HP</div>
+        <div class="entity-sub">${formatItemStatSummary(eff)}</div>
         <div class="gear-dur-row">
           <span class="gear-dur-label" style="color:${durColor}">${durLabel}</span>
           <span class="gear-dur-track"><span class="gear-dur-fill" style="width:${durPct}%;background:${durColor}"></span></span>
@@ -1559,7 +1598,7 @@ function renderGearDrawer() {
         : `<span style="color:${dur.color}">${dur.label}</span>`;
       info.innerHTML = `
         <div class="entity-title" style="color:${rar.color}">${item.name} ${formatItemMetaBadges(item)}</div>
-        <div class="entity-sub">${item.slot}${item.subtype !== item.slot ? ` (${item.subtype})` : ''} · +${eff.atkBonus} ATK · +${eff.hpBonus} HP · ${durSpan}</div>
+        <div class="entity-sub">${item.slot}${item.subtype !== item.slot ? ` (${item.subtype})` : ''} · ${formatItemStatSummary(eff)} · ${durSpan}</div>
       `;
     }
 

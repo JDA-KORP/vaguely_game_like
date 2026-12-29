@@ -45,10 +45,9 @@ export function tickResource(state, dt) {
  * @param {number} [rageGainMult=1.0]
  * @returns {number} delta added
  */
-export function applyHitResourceGain(state, multiplier = 0.35, rageGainMult = 1.0) {
+export function applyHitResourceGain(state, multiplier = 0.52, rageGainMult = 1.0) {
   if (!state || state.type === 'momentum') return 0;
-  const mult = state.type === 'rage' ? rageGainMult : 1.0;
-  const gain = (state.gainOnHit || 0) * multiplier * mult;
+  const gain = (state.gainOnHit || 0) * multiplier * Math.max(0.5, rageGainMult);
   if (gain <= 0) return 0;
   const prev = state.current;
   state.current = clamp(prev + gain, 0, state.max);
@@ -67,8 +66,8 @@ export function canAffordSkill(state, rule, rageCostMult = 1.0) {
   if (!rule || !rule.cost) return { ok: true };
   if (!state) return { ok: false, reason: 'No resource state' };
   const effectiveCost =
-    state.type === 'rage' && rule.cost
-      ? Math.max(1, Math.round(rule.cost * rageCostMult))
+    state.type !== 'momentum' && rule.cost
+      ? Math.max(1, Math.round(rule.cost * Math.max(0.45, rageCostMult)))
       : rule.cost;
   if (state.current >= effectiveCost) return { ok: true };
   return { ok: false, reason: `Need ${effectiveCost} ${state.label}` };
@@ -95,11 +94,13 @@ export function applySkillResource(
     extraHits: 0,
   };
   if (!state || !rule) return result;
+  const gainMult = Math.max(0.5, rageGainMult);
+  const costMult = Math.max(0.45, rageCostMult);
 
   if (rule.cost) {
     const effectiveCost =
-      state.type === 'rage'
-        ? Math.max(1, Math.round(rule.cost * rageCostMult))
+      state.type !== 'momentum'
+        ? Math.max(1, Math.round(rule.cost * costMult))
         : rule.cost;
     const prev = state.current;
     state.current = Math.max(0, prev - effectiveCost);
@@ -107,24 +108,23 @@ export function applySkillResource(
   }
 
   if (rule.rageGain) {
-    const effectiveGain =
-      state.type === 'rage'
-        ? +(rule.rageGain * rageGainMult).toFixed(2)
-        : rule.rageGain;
+    const effectiveGain = +(rule.rageGain * gainMult).toFixed(2);
     const prev = state.current;
     state.current = Math.min(state.max, prev + effectiveGain);
     result.gained += state.current - prev;
   }
 
   if (rule.focusGain) {
+    const effectiveGain = +(rule.focusGain * gainMult).toFixed(2);
     const prev = state.current;
-    state.current = Math.min(state.max, prev + rule.focusGain);
+    state.current = Math.min(state.max, prev + effectiveGain);
     result.gained += state.current - prev;
   }
 
   if (rule.manaGain) {
+    const effectiveGain = +(rule.manaGain * gainMult).toFixed(2);
     const prev = state.current;
-    state.current = Math.min(state.max, prev + rule.manaGain);
+    state.current = Math.min(state.max, prev + effectiveGain);
     result.gained += state.current - prev;
   }
 
