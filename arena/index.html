@@ -262,6 +262,23 @@
           <div class="sandbox-companion-box" id="sandbox-companion-box"></div>
         </section>
 
+        <!-- Co-op Session (Local Multi-Tab or WebSocket Server) -->
+        <section class="side-card">
+          <div class="side-header">
+            <h3>CO-OP SESSION</h3>
+            <span class="mono-dim" id="coop-status-badge">SOLO</span>
+          </div>
+          <div class="sandbox-row">
+            <input type="text" id="coop-room-input" class="input-select select-compact" value="COOP1" placeholder="Room code" style="width:90px;" />
+            <input type="text" id="coop-ws-input" class="input-select select-compact" value="wss://coop-relay-production-bb1ce51b.up.railway.app" placeholder="wss://... (blank = local)" style="flex:1;" />
+          </div>
+          <div class="sandbox-row" style="margin-top:4px;gap:4px;">
+            <button type="button" id="btn-coop-host" class="btn btn-accent btn-xs">Host</button>
+            <button type="button" id="btn-coop-join" class="btn btn-secondary btn-xs">Join</button>
+            <button type="button" id="btn-coop-leave" class="btn btn-secondary btn-xs">Leave</button>
+          </div>
+        </section>
+
         <!-- Map & Zone Inspector (7-Map Arc & Generative Sandbox) -->
         <section class="side-card" id="map-inspector-card">
           <div class="side-header">

@@ -24,6 +24,8 @@ import {
 import { drawCompositeNpc } from './render/npcs.js';
 import { drawFloorLootDrop } from './render/items.js';
 import { worldRendererMethods } from './render/worldRenderer.js';
+import { MinimapRenderer } from './render/minimap.js';
+import { CoopSession } from './net/coopSession.js';
 import {
   ENEMY_SKILL_THEMES,
   pickEnemySkill,
@@ -225,6 +227,10 @@ export class ArenaEngine {
     this._cachedMythicHooks = null;
     this._enemyGrid = new SpatialGrid(3.0);
     this._gridScratch = [];
+    this.minimap = new MinimapRenderer();
+    this.showMinimap = true;
+    this.coopSession = null;
+    this.remotePlayers = new Map();
 
     this.paused = false;
     this.modalOpen = false;
@@ -2137,6 +2143,43 @@ export class ArenaEngine {
     this.paused = p;
   }
 
+  hostCoop(roomCode = 'COOP1', { wsUrl = '' } = {}) {
+    this.leaveCoop();
+    this.coopSession = new CoopSession({
+      role: 'host',
+      roomCode,
+      wsUrl,
+      onPeerChange: () => this._requestHudUpdate(),
+    });
+    this.remotePlayers = this.coopSession.remotePlayers;
+    this.callbacks.onBanner?.(`CO-OP HOST: ${this.coopSession.roomCode}`);
+    this._requestHudUpdate();
+    return { ok: true, role: 'host', roomCode: this.coopSession.roomCode };
+  }
+
+  joinCoop(roomCode = 'COOP1', { wsUrl = '' } = {}) {
+    this.leaveCoop();
+    this.coopSession = new CoopSession({
+      role: 'guest',
+      roomCode,
+      wsUrl,
+      onPeerChange: () => this._requestHudUpdate(),
+    });
+    this.remotePlayers = this.coopSession.remotePlayers;
+    this.callbacks.onBanner?.(`CO-OP JOINED: ${this.coopSession.roomCode}`);
+    this._requestHudUpdate();
+    return { ok: true, role: 'guest', roomCode: this.coopSession.roomCode };
+  }
+
+  leaveCoop() {
+    if (this.coopSession) {
+      this.coopSession.close();
+      this.coopSession = null;
+    }
+    this.remotePlayers = new Map();
+    this._requestHudUpdate();
+  }
+
   setDebugPartnerUnlock(enabled) {
     this.debugPartnerUnlock = enabled;
     if (!this.partnerDef) {
@@ -3228,6 +3271,18 @@ export class ArenaEngine {
     this._updateGroundDrops(dt);
     this._updateXpOrbs(dt);
     this._updateVfx(dt);
+    if (this.minimap && this.player && this.currentZone) {
+      this.minimap.reveal(
+        this.currentZoneId || this.currentZone.id,
+        this.player.x,
+        this.player.y,
+        this.currentZone.halfW || 76,
+        this.currentZone.halfH || 76
+      );
+    }
+    if (this.coopSession) {
+      this.coopSession.tick(dt, this.player, this);
+    }
     if (this.particles.length > MAX_PARTICLES) this.particles.splice(0, this.particles.length - MAX_PARTICLES);
     if (this.floatTexts.length > MAX_FLOAT_TEXTS) this.floatTexts.splice(0, this.floatTexts.length - MAX_FLOAT_TEXTS);
     if (this.slashes.length > MAX_SLASHES) this.slashes.splice(0, this.slashes.length - MAX_SLASHES);
@@ -6975,6 +7030,29 @@ export class ArenaEngine {
       ctx.restore();
     }
     this._renderDepthSortedActors(ctx);
+    if (this.remotePlayers && this.remotePlayers.size > 0) {
+      ctx.save();
+      for (const rp of this.remotePlayers.values()) {
+        if (rp.zoneId && rp.zoneId !== this.currentZoneId) continue;
+        const sc = this.worldToScreen(rp.x, rp.y);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+        ctx.beginPath();
+        ctx.ellipse(sc.x, sc.y, 16, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(sc.x, sc.y - 18, 10, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.font = '600 10px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#e0f2fe';
+        ctx.fillText(`${rp.name || 'Ally'} (${rp.classId || 'hero'})`, sc.x, sc.y - 34);
+      }
+      ctx.restore();
+    }
     for (const fn of ['_renderAurasAndRings', '_renderSlashesAndProjectiles', '_renderParticlesAndFloatText']) {
       if (fn === '_renderAurasAndRings') continue; // already rendered before depth sort
       ctx.save();
@@ -6988,6 +7066,16 @@ export class ArenaEngine {
     }
     this._renderInspectorOverlays(ctx);
     this._renderSafeZoneBadge(ctx);
+    if (this.showMinimap && this.minimap) {
+      ctx.save();
+      try {
+        this.minimap.render(ctx, this);
+      } catch (err) {
+        console.error('[RenderMinimap]', err);
+      } finally {
+        ctx.restore();
+      }
+    }
   }
 
   _isInViewport(wx, wy, marginX = 160, marginY = 220) {
@@ -7454,6 +7542,10 @@ export class ArenaEngine {
     window.addEventListener('keydown', (e) => {
       if (this.modalOpen) return;
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') {
+        return;
+      }
+      if (e.code === 'KeyM') {
+        this.showMinimap = !this.showMinimap;
         return;
       }
       if (e.key === 'Alt' || e.code === 'AltLeft' || e.code === 'AltRight') {

@@ -2923,6 +2923,31 @@ const setDebugOpen = (open) => {
 debugToggleBtn?.addEventListener('click', () => setDebugOpen(true));
 debugCloseBtn?.addEventListener('click', () => setDebugOpen(false));
 
+const coopStatusEl = document.getElementById('coop-status-badge');
+const coopRoomEl = document.getElementById('coop-room-input');
+const coopWsEl = document.getElementById('coop-ws-input');
+const refreshCoopBadge = () => {
+  if (!coopStatusEl) return;
+  if (!engine.coopSession) {
+    coopStatusEl.textContent = 'SOLO';
+    return;
+  }
+  const count = engine.remotePlayers ? engine.remotePlayers.size : 0;
+  coopStatusEl.textContent = `${engine.coopSession.role.toUpperCase()} · ${engine.coopSession.roomCode} (${count + 1}P)`;
+};
+document.getElementById('btn-coop-host')?.addEventListener('click', () => {
+  engine.hostCoop(coopRoomEl?.value || 'COOP1', { wsUrl: coopWsEl?.value || '' });
+  refreshCoopBadge();
+});
+document.getElementById('btn-coop-join')?.addEventListener('click', () => {
+  engine.joinCoop(coopRoomEl?.value || 'COOP1', { wsUrl: coopWsEl?.value || '' });
+  refreshCoopBadge();
+});
+document.getElementById('btn-coop-leave')?.addEventListener('click', () => {
+  engine.leaveCoop();
+  refreshCoopBadge();
+});
+
 els.inspectKeySelect.addEventListener('change', () => {
   engine.setInspectKey(els.inspectKeySelect.value);
   els.inspectKeySelect.blur();
