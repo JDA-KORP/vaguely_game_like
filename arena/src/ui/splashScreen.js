@@ -4,7 +4,7 @@
  * - Manages saved hero slots (Continue / Create New / Delete) backed by characterStore.js
  */
 
-import splashBgUrl from '../../assets/splash/siegeforge_splash_bg.jpg';
+import splashBgUrl from '../../assets/splash/siegeforge_splash_bg.webp';
 import { CLASS_DEFS } from '../skills.js';
 import { CLASS_HAND_RULES } from '../gear.js';
 import { getZoneDef } from '../maps.js';

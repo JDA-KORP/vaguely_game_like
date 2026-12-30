@@ -2,12 +2,12 @@
  * Map 2 (Sunlit Meadows) Visual Asset Loader — thin wrapper around mapAssetLoader.js.
  */
 
-import meadowGroundUrl from '../../assets/sprites/map2/meadow_ground_tile.jpg';
-import meadowOakTreeUrl from '../../assets/sprites/map2/meadow_oak_tree.jpg';
-import meadowBlossomTreeUrl from '../../assets/sprites/map2/meadow_blossom_tree.jpg';
-import meadowBerryBushUrl from '../../assets/sprites/map2/meadow_berry_bush.jpg';
-import meadowWildflowerUrl from '../../assets/sprites/map2/meadow_wildflower_clump.jpg';
-import meadowCampTentUrl from '../../assets/sprites/map2/meadow_camp_tent.jpg';
+import meadowGroundUrl from '../../assets/sprites/map2/meadow_ground_tile.webp';
+import meadowOakTreeUrl from '../../assets/sprites/map2/meadow_oak_tree.webp';
+import meadowBlossomTreeUrl from '../../assets/sprites/map2/meadow_blossom_tree.webp';
+import meadowBerryBushUrl from '../../assets/sprites/map2/meadow_berry_bush.webp';
+import meadowWildflowerUrl from '../../assets/sprites/map2/meadow_wildflower_clump.webp';
+import meadowCampTentUrl from '../../assets/sprites/map2/meadow_camp_tent.webp';
 import { createMapAssetLoader } from './mapAssetLoader.js';
 
 const loader = createMapAssetLoader({

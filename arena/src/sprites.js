@@ -27,14 +27,14 @@ export {
   drawHeroThumb,
 };
 
-import falconStripUrl from '../assets/sprites/pets/falcon_strip4.png';
-import wolfStripUrl from '../assets/sprites/pets/wolf_strip4.png';
-import bearStripUrl from '../assets/sprites/pets/bear_strip4.png';
-import blackCatStripUrl from '../assets/sprites/pets/black_cat_strip4.png';
-import tomeStripUrl from '../assets/sprites/pets/tome_strip4.png';
-import skeletonVanguardStripUrl from '../assets/sprites/pets/skeleton_vanguard_strip4.png';
-import skeletonArcherStripUrl from '../assets/sprites/pets/skeleton_archer_strip4.png';
-import skeletonColossusStripUrl from '../assets/sprites/pets/skeleton_colossus_strip4.png';
+import falconStripUrl from '../assets/sprites/pets/falcon_strip4.webp';
+import wolfStripUrl from '../assets/sprites/pets/wolf_strip4.webp';
+import bearStripUrl from '../assets/sprites/pets/bear_strip4.webp';
+import blackCatStripUrl from '../assets/sprites/pets/black_cat_strip4.webp';
+import tomeStripUrl from '../assets/sprites/pets/tome_strip4.webp';
+import skeletonVanguardStripUrl from '../assets/sprites/pets/skeleton_vanguard_strip4.webp';
+import skeletonArcherStripUrl from '../assets/sprites/pets/skeleton_archer_strip4.webp';
+import skeletonColossusStripUrl from '../assets/sprites/pets/skeleton_colossus_strip4.webp';
 
 const OUTLINE_RGB = [27, 20, 26]; // #1b141a
 

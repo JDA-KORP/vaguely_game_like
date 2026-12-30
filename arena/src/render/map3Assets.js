@@ -2,12 +2,12 @@
  * Map 3 (Whispering Wilds) Visual Asset Loader — thin wrapper around mapAssetLoader.js.
  */
 
-import wildsGroundUrl from '../../assets/sprites/map3/wilds_ground_tile.jpg';
-import wildsAncientPineUrl from '../../assets/sprites/map3/wilds_ancient_pine.jpg';
-import wildsWeepingWillowUrl from '../../assets/sprites/map3/wilds_weeping_willow.jpg';
-import wildsFernBushUrl from '../../assets/sprites/map3/wilds_fern_bush.jpg';
-import wildsMossyLogUrl from '../../assets/sprites/map3/wilds_mossy_log.jpg';
-import wildsRangerTentUrl from '../../assets/sprites/map3/wilds_ranger_tent.jpg';
+import wildsGroundUrl from '../../assets/sprites/map3/wilds_ground_tile.webp';
+import wildsAncientPineUrl from '../../assets/sprites/map3/wilds_ancient_pine.webp';
+import wildsWeepingWillowUrl from '../../assets/sprites/map3/wilds_weeping_willow.webp';
+import wildsFernBushUrl from '../../assets/sprites/map3/wilds_fern_bush.webp';
+import wildsMossyLogUrl from '../../assets/sprites/map3/wilds_mossy_log.webp';
+import wildsRangerTentUrl from '../../assets/sprites/map3/wilds_ranger_tent.webp';
 import { createMapAssetLoader } from './mapAssetLoader.js';
 
 const loader = createMapAssetLoader({

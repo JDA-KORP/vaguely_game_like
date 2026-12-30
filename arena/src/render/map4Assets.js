@@ -2,12 +2,12 @@
  * Map 4 (Sunken Ruins) Visual Asset Loader — thin wrapper around mapAssetLoader.js.
  */
 
-import ruinsGroundUrl from '../../assets/sprites/map4/ruins_ground_tile.jpg';
-import ruinsCrackedPillarUrl from '../../assets/sprites/map4/ruins_cracked_pillar.jpg';
-import ruinsSunkenObeliskUrl from '../../assets/sprites/map4/ruins_sunken_obelisk.jpg';
-import ruinsExpeditionTentUrl from '../../assets/sprites/map4/ruins_expedition_tent.jpg';
-import ruinsRuinBushUrl from '../../assets/sprites/map4/ruins_ruin_bush.jpg';
-import ruinsStoneBrazierUrl from '../../assets/sprites/map4/ruins_stone_brazier.jpg';
+import ruinsGroundUrl from '../../assets/sprites/map4/ruins_ground_tile.webp';
+import ruinsCrackedPillarUrl from '../../assets/sprites/map4/ruins_cracked_pillar.webp';
+import ruinsSunkenObeliskUrl from '../../assets/sprites/map4/ruins_sunken_obelisk.webp';
+import ruinsExpeditionTentUrl from '../../assets/sprites/map4/ruins_expedition_tent.webp';
+import ruinsRuinBushUrl from '../../assets/sprites/map4/ruins_ruin_bush.webp';
+import ruinsStoneBrazierUrl from '../../assets/sprites/map4/ruins_stone_brazier.webp';
 import { createMapAssetLoader } from './mapAssetLoader.js';
 
 const loader = createMapAssetLoader({

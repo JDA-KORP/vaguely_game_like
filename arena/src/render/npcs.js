@@ -9,27 +9,27 @@
 
 import { HERO_HEIGHT_M, RENDER_PX_PER_METER } from './renderScale.js';
 
-import pronteraEquipUrl from '../../assets/sprites/npcs/prontera_hub_equipment_merchant.png';
-import pronteraSmithUrl from '../../assets/sprites/npcs/prontera_hub_blacksmith.png';
-import pronteraConsUrl from '../../assets/sprites/npcs/prontera_hub_consumable_merchant.png';
-import meadowsEquipUrl from '../../assets/sprites/npcs/sunlit_meadows_equipment_merchant.png';
-import meadowsSmithUrl from '../../assets/sprites/npcs/sunlit_meadows_blacksmith.png';
-import meadowsConsUrl from '../../assets/sprites/npcs/sunlit_meadows_consumable_merchant.png';
-import wildsEquipUrl from '../../assets/sprites/npcs/whispering_wilds_equipment_merchant.png';
-import wildsSmithUrl from '../../assets/sprites/npcs/whispering_wilds_blacksmith.png';
-import wildsConsUrl from '../../assets/sprites/npcs/whispering_wilds_consumable_merchant.png';
-import ruinsEquipUrl from '../../assets/sprites/npcs/sunken_ruins_equipment_merchant.png';
-import ruinsSmithUrl from '../../assets/sprites/npcs/sunken_ruins_blacksmith.png';
-import ruinsConsUrl from '../../assets/sprites/npcs/sunken_ruins_consumable_merchant.png';
-import cavernsEquipUrl from '../../assets/sprites/npcs/hollow_caverns_equipment_merchant.png';
-import cavernsSmithUrl from '../../assets/sprites/npcs/hollow_caverns_blacksmith.png';
-import cavernsConsUrl from '../../assets/sprites/npcs/hollow_caverns_consumable_merchant.png';
-import mireEquipUrl from '../../assets/sprites/npcs/festering_mire_equipment_merchant.png';
-import mireSmithUrl from '../../assets/sprites/npcs/festering_mire_blacksmith.png';
-import mireConsUrl from '../../assets/sprites/npcs/festering_mire_consumable_merchant.png';
-import hellforgeEquipUrl from '../../assets/sprites/npcs/hellforge_depths_equipment_merchant.png';
-import hellforgeSmithUrl from '../../assets/sprites/npcs/hellforge_depths_blacksmith.png';
-import hellforgeConsUrl from '../../assets/sprites/npcs/hellforge_depths_consumable_merchant.png';
+import pronteraEquipUrl from '../../assets/sprites/npcs/prontera_hub_equipment_merchant.webp';
+import pronteraSmithUrl from '../../assets/sprites/npcs/prontera_hub_blacksmith.webp';
+import pronteraConsUrl from '../../assets/sprites/npcs/prontera_hub_consumable_merchant.webp';
+import meadowsEquipUrl from '../../assets/sprites/npcs/sunlit_meadows_equipment_merchant.webp';
+import meadowsSmithUrl from '../../assets/sprites/npcs/sunlit_meadows_blacksmith.webp';
+import meadowsConsUrl from '../../assets/sprites/npcs/sunlit_meadows_consumable_merchant.webp';
+import wildsEquipUrl from '../../assets/sprites/npcs/whispering_wilds_equipment_merchant.webp';
+import wildsSmithUrl from '../../assets/sprites/npcs/whispering_wilds_blacksmith.webp';
+import wildsConsUrl from '../../assets/sprites/npcs/whispering_wilds_consumable_merchant.webp';
+import ruinsEquipUrl from '../../assets/sprites/npcs/sunken_ruins_equipment_merchant.webp';
+import ruinsSmithUrl from '../../assets/sprites/npcs/sunken_ruins_blacksmith.webp';
+import ruinsConsUrl from '../../assets/sprites/npcs/sunken_ruins_consumable_merchant.webp';
+import cavernsEquipUrl from '../../assets/sprites/npcs/hollow_caverns_equipment_merchant.webp';
+import cavernsSmithUrl from '../../assets/sprites/npcs/hollow_caverns_blacksmith.webp';
+import cavernsConsUrl from '../../assets/sprites/npcs/hollow_caverns_consumable_merchant.webp';
+import mireEquipUrl from '../../assets/sprites/npcs/festering_mire_equipment_merchant.webp';
+import mireSmithUrl from '../../assets/sprites/npcs/festering_mire_blacksmith.webp';
+import mireConsUrl from '../../assets/sprites/npcs/festering_mire_consumable_merchant.webp';
+import hellforgeEquipUrl from '../../assets/sprites/npcs/hellforge_depths_equipment_merchant.webp';
+import hellforgeSmithUrl from '../../assets/sprites/npcs/hellforge_depths_blacksmith.webp';
+import hellforgeConsUrl from '../../assets/sprites/npcs/hellforge_depths_consumable_merchant.webp';
 
 const OUTLINE = '#1b141a';
 const NPC_RENDER_HEIGHT_PX = Math.round(HERO_HEIGHT_M * RENDER_PX_PER_METER); // 101px (1.625x)

@@ -3,12 +3,12 @@
  * High-contrast highlights, rendered with imageSmoothingEnabled = false.
  */
 
-import arrowEmeraldUrl from '../assets/sprites/projectiles/arrow_emerald.png';
-import arrowPyroUrl from '../assets/sprites/projectiles/arrow_pyro.png';
-import arrowCryoUrl from '../assets/sprites/projectiles/arrow_cryo.png';
-import arrowVenomUrl from '../assets/sprites/projectiles/arrow_venom.png';
-import arrowArcaneUrl from '../assets/sprites/projectiles/arrow_arcane.png';
-import arrowHolyUrl from '../assets/sprites/projectiles/arrow_holy.png';
+import arrowEmeraldUrl from '../assets/sprites/projectiles/arrow_emerald.webp';
+import arrowPyroUrl from '../assets/sprites/projectiles/arrow_pyro.webp';
+import arrowCryoUrl from '../assets/sprites/projectiles/arrow_cryo.webp';
+import arrowVenomUrl from '../assets/sprites/projectiles/arrow_venom.webp';
+import arrowArcaneUrl from '../assets/sprites/projectiles/arrow_arcane.webp';
+import arrowHolyUrl from '../assets/sprites/projectiles/arrow_holy.webp';
 
 const OUTLINE_RGB = [27, 20, 26]; // #1b141a
 const atlas = new Map();

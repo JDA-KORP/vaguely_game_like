@@ -4,6 +4,10 @@
  */
 
 import { createRng } from './prng.js';
+import { SpatialGrid } from './spatialGrid.js';
+
+const _auraGrid = new SpatialGrid(3.5);
+const _auraNeighbors = [];
 import {
   MAX_LINEAGE_STAGES,
   LINEAGE_DB,
@@ -519,6 +523,15 @@ export function applyEnemyAuras(enemies, dt = 0) {
     e.def = e.baseDef;
   }
 
+  const useGrid = enemies.length >= 20;
+  if (useGrid) {
+    _auraGrid.clear();
+    for (let i = 0; i < enemies.length; i++) {
+      const e = enemies[i];
+      if (e && e.hp > 0) _auraGrid.insert(e);
+    }
+  }
+
   for (let i = 0; i < enemies.length; i++) {
     const src = enemies[i];
     if (!src || src.hp <= 0 || !Array.isArray(src.auras) || src.auras.length === 0) {
@@ -529,11 +542,14 @@ export function applyEnemyAuras(enemies, dt = 0) {
       const aura = src.auras[a];
       const radius = Number(aura.radius || 3.8);
       const rSq = radius * radius;
+      const list = useGrid
+        ? _auraGrid.queryRadius(src.x, src.y, radius, _auraNeighbors)
+        : enemies;
 
-      for (let j = 0; j < enemies.length; j++) {
-        const tgt = enemies[j];
+      for (let j = 0; j < list.length; j++) {
+        const tgt = list[j];
         if (!tgt || tgt.hp <= 0) continue;
-        if (distSq(src.x, src.y, tgt.x, tgt.y) > rSq) continue;
+        if (!useGrid && distSq(src.x, src.y, tgt.x, tgt.y) > rSq) continue;
 
         if (aura.type === 'atk' && aura.atkMult) {
           tgt.auraBuffs.atkMult = Math.max(tgt.auraBuffs.atkMult, aura.atkMult);

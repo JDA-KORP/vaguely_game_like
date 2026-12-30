@@ -108,6 +108,7 @@ import {
   renderParticlesAndFloatText,
 } from './render/projectiles.js';
 import { createRng } from './core/prng.js';
+import { SpatialGrid } from './core/spatialGrid.js';
 import {
   ChunkManager,
   CHUNK_SIZE,
@@ -216,6 +217,8 @@ export class ArenaEngine {
     this._mythicProcCds = {};
     this._cachedSetBonuses = null;
     this._cachedMythicHooks = null;
+    this._enemyGrid = new SpatialGrid(3.0);
+    this._gridScratch = [];
 
     this.paused = false;
     this.modalOpen = false;
@@ -4264,6 +4267,10 @@ export class ArenaEngine {
   _updateEnemies(dt) {
     const p = this.player;
     const m = this.partnerUnlocked && this.partner && this.partner.reviveTimer <= 0 ? this.partner : null;
+    this._enemyGrid.clear();
+    for (let i = 0; i < this.enemies.length; i++) {
+      this._enemyGrid.insert(this.enemies[i]);
+    }
 
     // Apply surrounding +ATK / +HP aura modifiers from aura-modified enemies
     applyEnemyAuras(this.enemies, dt);
@@ -6253,7 +6260,11 @@ export class ArenaEngine {
                   this._spawnRing(e.x, e.y, 2.2, '#fbbf24', 0.30);
                   for (let j = this.enemies.length - 1; j >= 0; j--) {
                     const foe = this.enemies[j];
-                    if (foe !== e && foe.hp > 0 && Math.hypot(foe.x - e.x, foe.y - e.y) <= 2.2 + getEnemyHitRadius(foe)) {
+                    if (foe === e || foe.hp <= 0) continue;
+                    const fx = foe.x - e.x;
+                    const fy = foe.y - e.y;
+                    const maxR = 2.2 + getEnemyHitRadius(foe);
+                    if (fx * fx + fy * fy <= maxR * maxR) {
                       this._dealDamageToEnemy(foe, nDmg, 0, [], 0, 0, 1.2, false);
                     }
                   }
@@ -6742,11 +6753,24 @@ export class ArenaEngine {
   }
 
   _findNearestEnemy(x, y, maxRange, excludeIds = null) {
+    const useGrid =
+      this.enemies.length >= 24 &&
+      maxRange <= 12 &&
+      this._enemyGrid.size === this.enemies.length;
+    const list = useGrid
+      ? this._enemyGrid.queryRadius(x, y, maxRange + 1.5, this._gridScratch)
+      : this.enemies;
     let best = null;
     let bestEdgeDist = maxRange;
-    for (const e of this.enemies) {
-      if (excludeIds && excludeIds.has(e.id)) continue;
-      const d = Math.hypot(e.x - x, e.y - y);
+    const coarseMaxSq = (maxRange + 1.5) * (maxRange + 1.5);
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      if (!e || (excludeIds && excludeIds.has(e.id))) continue;
+      const dx = e.x - x;
+      const dy = e.y - y;
+      const dSq = dx * dx + dy * dy;
+      if (dSq > coarseMaxSq) continue;
+      const d = Math.sqrt(dSq);
       const edgeDist = Math.max(0, d - getEnemyHitRadius(e) * 0.5);
       if (edgeDist <= bestEdgeDist) {
         bestEdgeDist = edgeDist;
@@ -6758,11 +6782,14 @@ export class ArenaEngine {
 
   _findNearestCorpse(x, y, maxRange) {
     let best = null;
-    let bestD = maxRange;
-    for (const c of this.corpses) {
-      const d = Math.hypot(c.x - x, c.y - y);
-      if (d <= bestD) {
-        bestD = d;
+    let bestDSq = maxRange * maxRange;
+    for (let i = 0; i < this.corpses.length; i++) {
+      const c = this.corpses[i];
+      const dx = c.x - x;
+      const dy = c.y - y;
+      const dSq = dx * dx + dy * dy;
+      if (dSq <= bestDSq) {
+        bestDSq = dSq;
         best = c;
       }
     }
@@ -6771,11 +6798,14 @@ export class ArenaEngine {
 
   _findNearestMinion(x, y, maxRange) {
     let best = null;
-    let bestD = maxRange;
-    for (const m of this.minions) {
-      const d = Math.hypot(m.x - x, m.y - y);
-      if (d <= bestD) {
-        bestD = d;
+    let bestDSq = maxRange * maxRange;
+    for (let i = 0; i < this.minions.length; i++) {
+      const m = this.minions[i];
+      const dx = m.x - x;
+      const dy = m.y - y;
+      const dSq = dx * dx + dy * dy;
+      if (dSq <= bestDSq) {
+        bestDSq = dSq;
         best = m;
       }
     }
