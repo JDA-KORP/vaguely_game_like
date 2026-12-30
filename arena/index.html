@@ -194,18 +194,29 @@
         </div>
       </div>
 
-      <!-- Right Tactical Sidebar: Partner, Loadout, Roster -->
-      <aside class="sidebar">
-        <!-- Player Stats -->
-        <section class="side-card">
-          <div class="side-header">
-            <h3>HERO STATS</h3>
-            <span class="mono-dim" id="hud-kills">0 KILLS</span>
-          </div>
-          <div class="stat-pills" id="hero-stats-grid"></div>
-        </section>
+      <!-- Floating Corner Debug Toggle -->
+      <button type="button" id="btn-debug-toggle" class="debug-corner-toggle" title="Toggle Debug Tools">
+        DEBUG
+      </button>
 
-        <!-- Class 6-Skill Loadout Selector (Warrior & Ranger) -->
+      <!-- Collapsible Floating Debug Drawer (collapsed by default) -->
+      <aside class="sidebar is-collapsed" id="debug-sidebar" aria-label="Debug Tools">
+        <div class="debug-drawer-bar">
+          <span class="debug-drawer-title">DEBUG TOOLS</span>
+          <button type="button" id="btn-debug-close" class="btn btn-secondary btn-xs" title="Close Debug Tools">✕</button>
+        </div>
+
+        <!-- Hidden legacy DOM hooks kept for main.js HUD/compat without cluttering debug UI -->
+        <div class="hidden" aria-hidden="true">
+          <span id="hud-kills">0 KILLS</span>
+          <div id="hero-stats-grid"></div>
+          <span id="equipped-count">2 / 3</span>
+          <div id="equipment-list"></div>
+          <input type="checkbox" id="toggle-debug-partner" />
+          <div id="partner-panel"></div>
+        </div>
+
+        <!-- Class 6-Skill Loadout Selector -->
         <section class="side-card" id="class-loadout-card">
           <div class="side-header">
             <h3 id="class-loadout-title">WARRIOR BUILD</h3>
@@ -349,29 +360,6 @@
 
           <div class="inspector-info-box" id="zone-inspection-summary"></div>
           <div class="inspector-info-box" id="enemy-inspection-box"></div>
-        </section>
-
-        <!-- Class Companion -->
-        <section class="side-card">
-          <div class="side-header">
-            <h3>CLASS COMPANION</h3>
-            <label class="mini-toggle" title="Debug unlock companion immediately">
-              <input type="checkbox" id="toggle-debug-partner" />
-              <span>Debug Unlock</span>
-            </label>
-          </div>
-          <div id="partner-panel" class="partner-panel">
-            <!-- Populated dynamically -->
-          </div>
-        </section>
-
-        <!-- Equippable Relics & Gear -->
-        <section class="side-card">
-          <div class="side-header">
-            <h3>RELICS &amp; GEAR</h3>
-            <span class="mono-dim" id="equipped-count">2 / 3</span>
-          </div>
-          <div class="item-list" id="equipment-list"></div>
         </section>
 
         <!-- Active Enemy Roster -->

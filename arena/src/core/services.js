@@ -6,7 +6,10 @@
 import { getMerchantStock, resolveItemTier } from '../data/economy.js';
 import {
   buyMerchantItem,
+  gambleGearItem,
+  reforgeGearItem,
   repairEquipment,
+  respecSkillTree,
   salvageGearItem,
   sellBagItem,
   upgradeGearItem,
@@ -65,6 +68,30 @@ export const SERVICE_ACTIONS = Object.freeze({
       label: 'Sell Bag Items',
       status: 'active',
       description: 'Sell spare items or materials for gold.',
+    }),
+  }),
+  gambler: Object.freeze({
+    gamble_gear: Object.freeze({
+      id: 'gamble_gear',
+      label: 'Mystery Roll',
+      status: 'active',
+      description: 'Spend gold for a chance at Rare, Set, or Mythic gear.',
+    }),
+  }),
+  enchanter: Object.freeze({
+    reforge_item: Object.freeze({
+      id: 'reforge_item',
+      label: 'Reforge Gear',
+      status: 'active',
+      description: 'Reroll item tags and stat profile for escalating gold.',
+    }),
+  }),
+  respec_trainer: Object.freeze({
+    respec_skills: Object.freeze({
+      id: 'respec_skills',
+      label: 'Respec Skill Tree',
+      status: 'active',
+      description: 'Refund all allocated skill tree points for gold.',
     }),
   }),
 });
@@ -199,6 +226,44 @@ export function executeServiceAction(session, action, state = {}) {
       });
       return { ...res, actionId, session };
     }
+  }
+
+  if (session.roleId === 'gambler' && actionId === 'gamble_gear') {
+    const res = gambleGearItem({
+      bag: state.bag || [],
+      gold: state.gold ?? 0,
+      level: state.level ?? session.playerLevel ?? 1,
+      classId: state.classId ?? session.classId ?? 'warrior',
+      zoneTier: session.zoneTier ?? 1,
+      zoneMapIndex: state.zoneMapIndex ?? null,
+      context,
+      rng: state.rng || null,
+    });
+    return { ...res, actionId, session };
+  }
+
+  if (session.roleId === 'enchanter' && actionId === 'reforge_item') {
+    const res = reforgeGearItem({
+      equipment: state.equipment || null,
+      bag: state.bag || [],
+      gold: state.gold ?? 0,
+      slot: actionObj.slot ?? state.slot ?? null,
+      itemId: actionObj.itemId ?? state.itemId ?? null,
+      classId: state.classId ?? session.classId ?? 'warrior',
+      context,
+      rng: state.rng || null,
+    });
+    return { ...res, actionId, session };
+  }
+
+  if (session.roleId === 'respec_trainer' && actionId === 'respec_skills') {
+    const res = respecSkillTree({
+      gold: state.gold ?? 0,
+      spentPoints: actionObj.spentPoints ?? state.spentPoints ?? 0,
+      level: state.level ?? session.playerLevel ?? 1,
+      context,
+    });
+    return { ...res, actionId, session };
   }
 
   return {

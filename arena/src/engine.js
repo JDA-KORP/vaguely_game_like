@@ -43,6 +43,12 @@ import {
   buyMerchantItem,
   sellBagItem,
   useConsumableItem,
+  gambleGearItem,
+  reforgeGearItem,
+  respecSkillTree as respecSkillTreeEconomy,
+  getGambleCost,
+  getReforgeCost,
+  getRespecCost,
 } from './core/economy.js';
 import { initVfxAtlas, getVfxSprite, resolveArrowStyleForEquipment } from './vfxSprites.js';
 import {
@@ -696,6 +702,61 @@ export class ArenaEngine {
     this.callbacks.onBanner?.(`${CLASS_DEFS[this.classId]?.name?.toUpperCase() || 'CLASS'} TREE RESET`);
     this._requestHudUpdate();
     return this.getSkillTreeSnapshot(this.classId);
+  }
+
+  respecSkillsWithGold(context = null) {
+    const spentPoints = getSpentSkillPoints(this.skillTreeRanks?.[this.classId] || {});
+    const res = respecSkillTreeEconomy({
+      gold: this.gold || 0,
+      spentPoints,
+      level: this.player?.level || 1,
+      context,
+    });
+    if (!res.ok) return res;
+    this.gold = res.gold;
+    this.skillTreeRanks[this.classId] = {};
+    this.recomputePlayerStats(false);
+    this.callbacks.onBanner?.(`RESPEC (-${res.cost}G)`);
+    this._requestHudUpdate();
+    return res;
+  }
+
+  gambleGear(context = null) {
+    const zoneMapIndex = this.currentZone?.mapIndex ?? 1;
+    const zoneTier = Math.max(1, Math.min(4, Math.ceil(zoneMapIndex / 2)));
+    const res = gambleGearItem({
+      bag: this.bag,
+      gold: this.gold || 0,
+      level: this.player?.level || 1,
+      classId: this.classId,
+      zoneTier,
+      zoneMapIndex,
+      context,
+    });
+    if (!res.ok) return res;
+    this.gold = res.gold;
+    this.bag = res.bag;
+    this._requestHudUpdate();
+    return res;
+  }
+
+  reforgeGear({ slot = null, itemId = null, context = null } = {}) {
+    const res = reforgeGearItem({
+      equipment: this.equipment,
+      bag: this.bag,
+      gold: this.gold || 0,
+      slot,
+      itemId,
+      classId: this.classId,
+      context,
+    });
+    if (!res.ok) return res;
+    this.gold = res.gold;
+    this.equipment = res.equipment;
+    this.bag = res.bag;
+    this.recomputePlayerStats(false);
+    this._requestHudUpdate();
+    return res;
   }
 
   applySkillTreePreset(presetId) {
@@ -5567,14 +5628,18 @@ export class ArenaEngine {
     return { dmg, isCrit };
   }
 
-  _createSecretPigEntity(species, x, y, tierMult) {
+  _createSecretPigEntity(species, x, y, scaleCtx = 1) {
     const isBelted = species === 'belted';
     const isSprout = species === 'sprout';
     const isTeacup = species === 'teacup';
     const safe = this._resolveObstacles(x, y, isBelted ? 0.56 : 0.44);
-    const baseMaxHp = Math.round((isBelted ? 145 : isSprout ? 62 : isTeacup ? 54 : 88) * tierMult);
-    const baseAtk = Math.round((isBelted ? 18 : isSprout ? 10 : isTeacup ? 9 : 13) * Math.max(1, tierMult * 0.72));
-    const baseDef = Math.round((isBelted ? 6 : 3) * Math.max(1, tierMult * 0.5));
+    const hpScale = typeof scaleCtx === 'object' ? (scaleCtx.hpScale || 1) : scaleCtx;
+    const atkScale = typeof scaleCtx === 'object' ? (scaleCtx.atkScale || 1) : Math.max(1, scaleCtx * 0.72);
+    const defScale = typeof scaleCtx === 'object' ? (scaleCtx.defScale || 1) : Math.max(1, scaleCtx * 0.5);
+    // Keep per-phase HP slightly under 1x normal mob so 4 full phases (5.45x total) feel tough but fair on every map
+    const baseMaxHp = Math.round((isBelted ? 95 : isSprout ? 44 : isTeacup ? 38 : 60) * hpScale);
+    const baseAtk = Math.round((isBelted ? 15 : isSprout ? 9 : isTeacup ? 8 : 11) * atkScale);
+    const baseDef = Math.round((isBelted ? 5 : 3) * defScale);
     const baseSpeed = isBelted ? 1.85 : isTeacup ? 2.55 : isSprout ? 2.2 : 2.1;
     const pretty = species.charAt(0).toUpperCase() + species.slice(1);
     return {
@@ -5634,37 +5699,49 @@ export class ArenaEngine {
   }
 
   _spawnSecretPigPasture(denZone) {
-    const tierMult = Math.max(1, Number(denZone?.tierMultiplier) || 1);
+    const ring = Math.max(1, Number(denZone?.ringIndex ?? denZone?.mapIndex ?? 1));
+    const budget = Math.max(1, Number(denZone?.powerBudget ?? denZone?.tierMultiplier ?? 1));
+    const scaleCtx = {
+      hpScale: budget * Math.pow(1.28, ring - 1),
+      atkScale: Math.pow(budget, 0.95) * Math.pow(1.18, ring - 1),
+      defScale: 1 + (budget - 1) * 0.65,
+    };
+    const hw = denZone?.halfW || 42;
+    const hh = denZone?.halfH || 42;
     const packAnchors = [
-      { x: -9.5, y: -7.5 },
-      { x: 9.5, y: -6.5 },
-      { x: 0.0, y: -11.0 },
+      { x: -hw * 0.52, y: -hh * 0.52 },
+      { x: hw * 0.52, y: -hh * 0.52 },
+      { x: 0.0, y: -hh * 0.62 },
+      { x: -hw * 0.50, y: hh * 0.08 },
+      { x: hw * 0.50, y: hh * 0.08 },
+      { x: 0.0, y: -hh * 0.12 },
     ];
     for (const anchor of packAnchors) {
       const beltedCount = Math.random() < 0.5 ? 1 : 2;
       for (let i = 0; i < beltedCount; i++) {
         const a = Math.random() * Math.PI * 2;
         const r = 0.8 + Math.random() * 1.1;
-        this.enemies.push(this._createSecretPigEntity('belted', anchor.x + Math.cos(a) * r, anchor.y + Math.sin(a) * r, tierMult));
+        this.enemies.push(this._createSecretPigEntity('belted', anchor.x + Math.cos(a) * r, anchor.y + Math.sin(a) * r, scaleCtx));
       }
       const spottedCount = 3 + Math.floor(Math.random() * 5); // 3–7 per pack
       for (let i = 0; i < spottedCount; i++) {
         const a = (i / spottedCount) * Math.PI * 2 + Math.random() * 0.4;
         const r = 1.6 + Math.random() * 2.2;
-        this.enemies.push(this._createSecretPigEntity('spotted', anchor.x + Math.cos(a) * r, anchor.y + Math.sin(a) * r, tierMult));
+        this.enemies.push(this._createSecretPigEntity('spotted', anchor.x + Math.cos(a) * r, anchor.y + Math.sin(a) * r, scaleCtx));
       }
     }
-    const sproutCount = 3 + Math.floor(Math.random() * 3); // 3–5 sprinkled
+    const spanX = (hw - 8) * 2;
+    const sproutCount = 6 + Math.floor(Math.random() * 5); // 6–10 sprinkled
     for (let i = 0; i < sproutCount; i++) {
-      const x = (Math.random() - 0.5) * 28;
-      const y = -13 + Math.random() * 20;
-      this.enemies.push(this._createSecretPigEntity('sprout', x, y, tierMult));
+      const x = (Math.random() - 0.5) * spanX;
+      const y = -(hh - 8) + Math.random() * (hh * 1.45);
+      this.enemies.push(this._createSecretPigEntity('sprout', x, y, scaleCtx));
     }
-    const teacupCount = 3 + Math.floor(Math.random() * 3); // 3–5 sprinkled
+    const teacupCount = 6 + Math.floor(Math.random() * 5); // 6–10 sprinkled
     for (let i = 0; i < teacupCount; i++) {
-      const x = (Math.random() - 0.5) * 28;
-      const y = -13 + Math.random() * 20;
-      this.enemies.push(this._createSecretPigEntity('teacup', x, y, tierMult));
+      const x = (Math.random() - 0.5) * spanX;
+      const y = -(hh - 8) + Math.random() * (hh * 1.45);
+      this.enemies.push(this._createSecretPigEntity('teacup', x, y, scaleCtx));
     }
   }
 

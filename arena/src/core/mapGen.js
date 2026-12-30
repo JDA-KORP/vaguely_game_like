@@ -1773,9 +1773,9 @@ export function buildDenInstanceZone({ den, parentZone, seed = 1 } = {}) {
   const rng = createRng(numericSeed);
 
   const isSecretPigDen = Boolean(den?.isSecretPigDen) || rng.next() < 0.14;
-  const halfW = isSecretPigDen ? 21 : 17;
-  const halfH = isSecretPigDen ? 21 : 17;
-  const arenaSize = isSecretPigDen ? 42 : 34;
+  const halfW = isSecretPigDen ? 42 : 34;
+  const halfH = isSecretPigDen ? 42 : 34;
+  const arenaSize = halfW * 2;
   const mood = isSecretPigDen ? 'meadow' : (parentZone?.mood || 'meadow');
   const primaryMood = isSecretPigDen ? null : (parentZone?.primaryMood || null);
   const secondaryMood = isSecretPigDen ? null : (parentZone?.secondaryMood || null);
@@ -1809,25 +1809,26 @@ export function buildDenInstanceZone({ den, parentZone, seed = 1 } = {}) {
   const obstacles = [];
   let obsIdx = 0;
 
-  // Perimeter framing pillars/rocks leaving a wide gap at the South exit (x in [-3.2, 3.2], y > 12)
-  const step = 4.4;
-  for (let x = -15.4; x <= 15.41; x += step) {
+  // Perimeter framing pillars/rocks leaving a wide gap at the South exit
+  const wallBound = halfW - 1.6;
+  const step = 4.6;
+  for (let x = -wallBound; x <= wallBound + 0.01; x += step) {
     obstacles.push(
       makeObstacle({
         id: `den-wall-n-${obsIdx++}`,
         x,
-        y: -15.4,
+        y: -wallBound,
         kind: perimeterKind,
         label: 'Den Wall',
         mood,
       })
     );
-    if (Math.abs(x) > 3.2) {
+    if (Math.abs(x) > 3.6) {
       obstacles.push(
         makeObstacle({
           id: `den-wall-s-${obsIdx++}`,
           x,
-          y: 15.4,
+          y: wallBound,
           kind: perimeterKind,
           label: 'Den Wall',
           mood,
@@ -1835,11 +1836,11 @@ export function buildDenInstanceZone({ den, parentZone, seed = 1 } = {}) {
       );
     }
   }
-  for (let y = -11.0; y <= 11.01; y += step) {
+  for (let y = -(wallBound - step); y <= wallBound - step + 0.01; y += step) {
     obstacles.push(
       makeObstacle({
         id: `den-wall-w-${obsIdx++}`,
-        x: -15.4,
+        x: -wallBound,
         y,
         kind: perimeterKind,
         label: 'Den Wall',
@@ -1849,7 +1850,7 @@ export function buildDenInstanceZone({ den, parentZone, seed = 1 } = {}) {
     obstacles.push(
       makeObstacle({
         id: `den-wall-e-${obsIdx++}`,
-        x: 15.4,
+        x: wallBound,
         y,
         kind: perimeterKind,
         label: 'Den Wall',
@@ -1858,14 +1859,17 @@ export function buildDenInstanceZone({ den, parentZone, seed = 1 } = {}) {
     );
   }
 
-  // 5-7 interior cover props / destructibles away from spawn (0, 12.8) and center (0, 0)
-  const interiorCount = rng.int(5, 7);
+  const defaultSpawn = { x: 0, y: Number((halfH - 4.5).toFixed(2)) };
+
+  // 18-26 interior cover props / destructibles spread across the larger den
+  const propSpan = wallBound - 4.2;
+  const interiorCount = rng.int(18, 26);
   for (let i = 0; i < interiorCount; i++) {
-    for (let attempt = 0; attempt < 10; attempt++) {
-      const ix = Number(rng.range(-11.2, 11.2).toFixed(2));
-      const iy = Number(rng.range(-10.8, 7.6).toFixed(2));
-      if (Math.hypot(ix, iy - 12.8) < 4.2) continue;
-      if (Math.hypot(ix, iy) < 2.6) continue;
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const ix = Number(rng.range(-propSpan, propSpan).toFixed(2));
+      const iy = Number(rng.range(-propSpan, propSpan - 4.0).toFixed(2));
+      if (Math.hypot(ix - defaultSpawn.x, iy - defaultSpawn.y) < 6.0) continue;
+      if (Math.hypot(ix, iy) < 3.0) continue;
       const kind = rng.pick(interiorKinds) || 'crate';
       const isDestructible = kind === 'crate' || kind === 'barrel' || kind === 'urn';
       obstacles.push(
@@ -1883,14 +1887,13 @@ export function buildDenInstanceZone({ den, parentZone, seed = 1 } = {}) {
     }
   }
 
-  const defaultSpawn = { x: 0, y: 12.8 };
   const edgeExits = [
     {
       id: 'exit-den-return',
       x: 0,
-      y: 15.6,
-      w: 3.2,
-      h: 1.6,
+      y: Number((halfH - 1.4).toFixed(2)),
+      w: 3.6,
+      h: 1.8,
       direction: 'S',
       isDenReturn: true,
       targetZoneId: parentZone?.id || 'prontera_hub',
@@ -1900,21 +1903,27 @@ export function buildDenInstanceZone({ den, parentZone, seed = 1 } = {}) {
     },
   ];
 
+  // Dense multi-pack layout (~11-13 packs of 5-7 enemies = ~60-75 total mobs)
+  const sX = halfW * 0.58;
+  const sY = halfH * 0.56;
   const packSpecs = [
-    { x: 0, y: -7.8, count: 4, isApexPack: true, guaranteeSpecialCount: 2, label: 'Apex Den Pack' },
-    { x: -8.2, y: -2.0, count: 3, isApexPack: false, guaranteeSpecialCount: 2, label: 'West Elite Pack' },
-    { x: 8.2, y: -2.0, count: 3, isApexPack: false, guaranteeSpecialCount: 2, label: 'East Elite Pack' },
-    { x: -7.2, y: -9.8, count: 3, isApexPack: false, guaranteeSpecialCount: 1, label: 'Northwest Vault Pack' },
+    { x: 0, y: -Number((halfH * 0.64).toFixed(1)), count: 7, isApexPack: true, guaranteeSpecialCount: 2, label: 'Apex Den Pack' },
+    { x: -sX, y: -sY, count: 6, isApexPack: false, guaranteeSpecialCount: 2, label: 'Northwest Vault Pack' },
+    { x: sX, y: -sY, count: 6, isApexPack: false, guaranteeSpecialCount: 2, label: 'Northeast Vault Pack' },
+    { x: -sX, y: -Number((halfH * 0.14).toFixed(1)), count: 5, isApexPack: false, guaranteeSpecialCount: 2, label: 'West Wing Pack' },
+    { x: sX, y: -Number((halfH * 0.14).toFixed(1)), count: 5, isApexPack: false, guaranteeSpecialCount: 2, label: 'East Wing Pack' },
+    { x: 0, y: -Number((halfH * 0.24).toFixed(1)), count: 6, isApexPack: false, guaranteeSpecialCount: 2, label: 'Central Den Pack' },
+    { x: -Number((halfW * 0.34).toFixed(1)), y: Number((halfH * 0.18).toFixed(1)), count: 5, isApexPack: false, guaranteeSpecialCount: 1, label: 'Southwest Ambush Pack' },
+    { x: Number((halfW * 0.34).toFixed(1)), y: Number((halfH * 0.18).toFixed(1)), count: 5, isApexPack: false, guaranteeSpecialCount: 1, label: 'Southeast Ambush Pack' },
+    { x: -sX, y: Number((halfH * 0.44).toFixed(1)), count: 5, isApexPack: false, guaranteeSpecialCount: 1, label: 'West Flank Pack' },
+    { x: sX, y: Number((halfH * 0.44).toFixed(1)), count: 5, isApexPack: false, guaranteeSpecialCount: 1, label: 'East Flank Pack' },
+    { x: 0, y: Number((halfH * 0.22).toFixed(1)), count: 5, isApexPack: false, guaranteeSpecialCount: 1, label: 'Entry Vanguard Pack' },
   ];
-  if ((parentZone?.ringIndex ?? parentZone?.mapIndex ?? 1) >= 3 || rng.chance(0.5)) {
-    packSpecs.push({
-      x: 7.2,
-      y: -9.8,
-      count: 3,
-      isApexPack: false,
-      guaranteeSpecialCount: 1,
-      label: 'Northeast Vault Pack',
-    });
+  if ((parentZone?.ringIndex ?? parentZone?.mapIndex ?? 1) >= 3 || rng.chance(0.65)) {
+    packSpecs.push(
+      { x: -Number((halfW * 0.30).toFixed(1)), y: -Number((halfH * 0.42).toFixed(1)), count: 5, isApexPack: false, guaranteeSpecialCount: 2, label: 'Inner West Elite Pack' },
+      { x: Number((halfW * 0.30).toFixed(1)), y: -Number((halfH * 0.42).toFixed(1)), count: 5, isApexPack: false, guaranteeSpecialCount: 2, label: 'Inner East Elite Pack' }
+    );
   }
 
   const spawnPoints = packSpecs.map((spec, idx) => ({

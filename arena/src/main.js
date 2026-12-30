@@ -2912,6 +2912,17 @@ document.getElementById('btn-pig-den')?.addEventListener('click', () => {
   engine.enterSecretPigDen();
 });
 
+const debugSidebarEl = document.getElementById('debug-sidebar');
+const debugToggleBtn = document.getElementById('btn-debug-toggle');
+const debugCloseBtn = document.getElementById('btn-debug-close');
+const setDebugOpen = (open) => {
+  if (!debugSidebarEl) return;
+  debugSidebarEl.classList.toggle('is-collapsed', !open);
+  if (debugToggleBtn) debugToggleBtn.classList.toggle('hidden', open);
+};
+debugToggleBtn?.addEventListener('click', () => setDebugOpen(true));
+debugCloseBtn?.addEventListener('click', () => setDebugOpen(false));
+
 els.inspectKeySelect.addEventListener('change', () => {
   engine.setInspectKey(els.inspectKeySelect.value);
   els.inspectKeySelect.blur();

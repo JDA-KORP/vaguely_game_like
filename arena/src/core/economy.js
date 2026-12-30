@@ -11,7 +11,7 @@ import {
   UPGRADE_CURVE,
   resolveItemTrack,
 } from '../data/economy.js';
-import { EQUIP_SLOTS, buildGearItem } from '../gear.js';
+import { EQUIP_SLOTS, buildGearItem, generateRandomDrop } from '../gear.js';
 
 const EQUIP_SLOT_SET = new Set(EQUIP_SLOTS);
 const VALID_SLOTS = new Set([...EQUIP_SLOTS, 'Consumable', 'Material']);
@@ -19,6 +19,9 @@ const VALID_NPC_ROLES = new Set([
   'blacksmith',
   'equipment_merchant',
   'consumable_merchant',
+  'gambler',
+  'enchanter',
+  'respec_trainer',
 ]);
 const WEAPON_OFFHAND_EXCLUDE = new Set(['Shield', 'Aegis']);
 
@@ -660,7 +663,8 @@ export function buyMerchantItem({ bag, gold = 0, catalogEntry, qty = 1, context 
   };
 }
 
-const SELL_RARITY_MULT = { common: 1, magic: 1.8, rare: 3.2, scanned: 3.6, set: 4.8, mythic: 7.0 };
+const SELL_TIER_MULT = { 1: 1.0, 2: 2.1, 3: 4.0, 4: 7.2 };
+const SELL_RARITY_MULT = { common: 1.0, magic: 1.5, rare: 2.3, scanned: 2.6, set: 3.5, mythic: 5.0 };
 
 /**
  * Computes the gold sell value of a single unit of an item.
@@ -673,12 +677,14 @@ export function getItemSellValue(item) {
     return Math.max(1, Math.floor(item.value ?? 5));
   }
   const tier = Math.max(1, Math.min(4, Math.floor(item.tier || 1)));
+  const slotBase = (item.slot === 'MainHand' || item.slot === 'Chest') ? 16 : 12;
+  const tierMult = SELL_TIER_MULT[tier] || 1;
   const rarMult = SELL_RARITY_MULT[item.rarity] || 1;
   const upgMult = 1 + (item.upgradeLevel || 0) * 0.25;
   const durRatio = item.maxDurability > 0
     ? Math.max(0.25, Math.min(1, (item.durability ?? item.maxDurability) / item.maxDurability))
     : 1;
-  return Math.max(4, Math.round(10 * tier * rarMult * upgMult * durRatio));
+  return Math.max(4, Math.round(slotBase * tierMult * rarMult * upgMult * durRatio));
 }
 
 /**
@@ -773,4 +779,140 @@ export function useConsumableItem({ bag, player = null, itemId, context = {} }) 
     amount,
     item: target,
   };
+}
+
+export const GAMBLE_COST_BY_TIER = Object.freeze({ 1: 120, 2: 260, 3: 520, 4: 980 });
+
+const REFORGE_TAG_POOL = Object.freeze([
+  Object.freeze({ tags: 'fierce brutal crit', variant: 'corrupt' }),
+  Object.freeze({ tags: 'swift wind haste dodge', variant: 'base' }),
+  Object.freeze({ tags: 'fortified iron guard armor', variant: 'base' }),
+  Object.freeze({ tags: 'arcane mystic focus spirit', variant: 'arcane' }),
+  Object.freeze({ tags: 'pyro ember blazing burn', variant: 'corrupt' }),
+  Object.freeze({ tags: 'cryo frost chill shard', variant: 'ice' }),
+  Object.freeze({ tags: 'venom blight toxic fang', variant: 'blight' }),
+]);
+
+export function getGambleCost(tier = 1) {
+  const t = Math.max(1, Math.min(4, Math.floor(Number(tier) || 1)));
+  return GAMBLE_COST_BY_TIER[t] || 120;
+}
+
+export function gambleGearItem({
+  bag = [],
+  gold = 0,
+  level = 1,
+  classId = 'warrior',
+  zoneTier = 1,
+  zoneMapIndex = null,
+  context = null,
+  rng = null,
+}) {
+  if (context) {
+    const gate = isCampServiceAllowed(context, ['gambler']);
+    if (!gate.ok) return { ok: false, reason: gate.reason, gold, bag, item: null, cost: 0 };
+  }
+  const cost = getGambleCost(zoneTier);
+  if (gold < cost) {
+    return { ok: false, reason: `Need ${cost}G to roll (have ${gold}G).`, gold, bag, item: null, cost };
+  }
+  const roll = rng && typeof rng.next === 'function' ? rng.next() : Math.random();
+  const rarity = roll < 0.45 ? 'magic' : roll < 0.80 ? 'rare' : roll < 0.95 ? 'set' : 'mythic';
+  const item = generateRandomDrop(level, classId, rarity, [], zoneMapIndex ?? zoneTier * 2);
+  const nextBag = [item, ...(Array.isArray(bag) ? bag : [])];
+  return { ok: true, gold: gold - cost, bag: nextBag, item, cost };
+}
+
+export function getReforgeCost(item) {
+  if (!item || typeof item !== 'object') return 0;
+  const tier = Math.max(1, Math.min(4, Math.floor(item.tier || 1)));
+  const tierMult = SELL_TIER_MULT[tier] || 1;
+  const count = Math.max(0, Math.floor(item.reforgeCount || 0));
+  return Math.round(45 * tierMult * Math.pow(1.45, count));
+}
+
+export function reforgeGearItem({
+  equipment = null,
+  bag = [],
+  gold = 0,
+  slot = null,
+  itemId = null,
+  classId = 'warrior',
+  context = null,
+  rng = null,
+}) {
+  if (context) {
+    const gate = isCampServiceAllowed(context, ['enchanter', 'blacksmith']);
+    if (!gate.ok) return { ok: false, reason: gate.reason, gold, equipment, bag, item: null, cost: 0 };
+  }
+  let target = null;
+  let inEquip = false;
+  let bagIdx = -1;
+  if (slot && equipment && equipment[slot]) {
+    target = equipment[slot];
+    inEquip = true;
+  } else if (itemId && Array.isArray(bag)) {
+    bagIdx = bag.findIndex((it) => it && it.id === itemId);
+    if (bagIdx !== -1) target = bag[bagIdx];
+  }
+  if (!target || !EQUIP_SLOT_SET.has(target.slot)) {
+    return { ok: false, reason: 'Select a valid gear item to reforge.', gold, equipment, bag, item: null, cost: 0 };
+  }
+  const cost = getReforgeCost(target);
+  if (gold < cost) {
+    return { ok: false, reason: `Need ${cost}G to reforge (have ${gold}G).`, gold, equipment, bag, item: null, cost };
+  }
+  const candidates = REFORGE_TAG_POOL.filter((p) => p.tags !== target.tags);
+  const pool = candidates.length > 0 ? candidates : REFORGE_TAG_POOL;
+  const r = rng && typeof rng.next === 'function' ? rng.next() : Math.random();
+  const pick = pool[Math.floor(r * pool.length)];
+
+  const rebuilt = buildGearItem({
+    id: target.id,
+    name: target.name,
+    slot: target.slot,
+    subtype: target.subtype,
+    rarity: target.rarity,
+    spriteKey: target.spriteKey,
+    variant: pick.variant,
+    tags: pick.tags,
+    level: target.level || 1,
+    tier: target.tier || 1,
+    track: target.track || null,
+    upgradeLevel: target.upgradeLevel || 0,
+    durability: target.durability ?? null,
+    mythicEffect: target.mythicEffect || null,
+    setId: target.setId || null,
+    classId,
+  });
+  rebuilt.reforgeCount = (target.reforgeCount || 0) + 1;
+
+  const nextEquipment = equipment ? { ...equipment } : null;
+  const nextBag = Array.isArray(bag) ? [...bag] : [];
+  if (inEquip && nextEquipment) nextEquipment[slot] = rebuilt;
+  else if (bagIdx !== -1) nextBag[bagIdx] = rebuilt;
+
+  return { ok: true, gold: gold - cost, equipment: nextEquipment, bag: nextBag, item: rebuilt, cost };
+}
+
+export function getRespecCost({ spentPoints = 0, level = 1 } = {}) {
+  const spent = Math.max(0, Math.floor(Number(spentPoints) || 0));
+  if (spent <= 0) return 0;
+  const lvl = Math.max(1, Math.floor(Number(level) || 1));
+  return Math.round(60 + spent * 25 + (lvl - 1) * 15);
+}
+
+export function respecSkillTree({ gold = 0, spentPoints = 0, level = 1, context = null }) {
+  if (context) {
+    const gate = isCampServiceAllowed(context, ['respec_trainer']);
+    if (!gate.ok) return { ok: false, reason: gate.reason, gold, cost: 0, ranks: null };
+  }
+  const cost = getRespecCost({ spentPoints, level });
+  if (cost <= 0) {
+    return { ok: false, reason: 'No skill points allocated.', gold, cost: 0, ranks: null };
+  }
+  if (gold < cost) {
+    return { ok: false, reason: `Need ${cost}G to respec (have ${gold}G).`, gold, cost, ranks: null };
+  }
+  return { ok: true, gold: gold - cost, cost, ranks: {} };
 }
