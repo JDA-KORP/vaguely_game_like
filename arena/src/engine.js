@@ -4610,27 +4610,40 @@ export class ArenaEngine {
       for (let i = 0; i < eCount; i++) {
         const e = this.enemies[i];
         bodyRadii[i] = Math.max(0.42, Math.min(1.25, getEnemyHitRadius(e) * 0.65));
+        e._sepIdx = i;
+        e._bodyR = bodyRadii[i];
       }
 
       const playerDashing = (p.dashTimer || 0) > 0;
       const partnerAlive = this.partnerUnlocked && this.partner && this.partner.reviveTimer <= 0;
+      const useSepGrid = eCount >= 20;
 
       for (let pass = 0; pass < 2; pass++) {
+        if (useSepGrid) {
+          this._enemyGrid.clear();
+          for (let i = 0; i < eCount; i++) this._enemyGrid.insert(this.enemies[i]);
+        }
         // Enemy vs Enemy solid body separation (heavier bosses/elites yield less)
         for (let i = 0; i < eCount; i++) {
           const a = this.enemies[i];
           const rA = bodyRadii[i];
           const heavyA = a.isBoss ? 3 : (a.scale || 1) >= 1.25 ? 2 : 1;
-          for (let j = i + 1; j < eCount; j++) {
-            const b = this.enemies[j];
-            const rB = bodyRadii[j];
+          const neighbors = useSepGrid
+            ? this._enemyGrid.queryRadius(a.x, a.y, rA + 1.25, this._gridScratch)
+            : this.enemies;
+          const startJ = useSepGrid ? 0 : i + 1;
+          for (let j = startJ; j < neighbors.length; j++) {
+            const b = neighbors[j];
+            if (useSepGrid && b._sepIdx <= i) continue;
+            const rB = useSepGrid ? b._bodyR : bodyRadii[j];
             const minDist = rA + rB;
             let dx = b.x - a.x;
             let dy = b.y - a.y;
-            let dist = Math.hypot(dx, dy);
-            if (dist < minDist) {
+            const distSq = dx * dx + dy * dy;
+            if (distSq < minDist * minDist) {
+              let dist = Math.sqrt(distSq);
               if (dist < 0.001) {
-                const ang = i * 2.39996 + j * 1.17;
+                const ang = i * 2.39996 + (b._sepIdx || j) * 1.17;
                 dx = Math.cos(ang);
                 dy = Math.sin(ang);
                 dist = 1;
@@ -4659,8 +4672,9 @@ export class ArenaEngine {
             const minP = rE + HERO_RADIUS_M;
             let dx = e.x - p.x;
             let dy = e.y - p.y;
-            let d = Math.hypot(dx, dy);
-            if (d < minP) {
+            const dSq = dx * dx + dy * dy;
+            if (dSq < minP * minP) {
+              let d = Math.sqrt(dSq);
               if (d < 0.001) {
                 const ang = i * 2.39996;
                 dx = Math.cos(ang);
@@ -5220,7 +5234,10 @@ export class ArenaEngine {
         let triggered = false;
         for (let j = this.enemies.length - 1; j >= 0; j--) {
           const e = this.enemies[j];
-          if (Math.hypot(e.x - z.x, e.y - z.y) <= z.radius + getEnemyHitRadius(e) * 0.78) {
+          const ex = e.x - z.x;
+          const ey = e.y - z.y;
+          const maxR = z.radius + getEnemyHitRadius(e) * 0.78;
+          if (ex * ex + ey * ey <= maxR * maxR) {
             triggered = true;
             if (z.zoneType === 'tempest') {
               this.lightnings.push({ x1: e.x, y1: e.y, x2: e.x, y2: e.y, skyBolt: true, life: 0.18 });
@@ -5709,7 +5726,11 @@ export class ArenaEngine {
         const nDmg = Math.max(4, Math.round(effPower * nova.atkMult));
         for (let j = this.enemies.length - 1; j >= 0; j--) {
           const foe = this.enemies[j];
-          if (foe && foe.hp > 0 && Math.hypot(foe.x - e.x, foe.y - e.y) <= nova.radius + getEnemyHitRadius(foe)) {
+          if (!foe || foe.hp <= 0) continue;
+          const fx = foe.x - e.x;
+          const fy = foe.y - e.y;
+          const maxR = nova.radius + getEnemyHitRadius(foe);
+          if (fx * fx + fy * fy <= maxR * maxR) {
             this._dealDamageToEnemy(foe, nDmg, 0, [], 0, 0, 1.5, false);
           }
         }
@@ -6133,7 +6154,11 @@ export class ArenaEngine {
               this._addFloatText(e.x, e.y - 1.45, 'SHATTER NOVA!', '#7dd3fc');
               for (let j = this.enemies.length - 1; j >= 0; j--) {
                 const foe = this.enemies[j];
-                if (foe !== e && foe.hp > 0 && Math.hypot(foe.x - e.x, foe.y - e.y) <= 2.4 + getEnemyHitRadius(foe)) {
+                if (foe === e || foe.hp <= 0) continue;
+                const fx = foe.x - e.x;
+                const fy = foe.y - e.y;
+                const maxR = 2.4 + getEnemyHitRadius(foe);
+                if (fx * fx + fy * fy <= maxR * maxR) {
                   this._dealDamageToEnemy(foe, novaDmg, 0, [], 0, 0, 1.5, false);
                   if (foe.hp > 0) applyStatus(foe, 'stun', 0.6);
                 }
@@ -6218,7 +6243,11 @@ export class ArenaEngine {
             this._addFloatText(e.x, e.y - 1.3, 'MARROW DETONATION!', '#5eead4');
             for (let j = this.enemies.length - 1; j >= 0; j--) {
               const foe = this.enemies[j];
-              if (foe !== e && foe.hp > 0 && Math.hypot(foe.x - e.x, foe.y - e.y) <= 2.6 + getEnemyHitRadius(foe)) {
+              if (foe === e || foe.hp <= 0) continue;
+              const fx = foe.x - e.x;
+              const fy = foe.y - e.y;
+              const maxR = 2.6 + getEnemyHitRadius(foe);
+              if (fx * fx + fy * fy <= maxR * maxR) {
                 this._dealDamageToEnemy(foe, detDmg, 0, [], 0, 0, 1.8, false);
               }
             }

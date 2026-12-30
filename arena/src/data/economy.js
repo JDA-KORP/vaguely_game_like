@@ -44,6 +44,8 @@ export const DURABILITY_CONFIG = Object.freeze({
     magic: 80,
     rare: 100,
     scanned: 110,
+    set: 120,
+    mythic: 150,
   }),
   tierDurabilityBonus: 10,
   wearRates: Object.freeze({
@@ -199,6 +201,8 @@ export const SALVAGE_YIELD_BY_RARITY = Object.freeze({
   magic: Object.freeze([1, 2]),
   rare: Object.freeze([2, 3]),
   scanned: Object.freeze([2, 4]),
+  set: Object.freeze([3, 5]),
+  mythic: Object.freeze([4, 6]),
 });
 
 const ARCANE_SUBTYPES = new Set([
@@ -400,7 +404,7 @@ const MERCHANT_GEAR_STOCK_TEMPLATES = Object.freeze([
 ]);
 
 const TIER_PRICE_MULT = Object.freeze({ 1: 1, 2: 2.1, 3: 4.0, 4: 7.2 });
-const RARITY_PRICE_MULT = Object.freeze({ common: 1.0, magic: 1.45, rare: 2.2, scanned: 2.5 });
+const RARITY_PRICE_MULT = Object.freeze({ common: 1.0, magic: 1.45, rare: 2.2, scanned: 2.5, set: 3.2, mythic: 4.5 });
 const TIER_BASE_LEVEL = Object.freeze({ 1: 1, 2: 4, 3: 7, 4: 11 });
 
 /**

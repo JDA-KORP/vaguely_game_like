@@ -660,7 +660,7 @@ export function buyMerchantItem({ bag, gold = 0, catalogEntry, qty = 1, context 
   };
 }
 
-const SELL_RARITY_MULT = { common: 1, magic: 1.8, rare: 3.2, scanned: 3.6 };
+const SELL_RARITY_MULT = { common: 1, magic: 1.8, rare: 3.2, scanned: 3.6, set: 4.8, mythic: 7.0 };
 
 /**
  * Computes the gold sell value of a single unit of an item.
