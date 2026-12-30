@@ -1,0 +1,272 @@
+/**
+ * Map 4 (Sunken Ruins) Visual Asset Loader & Pixel-Art Sprite Processor
+ *
+ * Loads the remodeled Sunken Ruins ancient flagstone floor tile and isolated pixel-art props
+ * (cracked fluted temple pillar, runed sunken obelisk, expedition camp tent,
+ * overgrown ruin ivy bush, and carved stone temple brazier).
+ * Performs clean magenta chroma-keying, 1px outline despilling, tight bounding-box
+ * cropping, hit-flash silhouette baking, and seamless 256x256 ABGR ground sampling.
+ */
+
+import ruinsGroundUrl from '../../assets/sprites/map4/ruins_ground_tile.jpg';
+import ruinsCrackedPillarUrl from '../../assets/sprites/map4/ruins_cracked_pillar.jpg';
+import ruinsSunkenObeliskUrl from '../../assets/sprites/map4/ruins_sunken_obelisk.jpg';
+import ruinsExpeditionTentUrl from '../../assets/sprites/map4/ruins_expedition_tent.jpg';
+import ruinsRuinBushUrl from '../../assets/sprites/map4/ruins_ruin_bush.jpg';
+import ruinsStoneBrazierUrl from '../../assets/sprites/map4/ruins_stone_brazier.jpg';
+
+const SPRITE_SPECS = Object.freeze({
+  cracked_pillar: { url: ruinsCrackedPillarUrl, maxDim: 248, anchorY: 0.90 },
+  sunken_obelisk: { url: ruinsSunkenObeliskUrl, maxDim: 268, anchorY: 0.90 },
+  expedition_tent: { url: ruinsExpeditionTentUrl, maxDim: 264, anchorY: 0.88 },
+  ruin_bush: { url: ruinsRuinBushUrl, maxDim: 164, anchorY: 0.89 },
+  stone_brazier: { url: ruinsStoneBrazierUrl, maxDim: 164, anchorY: 0.89 },
+});
+
+const spriteCache = new Map();
+const groundReadyListeners = new Set();
+
+let groundState = {
+  started: false,
+  loaded: false,
+  size: 256,
+  pixels: null, // Uint32Array of ABGR texels
+};
+
+function processChromaKeySprite(img, maxDim, anchorY) {
+  if (typeof document === 'undefined' || !img.naturalWidth || !img.naturalHeight) {
+    return null;
+  }
+
+  const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
+  const w = Math.max(16, Math.round(img.naturalWidth * scale));
+  const h = Math.max(16, Math.round(img.naturalHeight * scale));
+
+  const work = document.createElement('canvas');
+  work.width = w;
+  work.height = h;
+  const wctx = work.getContext('2d', { willReadFrequently: true });
+  if (!wctx) return null;
+
+  wctx.imageSmoothingEnabled = true;
+  wctx.imageSmoothingQuality = 'high';
+  wctx.drawImage(img, 0, 0, w, h);
+
+  const imgData = wctx.getImageData(0, 0, w, h);
+  const data = imgData.data;
+  const total = w * h;
+  const mask = new Uint8Array(total); // 1 = transparent background
+
+  // Pass 1: Clear neon magenta (#FF00FF) exterior & interior gaps
+  for (let i = 0; i < total; i++) {
+    const off = i * 4;
+    const r = data[off];
+    const g = data[off + 1];
+    const b = data[off + 2];
+    const magScore = Math.min(r, b) - g;
+    if (magScore > 54 && r > 100 && b > 100) {
+      data[off + 3] = 0;
+      mask[i] = 1;
+    }
+  }
+
+  // Pass 2: 2-iteration edge defringe for pixels touching transparent background
+  for (let iter = 0; iter < 2; iter++) {
+    const toClear = [];
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = y * w + x;
+        if (mask[idx]) continue;
+
+        let touchesBg = false;
+        if (x > 0 && mask[idx - 1]) touchesBg = true;
+        else if (x < w - 1 && mask[idx + 1]) touchesBg = true;
+        else if (y > 0 && mask[idx - w]) touchesBg = true;
+        else if (y < h - 1 && mask[idx + w]) touchesBg = true;
+        if (!touchesBg) continue;
+
+        const off = idx * 4;
+        const r = data[off];
+        const g = data[off + 1];
+        const b = data[off + 2];
+        const magScore = Math.min(r, b) - g;
+
+        if (magScore > 28 && r > 75 && b > 75) {
+          toClear.push(idx);
+        } else if (magScore > 12 && r > 50 && b > 50) {
+          // Despill subtle purple rim on dark outline pixels to crisp charcoal (#1b141a)
+          data[off] = Math.min(r, Math.max(24, g + 8));
+          data[off + 1] = Math.min(g, 24);
+          data[off + 2] = Math.min(b, Math.max(24, g + 8));
+        }
+      }
+    }
+    for (let k = 0; k < toClear.length; k++) {
+      const idx = toClear[k];
+      mask[idx] = 1;
+      data[idx * 4 + 3] = 0;
+    }
+  }
+
+  // Pass 3: Tight bounding box crop of remaining opaque pixels
+  let minX = w;
+  let minY = h;
+  let maxX = -1;
+  let maxY = -1;
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = y * w + x;
+      if (data[idx * 4 + 3] > 20) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+      }
+    }
+  }
+
+  if (maxX < minX || maxY < minY) {
+    return null;
+  }
+
+  wctx.putImageData(imgData, 0, 0);
+
+  const pad = 1;
+  const cropW = maxX - minX + 1 + pad * 2;
+  const cropH = maxY - minY + 1 + pad * 2;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = cropW;
+  canvas.height = cropH;
+  const cctx = canvas.getContext('2d');
+  if (!cctx) return null;
+  cctx.imageSmoothingEnabled = false;
+  cctx.drawImage(
+    work,
+    minX,
+    minY,
+    maxX - minX + 1,
+    maxY - minY + 1,
+    pad,
+    pad,
+    maxX - minX + 1,
+    maxY - minY + 1
+  );
+
+  // Build crisp white hit-flash canvas for destructible props
+  const flashCanvas = document.createElement('canvas');
+  flashCanvas.width = cropW;
+  flashCanvas.height = cropH;
+  const fctx = flashCanvas.getContext('2d');
+  if (fctx) {
+    fctx.imageSmoothingEnabled = false;
+    fctx.drawImage(canvas, 0, 0);
+    fctx.globalCompositeOperation = 'source-in';
+    fctx.fillStyle = '#ffffff';
+    fctx.fillRect(0, 0, cropW, cropH);
+  }
+
+  return {
+    canvas,
+    flashCanvas,
+    width: cropW,
+    height: cropH,
+    aspect: cropW / Math.max(1, cropH),
+    anchorY,
+  };
+}
+
+function loadRuinsGround() {
+  if (groundState.started || typeof Image === 'undefined' || typeof document === 'undefined') {
+    return;
+  }
+  groundState.started = true;
+  const img = new Image();
+  img.onload = () => {
+    if (!img.naturalWidth || !img.naturalHeight) return;
+    const size = groundState.size;
+    const c = document.createElement('canvas');
+    c.width = size;
+    c.height = size;
+    const cctx = c.getContext('2d', { willReadFrequently: true });
+    if (!cctx) return;
+    cctx.imageSmoothingEnabled = true;
+    cctx.imageSmoothingQuality = 'high';
+    cctx.drawImage(img, 0, 0, size, size);
+    const imgData = cctx.getImageData(0, 0, size, size);
+    const src32 = new Uint32Array(imgData.data.buffer);
+    const copy = new Uint32Array(src32.length);
+    copy.set(src32);
+    groundState.pixels = copy;
+    groundState.loaded = true;
+    for (const cb of groundReadyListeners) {
+      try {
+        cb();
+      } catch (_) {
+        // Ignore listener errors
+      }
+    }
+  };
+  img.src = ruinsGroundUrl;
+}
+
+/**
+ * Registers a callback invoked once the Map 4 ground texture buffer finishes loading.
+ */
+export function onRuinsGroundReady(callback) {
+  if (typeof callback !== 'function') return;
+  if (groundState.loaded) {
+    callback();
+    return;
+  }
+  groundReadyListeners.add(callback);
+  loadRuinsGround();
+}
+
+/**
+ * Returns the loaded 256x256 packed-ABGR ground texture buffer for Map 4, or null while loading.
+ */
+export function getRuinsGroundBuffer() {
+  if (!groundState.started) {
+    loadRuinsGround();
+  }
+  if (!groundState.loaded || !groundState.pixels) return null;
+  return groundState;
+}
+
+/**
+ * Returns a processed transparent pixel-art sprite entry for Map 4, or null while loading.
+ * @param {'cracked_pillar'|'sunken_obelisk'|'expedition_tent'|'ruin_bush'|'stone_brazier'} key
+ */
+export function getMap4Sprite(key) {
+  if (typeof Image === 'undefined') return null;
+  const spec = SPRITE_SPECS[key];
+  if (!spec) return null;
+
+  let entry = spriteCache.get(key);
+  if (!entry) {
+    entry = { loaded: false, processed: null };
+    const img = new Image();
+    img.onload = () => {
+      const processed = processChromaKeySprite(img, spec.maxDim, spec.anchorY);
+      if (processed) {
+        entry.processed = processed;
+        entry.loaded = true;
+      }
+    };
+    img.src = spec.url;
+    spriteCache.set(key, entry);
+  }
+
+  return entry.loaded ? entry.processed : null;
+}
+
+/**
+ * Warms up all Map 4 visual assets so they are ready immediately upon entering Sunken Ruins.
+ */
+export function preloadMap4Assets() {
+  loadRuinsGround();
+  for (const key of Object.keys(SPRITE_SPECS)) {
+    getMap4Sprite(key);
+  }
+}

@@ -21,11 +21,54 @@ import {
   isStructureKind,
   drawCompositeStructure,
 } from './render/structures.js';
+import {
+  getMeadowGroundBuffer,
+  onMeadowGroundReady,
+  getMap2Sprite,
+} from './render/map2Assets.js';
+import {
+  getWildsGroundBuffer,
+  onWildsGroundReady,
+  getMap3Sprite,
+} from './render/map3Assets.js';
+import {
+  getRuinsGroundBuffer,
+  onRuinsGroundReady,
+  getMap4Sprite,
+} from './render/map4Assets.js';
 
 export { CHUNK_SIZE, STRUCTURE_KINDS, isStructureKind, drawCompositeStructure };
 
 export const MAX_CHUNK_GROUND_CACHE = 20;
 const groundCache = new Map();
+
+function invalidateMeadowGroundCache() {
+  for (const key of Array.from(groundCache.keys())) {
+    if (key.includes('sunlit_meadows') || key.includes(':meadow') || key.includes('endless_')) {
+      groundCache.delete(key);
+    }
+  }
+}
+
+function invalidateWildsGroundCache() {
+  for (const key of Array.from(groundCache.keys())) {
+    if (key.includes('whispering_wilds') || key.includes(':wilds') || key.includes('endless_')) {
+      groundCache.delete(key);
+    }
+  }
+}
+
+function invalidateRuinsGroundCache() {
+  for (const key of Array.from(groundCache.keys())) {
+    if (key.includes('sunken_ruins') || key.includes(':ruins') || key.includes('endless_')) {
+      groundCache.delete(key);
+    }
+  }
+}
+
+onMeadowGroundReady(invalidateMeadowGroundCache);
+onWildsGroundReady(invalidateWildsGroundCache);
+onRuinsGroundReady(invalidateRuinsGroundCache);
 
 // 4x4 Bayer ordered dither matrix normalized to [-0.5, 0.5]
 const BAYER_4X4 = [
@@ -84,6 +127,113 @@ function darkenAbgr(abgr, factor = 0.78) {
   return (0xff << 24) | (b << 16) | (g << 8) | r;
 }
 
+function tintAbgr(abgr, rMul, gMul, bMul) {
+  const r = Math.max(0, Math.min(255, Math.round((abgr & 0xff) * rMul)));
+  const g = Math.max(0, Math.min(255, Math.round(((abgr >>> 8) & 0xff) * gMul)));
+  const b = Math.max(0, Math.min(255, Math.round(((abgr >>> 16) & 0xff) * bMul)));
+  return (0xff << 24) | (b << 16) | (g << 8) | r;
+}
+
+function blendAbgr(a, b, t) {
+  const inv = 1 - t;
+  const r = Math.round((a & 0xff) * inv + (b & 0xff) * t);
+  const g = Math.round(((a >>> 8) & 0xff) * inv + ((b >>> 8) & 0xff) * t);
+  const bl = Math.round(((a >>> 16) & 0xff) * inv + ((b >>> 16) & 0xff) * t);
+  return (0xff << 24) | (bl << 16) | (g << 8) | r;
+}
+
+function sampleMeadowGroundTexel(wx, wy, n1, n2, dither, seed, pal) {
+  const buf = getMeadowGroundBuffer();
+  if (buf && buf.pixels) {
+    const size = buf.size;
+    // Domain-warp slightly at macro scale so the 7.5m seamless tile never reveals a visible grid
+    const warpX = (n1 - 0.5) * 0.42;
+    const warpY = (n2 - 0.5) * 0.42;
+    const tileMeters = 7.6;
+    const u = ((wx + warpX) / tileMeters) * size;
+    const v = ((wy + warpY) / tileMeters) * size;
+    const tx = ((Math.floor(u) % size) + size) % size;
+    const ty = ((Math.floor(v) % size) + size) % size;
+    let col = buf.pixels[ty * size + tx];
+
+    // Macro dappled sunlight pools & soft woodland shade pockets
+    const sunMask = fbm2D(wx * 0.16 + 4.3, wy * 0.16 - 8.7, seed + 823) + dither * 0.08;
+    if (sunMask > 0.68) {
+      col = tintAbgr(col, 1.12, 1.09, 0.94);
+    } else if (sunMask < 0.28) {
+      col = tintAbgr(col, 0.84, 0.88, 0.92);
+    }
+    return col;
+  }
+
+  const gVal = n1 * 0.58 + n2 * 0.42 + dither * 0.24;
+  if (gVal > 0.7) return pal.grassBright;
+  if (gVal > 0.52) return pal.grassLight;
+  if (gVal > 0.35) return pal.grassMid;
+  if (gVal > 0.19) return pal.grassDark;
+  return pal.grassDeep;
+}
+
+function sampleWildsGroundTexel(wx, wy, n1, n2, dither, seed, pal) {
+  const buf = getWildsGroundBuffer();
+  if (buf && buf.pixels) {
+    const size = buf.size;
+    const warpX = (n1 - 0.5) * 0.46;
+    const warpY = (n2 - 0.5) * 0.46;
+    const tileMeters = 7.8;
+    const u = ((wx + warpX) / tileMeters) * size;
+    const v = ((wy + warpY) / tileMeters) * size;
+    const tx = ((Math.floor(u) % size) + size) % size;
+    const ty = ((Math.floor(v) % size) + size) % size;
+    let col = buf.pixels[ty * size + tx];
+
+    // Deep woodland canopy shadow pockets + rare golden-jade forest glade sunbeams
+    const canopyMask = fbm2D(wx * 0.15 - 6.1, wy * 0.15 + 11.4, seed + 941) + dither * 0.08;
+    if (canopyMask > 0.70) {
+      col = tintAbgr(col, 1.14, 1.14, 1.02);
+    } else if (canopyMask < 0.32) {
+      col = tintAbgr(col, 0.80, 0.86, 0.90);
+    }
+    return col;
+  }
+
+  const gVal = n1 * 0.55 + n2 * 0.45 + dither * 0.24;
+  if (gVal > 0.7) return pal.grassBright;
+  if (gVal > 0.52) return pal.grassLight;
+  if (gVal > 0.35) return pal.grassMid;
+  if (gVal > 0.18) return pal.grassDark;
+  return pal.grassDeep;
+}
+
+function sampleRuinsGroundTexel(wx, wy, n1, n2, dither, seed, pal) {
+  const buf = getRuinsGroundBuffer();
+  if (buf && buf.pixels) {
+    const size = buf.size;
+    // Keep masonry lines crisp without wavy distortion; tile at 7.2m world span
+    const tileMeters = 7.2;
+    const u = (wx / tileMeters) * size;
+    const v = (wy / tileMeters) * size;
+    const tx = ((Math.floor(u) % size) + size) % size;
+    const ty = ((Math.floor(v) % size) + size) % size;
+    let col = buf.pixels[ty * size + tx];
+
+    // Macro twilight light shafts & shadowed sunken masonry pockets
+    const lightMask = fbm2D(wx * 0.14 + 9.2, wy * 0.14 - 5.8, seed + 617) + dither * 0.08;
+    if (lightMask > 0.68) {
+      col = tintAbgr(col, 1.11, 1.12, 1.14);
+    } else if (lightMask < 0.30) {
+      col = tintAbgr(col, 0.80, 0.82, 0.88);
+    }
+    return col;
+  }
+
+  return sampleOrganicFlagstone(wx, wy, 1.1, 1.1, seed + 24, n2, dither, pal, {
+    seamWidth: 0.075,
+    mossColor: pal.mossLight,
+    mossDark: pal.mossDark,
+  });
+}
+
 const BIOME_COLORS = {
   hub: {
     stoneLight: hexToAbgr('#b8aa92'),
@@ -117,57 +267,76 @@ const BIOME_COLORS = {
     rimRight: '#211a12',
   },
   meadow: {
-    grassBright: hexToAbgr('#6a8546'),
-    grassLight: hexToAbgr('#546e36'),
-    grassMid: hexToAbgr('#43592a'),
-    grassDark: hexToAbgr('#32441f'),
-    grassDeep: hexToAbgr('#233015'),
-    dirtLight: hexToAbgr('#917650'),
-    dirt: hexToAbgr('#735b3c'),
-    dirtDark: hexToAbgr('#54412a'),
-    streamHi: hexToAbgr('#60a5fa'),
-    streamMid: hexToAbgr('#2563eb'),
-    streamDeep: hexToAbgr('#1e3a8a'),
-    flower1: hexToAbgr('#eab308'),
-    flower2: hexToAbgr('#f1f5f9'),
-    flower3: hexToAbgr('#ec4899'),
-    flower4: hexToAbgr('#38bdf8'),
+    grassBright: hexToAbgr('#789c46'),
+    grassLight: hexToAbgr('#5b7f34'),
+    grassMid: hexToAbgr('#436326'),
+    grassDark: hexToAbgr('#2e471b'),
+    grassDeep: hexToAbgr('#1d3011'),
+    dirtBright: hexToAbgr('#b89a6a'),
+    dirtLight: hexToAbgr('#9c7f54'),
+    dirt: hexToAbgr('#7c6340'),
+    dirtDark: hexToAbgr('#5a462c'),
+    stepStoneHi: hexToAbgr('#c4baa4'),
+    stepStone: hexToAbgr('#9e9580'),
+    stepStoneDark: hexToAbgr('#6b6354'),
+    streamSparkle: hexToAbgr('#bae6fd'),
+    streamHi: hexToAbgr('#5bc0de'),
+    streamMid: hexToAbgr('#2b7ea1'),
+    streamDeep: hexToAbgr('#1b4f72'),
+    lilyPad: hexToAbgr('#4d8a2f'),
+    lilyPadHi: hexToAbgr('#7bb846'),
+    reedGold: hexToAbgr('#b8a44c'),
+    flower1: hexToAbgr('#facc15'),
+    flower2: hexToAbgr('#f8fafc'),
+    flower3: hexToAbgr('#f472b6'),
+    flower4: hexToAbgr('#60a5fa'),
     blight: hexToAbgr('#544632'),
     blightDark: hexToAbgr('#362c3d'),
-    rimTop: '#3f5229',
-    rimLeft: '#273319',
-    rimRight: '#161e0e',
+    rimTop: '#4c662e',
+    rimLeft: '#2d3f1c',
+    rimRight: '#182410',
   },
   wilds: {
-    grassBright: hexToAbgr('#496138'),
-    grassLight: hexToAbgr('#3b522c'),
-    grassMid: hexToAbgr('#2f4222'),
-    grassDark: hexToAbgr('#223018'),
-    grassDeep: hexToAbgr('#172110'),
-    dirtLight: hexToAbgr('#6b583e'),
-    dirt: hexToAbgr('#52432e'),
-    dirtDark: hexToAbgr('#3b3020'),
-    moss: hexToAbgr('#5c7a38'),
+    grassBright: hexToAbgr('#4e6e3a'),
+    grassLight: hexToAbgr('#3b562c'),
+    grassMid: hexToAbgr('#2b4220'),
+    grassDark: hexToAbgr('#1d2e16'),
+    grassDeep: hexToAbgr('#121f0e'),
+    dirtBright: hexToAbgr('#786144'),
+    dirtLight: hexToAbgr('#635037'),
+    dirt: hexToAbgr('#4a3b28'),
+    dirtDark: hexToAbgr('#32271a'),
+    stepStoneHi: hexToAbgr('#8b9082'),
+    stepStone: hexToAbgr('#656b5e'),
+    stepStoneDark: hexToAbgr('#41473d'),
+    moss: hexToAbgr('#587d35'),
+    mossBright: hexToAbgr('#739e44'),
     amberFleck: hexToAbgr('#d97706'),
-    leaf: hexToAbgr('#7d522c'),
-    puddle: hexToAbgr('#233e47'),
-    puddleHi: hexToAbgr('#365c69'),
+    leaf: hexToAbgr('#8c5327'),
+    leafBright: hexToAbgr('#b4692c'),
+    puddleDeep: hexToAbgr('#162c33'),
+    puddle: hexToAbgr('#213f47'),
+    puddleHi: hexToAbgr('#3c6875'),
+    puddleGlint: hexToAbgr('#7aa7b5'),
     blight: hexToAbgr('#4c2666'),
     blightDark: hexToAbgr('#2c143d'),
-    rimTop: '#2f4223',
-    rimLeft: '#1d2915',
-    rimRight: '#10170b',
+    rimTop: '#2a3d20',
+    rimLeft: '#182412',
+    rimRight: '#0d140a',
   },
   ruins: {
-    stoneLight: hexToAbgr('#7d8491'),
-    stoneA: hexToAbgr('#646b78'),
-    stoneB: hexToAbgr('#505663'),
-    stoneDark: hexToAbgr('#3c414d'),
-    mortar: hexToAbgr('#252930'),
-    mossLight: hexToAbgr('#496138'),
-    mossDark: hexToAbgr('#304224'),
-    puddle: hexToAbgr('#2b414f'),
-    puddleHi: hexToAbgr('#405e70'),
+    stoneLight: hexToAbgr('#868d9c'),
+    stoneA: hexToAbgr('#666d7c'),
+    stoneB: hexToAbgr('#505664'),
+    stoneDark: hexToAbgr('#393e4a'),
+    mortar: hexToAbgr('#20232b'),
+    mossLight: hexToAbgr('#4e6e3d'),
+    mossDark: hexToAbgr('#2e4224'),
+    puddleDeep: hexToAbgr('#1a2c38'),
+    puddle: hexToAbgr('#274152'),
+    puddleHi: hexToAbgr('#42667d'),
+    puddleGlint: hexToAbgr('#8ab6d4'),
+    runeFleck: hexToAbgr('#38bdf8'),
     blight: hexToAbgr('#6b388c'),
     blightDark: hexToAbgr('#3b224d'),
     rimTop: '#4a505c',
@@ -618,11 +787,8 @@ function sampleBiomePixel(mood, wx, wy, halfW, halfH, safeRadius, seed, dither, 
       // Biome-specific camp clearing surface
       const dVal = n1 * 0.42 + n2 * 0.58 + dither * 0.22;
       if (mood === 'ruins') {
-        return sampleOrganicFlagstone(wx, wy, 1.05, 1.05, seed + 19, n2, dither, ruinsPal, {
-          seamWidth: 0.06,
-          mossColor: ruinsPal.mossLight,
-          mossDark: ruinsPal.mossDark,
-        });
+        const campStone = sampleRuinsGroundTexel(wx, wy, n1, n2, dither, seed, ruinsPal);
+        return tintAbgr(campStone, 1.08, 1.07, 1.05);
       }
       if (mood === 'cavern') {
         if (dVal > 0.66) return cavPal.slateLight;
@@ -640,168 +806,282 @@ function sampleBiomePixel(mood, wx, wy, halfW, halfH, safeRadius, seed, dither, 
         return hellPal.basaltB;
       }
       if (mood === 'wilds') {
-        if (fine > 0.96 && dVal < 0.48) return wildsPal.leaf;
-        if (dVal > 0.64) return wildsPal.dirtLight;
-        if (dVal > 0.34) return wildsPal.dirt;
+        if (campRatio > 0.80 && n2 + dither * 0.22 > 0.64) {
+          return n1 > 0.5 ? wildsPal.moss : wildsPal.grassMid;
+        }
+        if (fine > 0.965 && dVal < 0.52) return fine > 0.985 ? wildsPal.leafBright : wildsPal.leaf;
+        if (fine > 0.945 && dVal >= 0.52) return wildsPal.stepStone;
+        if (dVal > 0.72) return wildsPal.dirtBright;
+        if (dVal > 0.48) return wildsPal.dirtLight;
+        if (dVal > 0.26) return wildsPal.dirt;
         return wildsPal.dirtDark;
       }
-      // meadow
-      if (dVal > 0.64) return meadowPal.dirtLight;
-      if (dVal > 0.34) return meadowPal.dirt;
+      // meadow forward camp: sunlit packed earth with scattered stepping pebbles & clover fringe
+      if (campRatio > 0.80 && n2 + dither * 0.22 > 0.68) {
+        return n1 > 0.5 ? meadowPal.grassLight : meadowPal.grassMid;
+      }
+      if (fine > 0.965) return meadowPal.stepStone;
+      if (dVal > 0.72) return meadowPal.dirtBright;
+      if (dVal > 0.48) return meadowPal.dirtLight;
+      if (dVal > 0.26) return meadowPal.dirt;
       return meadowPal.dirtDark;
     }
   }
 
   if (mood === 'meadow') {
     const pal = BIOME_COLORS.meadow;
-    // Sparkling meadow stream along the eastern flank with pebble & reed bank transitions
-    const streamCenter = 13.8 + Math.sin(wy * 0.28 + seed * 0.03) * 1.8;
-    const dStream = Math.abs(wx - streamCenter) + (n2 - 0.5) * 0.38;
-    if (dStream < 1.44 && edgeRatio < 0.92) {
-      if (dStream < 0.46) return pal.streamDeep;
-      if (dStream < 0.82) return (fine > 0.86) ? pal.streamHi : pal.streamMid;
-      if (dStream < 1.16) {
-        // Damp pebble bank
-        const pxCell = Math.floor(wx * 5);
-        const pyCell = Math.floor(wy * 5);
-        const peb = hash2i(pxCell, pyCell, seed + 512);
-        if (peb > 0.78) {
-          const pfx = wx * 5 - (pxCell + 0.5);
-          const pfy = wy * 5 - (pyCell + 0.5);
-          if (pfx * pfx + pfy * pfy < 0.14) {
-            return peb > 0.9 ? pal.dirtLight : pal.dirt;
+
+    // 1. Sparkling Meadow Brook along the eastern flank with ripples, lily pads, pebble shore & golden reeds
+    const streamCenter = 13.8 + Math.sin(wy * 0.24 + seed * 0.03) * 2.1 + Math.cos(wy * 0.11) * 0.7;
+    const dStream = Math.abs(wx - streamCenter) + (n2 - 0.5) * 0.42;
+    if (dStream < 1.62 && edgeRatio < 0.92) {
+      if (dStream < 0.92) {
+        // Occasional floating emerald lily pads near the calmer edges
+        if (dStream > 0.34 && dStream < 0.84) {
+          const lxCell = Math.floor(wx * 2.4);
+          const lyCell = Math.floor(wy * 2.4);
+          const lHash = hash2i(lxCell, lyCell, seed + 733);
+          if (lHash > 0.86) {
+            const lfx = wx * 2.4 - (lxCell + 0.5);
+            const lfy = wy * 2.4 - (lyCell + 0.5);
+            const lDist = lfx * lfx + lfy * lfy;
+            if (lDist < 0.095 && !(lfx > 0.05 && Math.abs(lfy) < 0.06)) {
+              if (lDist < 0.014 && lHash > 0.93) return pal.flower3;
+              return lfx + lfy < 0 ? pal.lilyPadHi : pal.lilyPad;
+            }
           }
         }
-        return (n2 + dither * 0.2 > 0.45) ? pal.dirt : pal.dirtDark;
+        // Shimmering current ripples
+        const ripple = Math.sin(wy * 5.2 + wx * 2.8 + n2 * 4.5);
+        if (dStream < 0.42) {
+          if (ripple > 0.91 && fine > 0.55) return pal.streamHi;
+          return pal.streamDeep;
+        }
+        if (ripple > 0.86 && fine > 0.65) return pal.streamSparkle;
+        if (dStream > 0.74 && ripple > 0.4) return pal.streamHi;
+        return pal.streamMid;
       }
-      // Reed / sedge fringe
-      const rxCell = Math.floor(wx * 6);
-      const ryCell = Math.floor(wy * 6);
+      if (dStream < 1.24) {
+        // Damp river-pebble & sandy gravel bank
+        const pxCell = Math.floor(wx * 5.2);
+        const pyCell = Math.floor(wy * 5.2);
+        const peb = hash2i(pxCell, pyCell, seed + 512);
+        if (peb > 0.68) {
+          const pfx = wx * 5.2 - (pxCell + 0.5);
+          const pfy = wy * 5.2 - (pyCell + 0.5);
+          if (pfx * pfx + pfy * pfy < 0.16) {
+            if (peb > 0.9) return pal.stepStoneHi;
+            return peb > 0.78 ? pal.stepStone : pal.stepStoneDark;
+          }
+        }
+        return n2 + dither * 0.2 > 0.44 ? pal.dirt : pal.dirtDark;
+      }
+      // Lush sedge & golden reed bank blending into meadow grass
+      const rxCell = Math.floor(wx * 6.2);
+      const ryCell = Math.floor(wy * 6.2);
       const reed = hash2i(rxCell, ryCell, seed + 613);
-      if (reed > 0.68) {
-        const rfx = Math.abs(wx * 6 - (rxCell + 0.5));
-        if (rfx < 0.18) return pal.grassBright;
+      if (reed > 0.66) {
+        const rfx = Math.abs(wx * 6.2 - (rxCell + 0.5));
+        if (rfx < 0.19) return reed > 0.84 ? pal.reedGold : pal.grassBright;
       }
-      return (n2 + dither * 0.2 > 0.46) ? pal.grassMid : pal.grassDark;
+      const bankBase = sampleMeadowGroundTexel(wx, wy, n1, n2, dither, seed, pal);
+      return darkenAbgr(bankBase, 0.9);
     }
 
-    // Winding traversal routes & branching side-lanes with dithered edge feathering
+    // 2. Winding Sunlit Country Trails with worn cart tracks, stepping stones & feathered grass edges
     const pathHit = windingPaths && windingPaths.length > 0
       ? getDistanceToPath(windingPaths, wx, wy)
       : null;
-    if (pathHit && pathHit.dist < pathHit.halfWidth + 0.65) {
-      const trailMask = pathHit.normalizedDist + (n2 - 0.5) * 0.38;
-      if (trailMask < 0.78) {
-        const dVal = n2 + dither * 0.24;
-        if (fine > 0.94 && trailMask > 0.45) return pal.dirtDark;
-        if (dVal > 0.64) return pal.dirtLight;
-        if (dVal > 0.34) return pal.dirt;
+    if (pathHit && pathHit.dist < pathHit.halfWidth + 0.75) {
+      const trailMask = pathHit.normalizedDist + (n2 - 0.5) * 0.34;
+      if (trailMask < 0.80) {
+        // Occasional embedded flat weathered stepping stones near trail center
+        if (trailMask < 0.42) {
+          const sxCell = Math.floor(wx * 1.45);
+          const syCell = Math.floor(wy * 1.45);
+          const stH = hash2i(sxCell, syCell, seed + 449);
+          if (stH > 0.74) {
+            const sfx = (wx * 1.45 - (sxCell + 0.5)) * 1.15;
+            const sfy = (wy * 1.45 - (syCell + 0.5)) * 1.35;
+            const sd = sfx * sfx + sfy * sfy;
+            if (sd < 0.15) {
+              if (sd > 0.11) return pal.dirtDark;
+              return sfx + sfy < -0.05 ? pal.stepStoneHi : stH > 0.86 ? pal.stepStone : pal.stepStoneDark;
+            }
+          }
+        }
+        // Subtle twin cart-wheel ruts flanking center line
+        const rutDist = Math.abs(trailMask - 0.36);
+        if (rutDist < 0.12 && n2 + dither * 0.2 < 0.56) {
+          return pal.dirtDark;
+        }
+        // Small warm gravel pebbles near trail shoulders
+        if (fine > 0.945 && trailMask > 0.42) {
+          return fine > 0.975 ? pal.stepStone : pal.dirtDark;
+        }
+        const dVal = n1 * 0.35 + n2 * 0.65 + dither * 0.22;
+        if (dVal > 0.74) return pal.dirtBright;
+        if (dVal > 0.50) return pal.dirtLight;
+        if (dVal > 0.28) return pal.dirt;
         return pal.dirtDark;
       }
-      if (trailMask < 1.04) {
-        const blend = dither + (1.04 - trailMask) * 2.4;
-        if (blend > 0.35) return n2 > 0.5 ? pal.dirt : pal.dirtDark;
-        return n2 > 0.45 ? pal.grassMid : pal.grassDark;
-      }
-      if (trailMask < 1.18) {
-        const edgeVal = n2 + dither * 0.22;
-        if (edgeVal > 0.72) return pal.grassLight;
-        return edgeVal > 0.38 ? pal.grassMid : pal.grassDark;
+      if (trailMask < 1.10) {
+        const grassCol = sampleMeadowGroundTexel(wx, wy, n1, n2, dither, seed, pal);
+        const edgeBlend = Math.max(0, Math.min(1, (1.10 - trailMask) / 0.30));
+        if (edgeBlend + dither * 0.25 > 0.52) {
+          return blendAbgr(grassCol, n2 > 0.48 ? pal.dirt : pal.dirtDark, 0.72);
+        }
+        return blendAbgr(grassCol, pal.dirtDark, 0.22);
       }
     }
 
-    // Outer creeping blight
+    // 3. Outer creeping blight near zone perimeter
     if (edgeRatio > 0.84 && n1 + (edgeRatio - 0.84) * 2.1 + dither * 0.2 > 0.86) {
       return fine > 0.5 ? pal.blight : pal.blightDark;
     }
 
-    // Grouped RO-style wildflower clusters & 3-blade grass tufts
+    // 4. Base Remodeled Pixel-Art Meadow Ground + Subtle Wildflower Accents
+    const baseGrass = sampleMeadowGroundTexel(wx, wy, n1, n2, dither, seed, pal);
     const flowerPx = sampleMeadowFlowerCluster(wx, wy, seed, n2, pal);
     if (flowerPx) return flowerPx;
 
-    const tuftPx = sampleMeadowTuft(wx, wy, seed, pal);
-    if (tuftPx) return tuftPx;
-
-    const gVal = n1 * 0.58 + n2 * 0.42 + dither * 0.24;
-    if (gVal > 0.7) return pal.grassBright;
-    if (gVal > 0.52) return pal.grassLight;
-    if (gVal > 0.35) return pal.grassMid;
-    if (gVal > 0.19) return pal.grassDark;
-    return pal.grassDeep;
+    // Only draw procedural 3-blade tufts when the pixel-art tile hasn't loaded yet
+    if (!getMeadowGroundBuffer()) {
+      const tuftPx = sampleMeadowTuft(wx, wy, seed, pal);
+      if (tuftPx) return tuftPx;
+    }
+    return baseGrass;
   }
 
   if (mood === 'wilds') {
     const pal = BIOME_COLORS.wilds;
+
+    // 1. Winding Overgrown Woodland Trails with mossy stepping stones, fallen leaves & feathered earth edges
     const pathHit = windingPaths && windingPaths.length > 0
       ? getDistanceToPath(windingPaths, wx, wy)
       : null;
-    if (pathHit && pathHit.dist < pathHit.halfWidth + 0.65) {
-      const trailMask = pathHit.normalizedDist + (n2 - 0.5) * 0.38;
-      if (trailMask < 0.78 || (trailMask < 1.05 && dither + (1.05 - trailMask) * 2.3 > 0.34)) {
-        const dVal = n2 + dither * 0.22;
-        if (fine > 0.94 && trailMask > 0.45) return pal.dirtDark;
-        if (dVal > 0.62) return pal.dirtLight;
-        if (dVal > 0.34) return pal.dirt;
+    if (pathHit && pathHit.dist < pathHit.halfWidth + 0.78) {
+      const trailMask = pathHit.normalizedDist + (n2 - 0.5) * 0.36;
+      if (trailMask < 0.78) {
+        // Scattered mossy woodland stepping stones near center of trail
+        if (trailMask < 0.44) {
+          const sxCell = Math.floor(wx * 1.35);
+          const syCell = Math.floor(wy * 1.35);
+          const stH = hash2i(sxCell, syCell, seed + 523);
+          if (stH > 0.76) {
+            const sfx = (wx * 1.35 - (sxCell + 0.5)) * 1.2;
+            const sfy = (wy * 1.35 - (syCell + 0.5)) * 1.3;
+            const sd = sfx * sfx + sfy * sfy;
+            if (sd < 0.14) {
+              if (sd > 0.10) return stH > 0.88 ? pal.moss : pal.dirtDark;
+              return sfx + sfy < -0.04 ? pal.stepStoneHi : stH > 0.86 ? pal.stepStone : pal.stepStoneDark;
+            }
+          }
+        }
+        // Fallen autumn leaves & forest pebbles along worn footpath shoulders
+        if (fine > 0.955 && trailMask > 0.35) {
+          return fine > 0.98 ? pal.leafBright : pal.leaf;
+        }
+        if (fine > 0.925 && trailMask > 0.48) {
+          return pal.dirtDark;
+        }
+        const dVal = n1 * 0.35 + n2 * 0.65 + dither * 0.22;
+        if (dVal > 0.74) return pal.dirtBright;
+        if (dVal > 0.50) return pal.dirtLight;
+        if (dVal > 0.28) return pal.dirt;
         return pal.dirtDark;
+      }
+      if (trailMask < 1.08) {
+        const floorCol = sampleWildsGroundTexel(wx, wy, n1, n2, dither, seed, pal);
+        const edgeBlend = Math.max(0, Math.min(1, (1.08 - trailMask) / 0.30));
+        if (edgeBlend + dither * 0.24 > 0.52) {
+          return blendAbgr(floorCol, n2 > 0.48 ? pal.dirt : pal.dirtDark, 0.74);
+        }
+        return blendAbgr(floorCol, pal.dirtDark, 0.24);
       }
     }
 
-    // Outer-edge purple taint hints
+    // 2. Outer-edge creeping twilight blight hints
     if (edgeRatio > 0.78 && n1 + (edgeRatio - 0.78) * 1.9 + dither * 0.2 > 0.82) {
       return fine > 0.55 ? pal.blight : pal.blightDark;
     }
 
-    // Shallow forest puddles & mossy patches
-    if (n1 < 0.24 && n2 < 0.42 && edgeRatio < 0.88) {
-      return (n2 + dither * 0.15 > 0.3) ? pal.puddleHi : pal.puddle;
-    }
-    if (n1 > 0.68 && n2 > 0.54) {
-      return pal.moss;
+    // 3. Shallow woodland rainwater pools with damp mossy rims & sky-glint ripples
+    if (n1 < 0.23 && n2 < 0.42 && edgeRatio < 0.88) {
+      const poolDepth = (0.23 - n1) * 4.5 + (0.42 - n2) * 1.2;
+      if (poolDepth < 0.16) {
+        const base = sampleWildsGroundTexel(wx, wy, n1, n2, dither, seed, pal);
+        return blendAbgr(base, pal.dirtDark, 0.58);
+      }
+      const ripple = Math.sin(wy * 4.8 + wx * 3.1 + n2 * 4.0);
+      if (poolDepth > 0.52) {
+        if (ripple > 0.90 && fine > 0.6) return pal.puddleHi;
+        return pal.puddleDeep;
+      }
+      if (ripple > 0.88 && fine > 0.68) return pal.puddleGlint;
+      return (n2 + dither * 0.16 > 0.28) ? pal.puddleHi : pal.puddle;
     }
 
-    // Bee-hollow amber flecks & fallen leaves
-    if (fine > 0.985 && n2 > 0.58) {
+    // 4. Base Remodeled Pixel-Art Woodland Floor + Subtle Amber Sap & Moss Accents
+    const baseFloor = sampleWildsGroundTexel(wx, wy, n1, n2, dither, seed, pal);
+    if (fine > 0.990 && n2 > 0.60) {
       return pal.amberFleck;
     }
-    if (fine > 0.962 && n2 < 0.48) {
-      return pal.leaf;
+    if (!getWildsGroundBuffer()) {
+      if (n1 > 0.68 && n2 > 0.54) return pal.moss;
+      if (fine > 0.962 && n2 < 0.48) return pal.leaf;
     }
-
-    const gVal = n1 * 0.55 + n2 * 0.45 + dither * 0.24;
-    if (gVal > 0.7) return pal.grassBright;
-    if (gVal > 0.52) return pal.grassLight;
-    if (gVal > 0.35) return pal.grassMid;
-    if (gVal > 0.18) return pal.grassDark;
-    return pal.grassDeep;
+    return baseFloor;
   }
 
   if (mood === 'ruins') {
     const pal = BIOME_COLORS.ruins;
-    // Creeping violet corruption veins near edges
+    // 1. Creeping violet corruption veins near edges
     if (edgeRatio > 0.74 && n1 + (edgeRatio - 0.74) * 1.8 + dither * 0.2 > 0.84) {
       return n2 > 0.52 ? pal.blight : pal.blightDark;
     }
 
-    // Broken stone causeway along windingPaths vs sunken courtyard pools
+    // 2. Broken stone causeway along windingPaths
     const pathHit = windingPaths && windingPaths.length > 0
       ? getDistanceToPath(windingPaths, wx, wy)
       : null;
-    const onCauseway = pathHit
-      ? (pathHit.dist < pathHit.halfWidth + 0.65 && (pathHit.normalizedDist + (n2 - 0.5) * 0.38) < 1.02)
-      : false;
-    if (!onCauseway && n1 < 0.26 && n2 < 0.42) {
-      return (n2 + dither * 0.12 > 0.28) ? pal.puddleHi : pal.puddle;
-    }
-    if (!onCauseway && n1 > 0.64 && n2 > 0.46) {
-      return (n2 + dither * 0.2 > 0.66) ? pal.mossLight : pal.mossDark;
+    const trailMask = pathHit ? (pathHit.normalizedDist + (n2 - 0.5) * 0.30) : 99;
+    const onCauseway = pathHit && pathHit.dist < pathHit.halfWidth + 0.65 && trailMask < 0.98;
+
+    const baseStone = sampleRuinsGroundTexel(wx, wy, n1, n2, dither, seed, pal);
+
+    if (onCauseway) {
+      // Slightly raised, brighter weathered temple causeway with curb border
+      if (trailMask > 0.82) {
+        return darkenAbgr(baseStone, 0.78);
+      }
+      return tintAbgr(baseStone, 1.13, 1.11, 1.07);
     }
 
-    // Cracked weathered flagstones with per-slab moss/lichen
-    return sampleOrganicFlagstone(wx, wy, 1.1, 1.1, seed + 24, n2, dither, pal, {
-      seamWidth: onCauseway ? 0.058 : 0.082,
-      mossColor: pal.mossLight,
-      mossDark: pal.mossDark,
-    });
+    // 3. Sunken courtyard reflective rainwater pools with damp darkened rims & sky ripples
+    if (n1 < 0.25 && n2 < 0.41 && edgeRatio < 0.86) {
+      const poolDepth = (0.25 - n1) * 4.2 + (0.41 - n2) * 1.2;
+      if (poolDepth < 0.16) {
+        return darkenAbgr(baseStone, 0.72);
+      }
+      const ripple = Math.sin(wy * 4.6 + wx * 2.9 + n2 * 3.8);
+      if (poolDepth > 0.52) {
+        if (ripple > 0.88 && fine > 0.62) return pal.puddleHi;
+        return pal.puddleDeep;
+      }
+      if (ripple > 0.86 && fine > 0.66) return pal.puddleGlint;
+      return (n2 + dither * 0.14 > 0.28) ? pal.puddleHi : pal.puddle;
+    }
+
+    // 4. Subtle mossy ruin pockets & rare arcane rune dust specks
+    if (n1 > 0.70 && n2 > 0.56) {
+      return blendAbgr(baseStone, (n2 + dither * 0.2 > 0.68) ? pal.mossLight : pal.mossDark, 0.55);
+    }
+    if (fine > 0.993 && n2 > 0.62) {
+      return pal.runeFleck;
+    }
+
+    return baseStone;
   }
 
   if (mood === 'cavern') {
@@ -1440,16 +1720,28 @@ export function drawPixelProp(ctx, obs, sx, sy, time = 0, options = {}) {
 
   // Two-layer grounded contact AO + directional SE cast shadow (skip for ground hazards & wildflowers)
   if (kind !== 'lava_pool' && kind !== 'wildflower_patch') {
-    const shadowRx = Math.max(7, Math.round(bw * 0.52));
-    const shadowRy = Math.max(3, Math.round(bw * 0.24));
-    ctx.fillStyle = 'rgba(6, 8, 12, 0.34)';
-    ctx.beginPath();
-    ctx.ellipse(x + Math.max(2, Math.round(bw * 0.08)), y + 2, Math.round(shadowRx * 1.22), Math.round(shadowRy * 1.22), 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = 'rgba(4, 6, 10, 0.62)';
-    ctx.beginPath();
-    ctx.ellipse(x, y + 1, shadowRx, shadowRy, 0, 0, Math.PI * 2);
-    ctx.fill();
+    const shadowRx = Math.max(7, Math.round(bw * (kind === 'bush' ? 0.56 : 0.52)));
+    const shadowRy = Math.max(3, Math.round(bw * (kind === 'bush' ? 0.25 : 0.24)));
+    if (kind === 'bush') {
+      const bushAlpha = obs._overlapAlpha != null ? obs._overlapAlpha : 1;
+      ctx.fillStyle = `rgba(8, 22, 10, ${(0.24 * bushAlpha).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(x + 2, y + 2, Math.round(shadowRx * 1.18), Math.round(shadowRy * 1.18), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = `rgba(5, 16, 8, ${(0.36 * bushAlpha).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y + 1, shadowRx, shadowRy, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.fillStyle = 'rgba(6, 8, 12, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(x + Math.max(2, Math.round(bw * 0.08)), y + 2, Math.round(shadowRx * 1.22), Math.round(shadowRy * 1.22), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(4, 6, 10, 0.62)';
+      ctx.beginPath();
+      ctx.ellipse(x, y + 1, shadowRx, shadowRy, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 
   const hi = (c) => (flash ? '#ffffff' : c);
@@ -1605,8 +1897,42 @@ export function drawPixelProp(ctx, obs, sx, sy, time = 0, options = {}) {
     }
 
     case 'bush': {
-      const r = sc(13);
       const bSeed = Math.round((obs.x || 0) * 13 + (obs.y || 0) * 7);
+      const bushSpr = mood === 'wilds'
+        ? (getMap3Sprite('fern_bush') || getMap2Sprite('berry_bush'))
+        : mood === 'ruins'
+          ? (getMap4Sprite('ruin_bush') || getMap3Sprite('fern_bush') || getMap2Sprite('berry_bush'))
+          : getMap2Sprite('berry_bush');
+      if (bushSpr) {
+        const flipX = hash2i(Math.round((obs.x || 0) * 3), Math.round((obs.y || 0) * 3), 211) > 0.5 ? -1 : 1;
+        const sizeVar = 0.90 + hash2i(Math.round((obs.x || 0) * 5), Math.round((obs.y || 0) * 5), 227) * 0.22;
+        const rustle = Number(obs._rustle || 0);
+        const rustlePhase = Number(obs._rustlePhase || 0);
+        const wind = Math.sin(time * 2.1 + bSeed * 0.4) * 0.018;
+        const sway = wind + Math.sin(rustlePhase) * rustle * 0.16;
+        const squash = 1 - Math.abs(Math.sin(rustlePhase)) * rustle * 0.08;
+        const overlapAlpha = obs._overlapAlpha != null ? obs._overlapAlpha : 1;
+
+        const drawH = Math.round(targetH * (mood === 'wilds' || mood === 'ruins' ? 1.24 : 1.18) * sizeVar);
+        const drawW = Math.round(drawH * bushSpr.aspect);
+        const imgSrc = flash ? bushSpr.flashCanvas : bushSpr.canvas;
+
+        ctx.save();
+        ctx.globalAlpha *= overlapAlpha;
+        ctx.translate(x, y + 3);
+        ctx.transform(flipX, 0, sway * flipX, squash, 0, 0);
+        ctx.drawImage(
+          imgSrc,
+          Math.round(-drawW * 0.5),
+          Math.round(-drawH * bushSpr.anchorY),
+          drawW,
+          drawH
+        );
+        ctx.restore();
+        break;
+      }
+
+      const r = sc(13);
       drawFoliageCluster(ctx, x - sc(4), y - sc(7), Math.round(r * 0.72), Math.round(r * 0.58), pal, hi, mid, dark, bSeed + 1);
       drawFoliageCluster(ctx, x + sc(4), y - sc(6), Math.round(r * 0.68), Math.round(r * 0.54), pal, hi, mid, dark, bSeed + 2);
       drawFoliageCluster(ctx, x, y - sc(11), Math.round(r * 0.76), Math.round(r * 0.62), pal, hi, mid, dark, bSeed + 3);
@@ -1631,8 +1957,24 @@ export function drawPixelProp(ctx, obs, sx, sy, time = 0, options = {}) {
     }
 
     case 'urn': {
-      const uw = sc(12);
-      const uh = sc(14);
+      const uw = sc(13);
+      const uh = sc(16);
+      if (mood === 'ruins') {
+        // Ancient fluted temple amphora with oxidized teal-bronze band & twin handles
+        drawOutlinedRect(ctx, x - Math.round(uw * 0.36), y - 4, Math.round(uw * 0.72), 4, dark('#3e4352'));
+        drawOutlinedRect(ctx, x - uw / 2, y - uh - 2, uw, uh - 1, mid('#5a6375'));
+        pxRect(ctx, x - uw / 2 + 1, y - uh - 1, Math.max(3, Math.round(uw * 0.34)), uh - 4, hi('#8892a6'));
+        pxRect(ctx, x - uw / 2 + 1, y - Math.round(uh * 0.62), uw - 2, 3, hi('#38a3a5'));
+        pxRect(ctx, x - uw / 2 + 1, y - Math.round(uh * 0.46), uw - 2, 1, dark('#2b303d'));
+        // Twin amphora handles
+        pxRect(ctx, x - uw / 2 - 3, y - uh, 3, Math.max(5, Math.round(uh * 0.42)), OUTLINE);
+        pxRect(ctx, x - uw / 2 - 2, y - uh + 1, 2, Math.max(3, Math.round(uh * 0.30)), hi('#7a8499'));
+        pxRect(ctx, x + uw / 2, y - uh, 3, Math.max(5, Math.round(uh * 0.42)), OUTLINE);
+        pxRect(ctx, x + uw / 2, y - uh + 1, 2, Math.max(3, Math.round(uh * 0.30)), dark('#3e4352'));
+        drawOutlinedRect(ctx, x - sc(4), y - uh - 6, sc(8), 4, hi('#8892a6'));
+        drawDamageCracks(ctx, x - uw / 2, y - uh - 2, uw, uh, dmgRatio);
+        break;
+      }
       drawOutlinedRect(ctx, x - uw / 2, y - uh - 1, uw, uh, mid('#a16244'));
       pxRect(ctx, x - uw / 2 + 1, y - uh, Math.max(3, Math.round(uw * 0.35)), uh - 3, hi('#c98361'));
       drawOutlinedRect(ctx, x - sc(4), y - uh - 5, sc(8), 4, hi('#c98361'));
@@ -1657,6 +1999,48 @@ export function drawPixelProp(ctx, obs, sx, sy, time = 0, options = {}) {
     }
 
     case 'brazier': {
+      if (mood === 'ruins') {
+        const brazSpr = getMap4Sprite('stone_brazier');
+        if (brazSpr) {
+          const drawH = Math.round(Math.max(54, targetH * 1.24));
+          const drawW = Math.round(drawH * brazSpr.aspect);
+          const imgSrc = flash ? brazSpr.flashCanvas : brazSpr.canvas;
+          const flicker = 0.78 + 0.22 * Math.sin(time * 9.5 + (obs.x || 0) * 2.1);
+
+          ctx.drawImage(
+            imgSrc,
+            Math.round(x - drawW * 0.5),
+            Math.round(y + 5 - drawH * brazSpr.anchorY),
+            drawW,
+            drawH
+          );
+
+          if (!flash) {
+            // Warm flickering firelight halo + rising ember spark
+            const fx = x;
+            const fy = Math.round(y + 5 - drawH * 0.74);
+            const prevA = ctx.globalAlpha;
+            ctx.globalAlpha = prevA * 0.20 * flicker;
+            ctx.fillStyle = '#f97316';
+            ctx.beginPath();
+            ctx.arc(fx, fy, Math.round(drawW * 0.42), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = prevA * 0.34 * flicker;
+            ctx.fillStyle = '#fde047';
+            ctx.beginPath();
+            ctx.arc(fx, fy, Math.round(drawW * 0.18), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.globalAlpha = prevA;
+
+            const sparkPhase = (time * 2.4 + (obs.x || 0) * 0.7) % 1;
+            const sx2 = Math.round(fx + Math.sin(time * 7 + (obs.y || 0)) * 5);
+            const sy2 = Math.round(fy - 4 - sparkPhase * 16);
+            pxRect(ctx, sx2, sy2, 2, 2, sparkPhase < 0.5 ? '#fef08a' : '#f97316');
+          }
+          break;
+        }
+      }
+
       // Iron bowl & legs
       const bw2 = sc(20);
       drawOutlinedRect(ctx, x - sc(8), y - sc(12), sc(16), 4, dark('#334155'));
@@ -2133,6 +2517,32 @@ export function drawPixelProp(ctx, obs, sx, sy, time = 0, options = {}) {
 
     case 'wildflower_patch': {
       const pSeed = Math.round((obs.x || 0) * 19 + (obs.y || 0) * 31);
+      const flowerSpr = getMap2Sprite('wildflower_clump');
+      if (flowerSpr) {
+        const flipX = hash2i(Math.round((obs.x || 0) * 4), Math.round((obs.y || 0) * 4), 307) > 0.5 ? -1 : 1;
+        const sizeVar = 0.88 + hash2i(Math.round((obs.x || 0) * 6), Math.round((obs.y || 0) * 6), 313) * 0.24;
+        const rustle = Number(obs._rustle || 0);
+        const rustlePhase = Number(obs._rustlePhase || 0);
+        const breeze = Math.sin(time * 2.4 + pSeed * 0.35) * 0.025 + Math.sin(rustlePhase) * rustle * 0.14;
+
+        const drawH = Math.round(Math.max(44, targetH * 2.15) * sizeVar);
+        const drawW = Math.round(drawH * flowerSpr.aspect);
+        const imgSrc = flash ? flowerSpr.flashCanvas : flowerSpr.canvas;
+
+        ctx.save();
+        ctx.translate(x, y + 6);
+        ctx.transform(flipX, 0, breeze * flipX, 1, 0, 0);
+        ctx.drawImage(
+          imgSrc,
+          Math.round(-drawW * 0.5),
+          Math.round(-drawH * flowerSpr.anchorY),
+          drawW,
+          drawH
+        );
+        ctx.restore();
+        break;
+      }
+
       const rx = Math.max(16, Math.round(bw * 0.48));
       const ry = Math.max(8, Math.round(bw * 0.24));
       // Clover & grass tuft base (no cast shadow)
@@ -2152,6 +2562,28 @@ export function drawPixelProp(ctx, obs, sx, sy, time = 0, options = {}) {
     }
 
     case 'mossy_log': {
+      const logSpr = getMap3Sprite('mossy_log');
+      if (logSpr) {
+        const flipX = hash2i(Math.round((obs.x || 0) * 5), Math.round((obs.y || 0) * 7), 431) > 0.5 ? -1 : 1;
+        const sizeVar = 0.94 + hash2i(Math.round((obs.x || 0) * 9), Math.round((obs.y || 0) * 3), 439) * 0.16;
+        const drawW = Math.round(Math.max(66, bw * 1.38) * sizeVar);
+        const drawH = Math.round(drawW / Math.max(0.25, logSpr.aspect));
+        const imgSrc = flash ? logSpr.flashCanvas : logSpr.canvas;
+
+        ctx.save();
+        ctx.translate(x, y + 6);
+        ctx.scale(flipX, 1);
+        ctx.drawImage(
+          imgSrc,
+          Math.round(-drawW * 0.5),
+          Math.round(-drawH * logSpr.anchorY),
+          drawW,
+          drawH
+        );
+        ctx.restore();
+        break;
+      }
+
       const lw = Math.max(38, bw);
       const lh = Math.max(16, Math.round(targetH * 0.72));
       const hlw = Math.round(lw * 0.5);
@@ -2170,19 +2602,45 @@ export function drawPixelProp(ctx, obs, sx, sy, time = 0, options = {}) {
     }
 
     case 'bee_hive': {
-      const hw = Math.max(22, Math.round(bw * 0.72));
-      const hh = Math.max(30, targetH);
-      // Timber stand post
-      drawOutlinedRect(ctx, x - 3, y - Math.round(hh * 0.45), 6, Math.round(hh * 0.45), dark('#4a2e16'));
-      // Amber-gold tiered hive body
-      drawOutlinedRect(ctx, x - Math.round(hw * 0.45), y - Math.round(hh * 0.78), Math.round(hw * 0.9), Math.round(hh * 0.42), dark('#b45309'));
-      drawOutlinedRect(ctx, x - Math.round(hw * 0.52), y - Math.round(hh * 0.68), Math.round(hw * 1.04), Math.round(hh * 0.24), mid('#d97706'));
-      drawOutlinedRect(ctx, x - Math.round(hw * 0.36), y - hh, Math.round(hw * 0.72), Math.round(hh * 0.28), hi('#f59e0b'));
-      pxRect(ctx, x - Math.round(hw * 0.28), y - hh + 2, Math.round(hw * 0.35), 3, hi('#fde047'));
-      // Dark entrance & subtle honey drip
-      pxRect(ctx, x - 3, y - Math.round(hh * 0.58), 6, 6, OUTLINE);
-      pxRect(ctx, x - 1, y - Math.round(hh * 0.52), 2, 5, '#fbbf24');
-      drawDamageCracks(ctx, x - Math.round(hw * 0.4), y - hh + 2, Math.round(hw * 0.8), Math.round(hh * 0.5), dmgRatio);
+      const hw = Math.max(24, Math.round(bw * 0.78));
+      const hh = Math.max(34, Math.round(targetH * 1.05));
+      const hSeed = Math.round((obs.x || 0) * 17 + (obs.y || 0) * 23);
+      // Gnarled mossy hollow stump base with flared roots
+      drawOutlinedRect(ctx, x - Math.round(hw * 0.42), y - Math.round(hh * 0.34), Math.round(hw * 0.84), Math.round(hh * 0.36), dark('#3b2514'));
+      pxRect(ctx, x - Math.round(hw * 0.36), y - Math.round(hh * 0.32), Math.round(hw * 0.34), Math.round(hh * 0.30), mid('#5c3b20'));
+      pxRect(ctx, x - Math.round(hw * 0.50), y - 6, Math.round(hw * 0.22), 6, dark('#2b1b0e'));
+      pxRect(ctx, x + Math.round(hw * 0.28), y - 6, Math.round(hw * 0.22), 6, dark('#2b1b0e'));
+      // Moss tufts at stump rim
+      pxRect(ctx, x - Math.round(hw * 0.44), y - Math.round(hh * 0.36), Math.round(hw * 0.34), 4, hi('#5ca338'));
+      pxRect(ctx, x + Math.round(hw * 0.14), y - Math.round(hh * 0.34), Math.round(hw * 0.28), 3, mid('#366927'));
+      // Layered golden-amber tiered woodland beehive
+      drawOutlinedRect(ctx, x - Math.round(hw * 0.46), y - Math.round(hh * 0.68), Math.round(hw * 0.92), Math.round(hh * 0.38), dark('#9a4408'));
+      drawOutlinedRect(ctx, x - Math.round(hw * 0.54), y - Math.round(hh * 0.78), Math.round(hw * 1.08), Math.round(hh * 0.26), mid('#d97706'));
+      drawOutlinedRect(ctx, x - Math.round(hw * 0.42), y - Math.round(hh * 0.92), Math.round(hw * 0.84), Math.round(hh * 0.22), hi('#f59e0b'));
+      drawOutlinedRect(ctx, x - Math.round(hw * 0.24), y - hh, Math.round(hw * 0.48), Math.round(hh * 0.14), hi('#fbbf24'));
+      // Sunlit honeycomb cell highlights & mossy crown fleck
+      pxRect(ctx, x - Math.round(hw * 0.36), y - Math.round(hh * 0.89), Math.round(hw * 0.32), 3, hi('#fef08a'));
+      pxRect(ctx, x - Math.round(hw * 0.44), y - Math.round(hh * 0.75), Math.round(hw * 0.28), 3, hi('#fde047'));
+      pxRect(ctx, x + Math.round(hw * 0.06), y - hh - 2, Math.round(hw * 0.24), 4, hi('#4d8a2f'));
+      // Dark hive entrance with glistening dripping honey
+      pxRect(ctx, x - 4, y - Math.round(hh * 0.62), 8, 7, OUTLINE);
+      pxRect(ctx, x - 2, y - Math.round(hh * 0.60), 4, 4, '#291507');
+      pxRect(ctx, x - 1, y - Math.round(hh * 0.55), 3, 7, hi('#fbbf24'));
+      pxRect(ctx, x, y - Math.round(hh * 0.47), 2, 3, hi('#fef08a'));
+      // Two tiny animated buzzing woodland bees orbiting the hive
+      if (!flash) {
+        const b1a = time * 4.2 + hSeed * 0.3;
+        const b2a = -time * 3.5 + hSeed * 0.7 + 2.1;
+        const b1x = Math.round(x + Math.cos(b1a) * (hw * 0.62));
+        const b1y = Math.round(y - hh * 0.78 + Math.sin(b1a * 2) * 5);
+        const b2x = Math.round(x + Math.cos(b2a) * (hw * 0.52));
+        const b2y = Math.round(y - hh * 0.56 + Math.sin(b2a * 2) * 4);
+        pxRect(ctx, b1x - 1, b1y - 1, 4, 3, OUTLINE);
+        pxRect(ctx, b1x, b1y, 2, 1, '#facc15');
+        pxRect(ctx, b2x - 1, b2y - 1, 4, 3, OUTLINE);
+        pxRect(ctx, b2x, b2y, 2, 1, '#fde047');
+      }
+      drawDamageCracks(ctx, x - Math.round(hw * 0.42), y - hh + 4, Math.round(hw * 0.84), Math.round(hh * 0.56), dmgRatio);
       break;
     }
 

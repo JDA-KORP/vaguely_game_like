@@ -19,10 +19,11 @@ function makeObstacle(opts) {
   const kind = String(opts.kind || 'pillar');
   const metrics = PROP_WORLD_METRICS[kind];
   const destructibleHp = Math.max(0, Number(opts.destructibleHp ?? 0));
+  const isWalkableFoliage = kind === 'wildflower_patch' || kind === 'bush';
   const coverHeight =
     opts.coverHeight !== undefined
       ? Math.max(0, Math.min(1, Number(opts.coverHeight)))
-      : kind === 'lava_pool' || kind === 'wildflower_patch'
+      : kind === 'lava_pool' || isWalkableFoliage
         ? 0
         : 1.0;
 
@@ -41,7 +42,8 @@ function makeObstacle(opts) {
           : null,
     kind,
     label: String(opts.label || opts.kind || 'Obstacle'),
-    blocksMovement: opts.blocksMovement !== undefined ? Boolean(opts.blocksMovement) : true,
+    blocksMovement:
+      opts.blocksMovement !== undefined ? Boolean(opts.blocksMovement) : !isWalkableFoliage,
     blocksProjectiles:
       opts.blocksProjectiles !== undefined ? Boolean(opts.blocksProjectiles) : coverHeight > 0,
     coverHeight,
@@ -203,18 +205,18 @@ function getBiomePropTable(mood, secondaryMood = null, primaryMood = null) {
       };
     case 'meadow':
       return {
-        solid: ['meadow_tree', 'bush'],
-        destructible: ['crate', 'bush', 'wildflower_patch'],
+        solid: ['meadow_tree', 'meadow_tree', 'bush'],
+        destructible: ['bush', 'wildflower_patch', 'crate'],
       };
     case 'wilds':
       return {
-        solid: ['thicket_tree', 'mossy_log', 'timber_barricade'],
-        destructible: ['bee_hive', 'urn', 'bush'],
+        solid: ['thicket_tree', 'thicket_tree', 'mossy_log', 'bush', 'timber_barricade'],
+        destructible: ['bush', 'bee_hive', 'urn'],
       };
     case 'ruins':
       return {
-        solid: ['cracked_pillar', 'sunken_obelisk', 'brazier'],
-        destructible: ['urn', 'crate'],
+        solid: ['cracked_pillar', 'sunken_obelisk', 'brazier', 'bush'],
+        destructible: ['urn', 'crate', 'bush'],
       };
     case 'cavern':
       return {
@@ -1235,7 +1237,7 @@ export function generateZoneLayout(zoneId, seed = 1) {
         coverHeight: 0.7,
       });
 
-      // North gate banners & perimeter wildflowers (clear of NPC nameplates)
+      // North gate banners & perimeter wildflowers / walkable berry bushes (clear of NPC nameplates)
       addCampProp('banner-0', 5.2, -1.3, 'banner', 'Camp Banner');
       addCampProp('banner-1', 5.2, 1.3, 'banner', 'Camp Banner');
       addCampProp('flower-0', 0.4, -4.8, 'wildflower_patch', 'Camp Wildflowers', {
@@ -1244,6 +1246,21 @@ export function generateZoneLayout(zoneId, seed = 1) {
         coverHeight: 0,
       });
       addCampProp('flower-1', 0.4, 4.8, 'wildflower_patch', 'Camp Wildflowers', {
+        blocksMovement: false,
+        blocksProjectiles: false,
+        coverHeight: 0,
+      });
+      addCampProp('bush-0', 4.6, -5.8, 'bush', 'Meadow Berry Bush', {
+        blocksMovement: false,
+        blocksProjectiles: false,
+        coverHeight: 0,
+      });
+      addCampProp('bush-1', 4.6, 5.8, 'bush', 'Meadow Berry Bush', {
+        blocksMovement: false,
+        blocksProjectiles: false,
+        coverHeight: 0,
+      });
+      addCampProp('bush-2', -1.8, -4.6, 'bush', 'Meadow Berry Bush', {
         blocksMovement: false,
         blocksProjectiles: false,
         coverHeight: 0,
@@ -1268,6 +1285,21 @@ export function generateZoneLayout(zoneId, seed = 1) {
         addCampProp('log', 1.0, 4.4, 'mossy_log', 'Mossy Log', { coverHeight: 0.5 });
         addCampProp('lantern-0', 3.0, -2.4, 'lantern', 'Camp Lantern');
         addCampProp('lantern-1', 3.0, 2.4, 'lantern', 'Camp Lantern');
+        addCampProp('bush-0', 4.4, -5.0, 'bush', 'Wilds Fern Bush', {
+          blocksMovement: false,
+          blocksProjectiles: false,
+          coverHeight: 0,
+        });
+        addCampProp('bush-1', 4.4, 5.0, 'bush', 'Wilds Fern Bush', {
+          blocksMovement: false,
+          blocksProjectiles: false,
+          coverHeight: 0,
+        });
+        addCampProp('bush-2', -1.6, -4.4, 'bush', 'Wilds Fern Bush', {
+          blocksMovement: false,
+          blocksProjectiles: false,
+          coverHeight: 0,
+        });
       } else if (campMood === 'ruins') {
         addCampProp('tent', 2.2, -4.2, 'camp_tent', 'Expedition Tent', { coverHeight: 1.0 });
         addCampProp('brazier-0', 2.0, -2.4, 'brazier', 'Camp Brazier', { coverHeight: 0.4 });
@@ -1276,6 +1308,21 @@ export function generateZoneLayout(zoneId, seed = 1) {
         addCampProp('pillar-1', 4.4, 3.6, 'cracked_pillar', 'Cracked Marker', { coverHeight: 1.0 });
         addCampProp('banner-0', 0.8, 3.6, 'banner', 'Camp Banner');
         addCampProp('banner-1', 3.4, 4.6, 'banner', 'Camp Banner');
+        addCampProp('bush-0', 4.8, -5.0, 'bush', 'Overgrown Ruin Ivy', {
+          blocksMovement: false,
+          blocksProjectiles: false,
+          coverHeight: 0,
+        });
+        addCampProp('bush-1', 4.8, 5.0, 'bush', 'Overgrown Ruin Ivy', {
+          blocksMovement: false,
+          blocksProjectiles: false,
+          coverHeight: 0,
+        });
+        addCampProp('bush-2', -1.8, -4.6, 'bush', 'Overgrown Ruin Ivy', {
+          blocksMovement: false,
+          blocksProjectiles: false,
+          coverHeight: 0,
+        });
       } else if (campMood === 'cavern') {
         addCampProp('tent', 2.2, -4.2, 'camp_tent', 'Delver Outpost Tent', { coverHeight: 1.0 });
         addCampProp('brazier-0', 2.0, -2.4, 'brazier', 'Camp Brazier', { coverHeight: 0.4 });
@@ -1351,8 +1398,13 @@ export function generateZoneLayout(zoneId, seed = 1) {
       // 1. Sunlit glade ring
       addLandmarkProp(-5.5, -4.5, 'shrine', 'Sunlit Glade Shrine');
       addLandmarkProp(-7.8, -6.2, 'meadow_tree', 'Meadow Oak');
-      addLandmarkProp(-3.5, -6.8, 'meadow_tree', 'Meadow Oak');
+      addLandmarkProp(-3.5, -6.8, 'meadow_tree', 'Meadow Blossom Tree');
       addLandmarkProp(-5.5, -2.5, 'wildflower_patch', 'Glade Wildflowers', {
+        blocksMovement: false,
+        blocksProjectiles: false,
+        coverHeight: 0,
+      });
+      addLandmarkProp(-7.2, -3.4, 'bush', 'Glade Berry Bush', {
         blocksMovement: false,
         blocksProjectiles: false,
         coverHeight: 0,
@@ -1364,9 +1416,19 @@ export function generateZoneLayout(zoneId, seed = 1) {
         blocksProjectiles: false,
         coverHeight: 0,
       });
+      addLandmarkProp(7.2, -3.3, 'bush', 'Grove Berry Bush', {
+        blocksMovement: false,
+        blocksProjectiles: false,
+        coverHeight: 0,
+      });
       // 3. Southern-flank glade
       addLandmarkProp(6.5, 4.5, 'meadow_tree', 'Pastoral Tree');
       addLandmarkProp(4.8, 5.2, 'wildflower_patch', 'Pastoral Wildflowers', {
+        blocksMovement: false,
+        blocksProjectiles: false,
+        coverHeight: 0,
+      });
+      addLandmarkProp(5.6, 3.0, 'bush', 'Pastoral Berry Bush', {
         blocksMovement: false,
         blocksProjectiles: false,
         coverHeight: 0,
@@ -1377,12 +1439,27 @@ export function generateZoneLayout(zoneId, seed = 1) {
       addLandmarkProp(-8.0, -3.5, 'thicket_tree', 'Ancient Thicket');
       addLandmarkProp(-5.6, -3.2, 'bee_hive', 'Wild Bee Hive', { coverHeight: 0.7 });
       addLandmarkProp(-3.8, -5.8, 'mossy_log', 'Mossy Log', { coverHeight: 0.5 });
+      addLandmarkProp(-6.8, -2.4, 'bush', 'Thicket Fern Bush', {
+        blocksMovement: false,
+        blocksProjectiles: false,
+        coverHeight: 0,
+      });
       // 2. Eastern hollow
       addLandmarkProp(6.2, -5.4, 'thicket_tree', 'Thicket Canopy');
       addLandmarkProp(4.4, -4.5, 'bee_hive', 'Hollow Hive', { coverHeight: 0.7 });
+      addLandmarkProp(6.8, -3.2, 'bush', 'Hollow Fern Bush', {
+        blocksMovement: false,
+        blocksProjectiles: false,
+        coverHeight: 0,
+      });
       // 3. Fallen timber landmark
       addLandmarkProp(6.0, 5.0, 'mossy_log', 'Fallen Timber', { coverHeight: 0.5 });
       addLandmarkProp(7.8, 3.6, 'thicket_tree', 'Overgrown Tree');
+      addLandmarkProp(5.2, 3.2, 'bush', 'Bramble Fern Bush', {
+        blocksMovement: false,
+        blocksProjectiles: false,
+        coverHeight: 0,
+      });
     } else if (campMood === 'ruins') {
       // 1. Walk-under ruin arch framing central causeway + flanking pillars
       addLandmarkProp(0, -3.5, 'ruin_arch', 'Sunken Causeway Arch', {
@@ -1394,13 +1471,28 @@ export function generateZoneLayout(zoneId, seed = 1) {
       });
       addLandmarkProp(-2.8, -3.5, 'cracked_pillar', 'Causeway Pillar');
       addLandmarkProp(2.8, -3.5, 'cracked_pillar', 'Causeway Pillar');
+      addLandmarkProp(-4.2, -2.6, 'bush', 'Causeway Ivy Bush', {
+        blocksMovement: false,
+        blocksProjectiles: false,
+        coverHeight: 0,
+      });
       // 2. Northeastern obelisk plaza
       addLandmarkProp(5.8, -5.5, 'sunken_obelisk', 'Sunken Obelisk');
       addLandmarkProp(4.0, -7.2, 'cracked_pillar', 'Ruined Pillar');
       addLandmarkProp(7.5, -3.8, 'cracked_pillar', 'Ruined Pillar');
+      addLandmarkProp(5.0, -3.8, 'bush', 'Plaza Ivy Bush', {
+        blocksMovement: false,
+        blocksProjectiles: false,
+        coverHeight: 0,
+      });
       // 3. Southeastern ruin landmark
       addLandmarkProp(5.5, 5.8, 'sunken_obelisk', 'Weathered Obelisk');
       addLandmarkProp(3.8, 4.4, 'cracked_pillar', 'Weathered Pillar');
+      addLandmarkProp(6.8, 4.2, 'bush', 'Ruin Undergrowth', {
+        blocksMovement: false,
+        blocksProjectiles: false,
+        coverHeight: 0,
+      });
     } else if (campMood === 'cavern') {
       // 1. Walk-under cavern arch + ash pillar choke framing
       addLandmarkProp(0, -3.5, 'cavern_arch', 'Hollow Cavern Arch', {
@@ -1566,7 +1658,7 @@ export function generateZoneLayout(zoneId, seed = 1) {
     if (useLinked) {
       const kind = rng.pick(propTable.destructible) || 'crate';
       const obsId = `secret-cache-${arc.id}-${i}`;
-      const isWalkablePatch = kind === 'wildflower_patch';
+      const isWalkablePatch = kind === 'wildflower_patch' || kind === 'bush';
       const cacheKind = isWalkablePatch ? 'crate' : kind;
       obstacles.push(
         makeObstacle({

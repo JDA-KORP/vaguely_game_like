@@ -174,10 +174,10 @@ const GEAR_SPRITE_META = Object.freeze({
   focus_orb: { gx: 0.50, gy: 0.50, scale: 0.74, isFloating: true, isUpright: true },
   grimoire_tome: { gx: 0.50, gy: 0.52, scale: 0.76, isUpright: true, facing: 'right' },
   relic_holy: { gx: 0.50, gy: 0.62, scale: 0.76, isUpright: true },
-  helm_iron: { gx: 0.48, gy: 0.52, scale: 0.95, isHelm: true, facing: 'left' },
-  helm_beret: { gx: 0.45, gy: 0.92, scale: 0.88, isHelm: true, facing: 'right' },
-  helm_crown: { gx: 0.50, gy: 0.98, scale: 0.80, isHelm: true, facing: 'right' },
-  helm_bone: { gx: 0.50, gy: 0.62, scale: 0.92, isHelm: true, facing: 'right' },
+  helm_iron: { gx: 0.48, gy: 0.52, scale: 1.05, isHelm: true, headMask: 'full', facing: 'left' },
+  helm_beret: { gx: 0.45, gy: 0.90, scale: 0.92, isHelm: true, headMask: 'crown', facing: 'right' },
+  helm_crown: { gx: 0.50, gy: 0.98, scale: 0.80, isHelm: true, headMask: 'none', facing: 'right' },
+  helm_bone: { gx: 0.50, gy: 0.62, scale: 0.98, isHelm: true, headMask: 'crown', facing: 'right' },
   chest_plate: { gx: 0.50, gy: 0.46, scale: 0.88, isChest: true, facing: 'right' },
   chest_mantle: { gx: 0.50, gy: 0.46, scale: 0.88, isChest: true, facing: 'right' },
   chest_robe: { gx: 0.50, gy: 0.46, scale: 0.88, isChest: true, facing: 'right' },
@@ -194,17 +194,17 @@ const GEAR_SPRITE_META = Object.freeze({
   mythic_chronoweave_pendant: { gx: 0.50, gy: 0.30, scale: 0.31, isAmulet: true, noTint: true },
   set_astral_amulet: { gx: 0.50, gy: 0.30, scale: 0.31, isAmulet: true, noTint: true },
   // Bespoke 64x64 Helmets (crowns/circlets perched at brow; full helms/hoods centered)
-  mythic_crown_frostward: { gx: 0.50, gy: 0.82, scale: 0.54, isHelm: true, noTint: true },
-  mythic_stormcaller_crest: { gx: 0.50, gy: 0.56, scale: 0.56, isHelm: true, noTint: true },
-  set_astral_helm: { gx: 0.50, gy: 0.82, scale: 0.54, isHelm: true, noTint: true },
-  set_ossuary_helm: { gx: 0.50, gy: 0.84, scale: 0.56, isHelm: true, noTint: true },
-  set_marrow_helm: { gx: 0.50, gy: 0.54, scale: 0.58, isHelm: true, noTint: true },
-  set_titan_helm: { gx: 0.50, gy: 0.52, scale: 0.60, isHelm: true, noTint: true },
-  set_bloodreaver_helm: { gx: 0.50, gy: 0.56, scale: 0.58, isHelm: true, noTint: true },
-  set_alphas_helm: { gx: 0.50, gy: 0.54, scale: 0.58, isHelm: true, noTint: true },
-  set_tempest_helm: { gx: 0.50, gy: 0.54, scale: 0.58, isHelm: true, noTint: true },
-  set_coven_helm: { gx: 0.50, gy: 0.82, scale: 0.60, isHelm: true, noTint: true },
-  set_stormweaver_helm: { gx: 0.50, gy: 0.82, scale: 0.54, isHelm: true, noTint: true },
+  mythic_crown_frostward: { gx: 0.50, gy: 0.82, scale: 0.54, isHelm: true, headMask: 'none', noTint: true },
+  mythic_stormcaller_crest: { gx: 0.50, gy: 0.55, scale: 0.62, isHelm: true, headMask: 'full', noTint: true },
+  set_astral_helm: { gx: 0.50, gy: 0.82, scale: 0.54, isHelm: true, headMask: 'none', noTint: true },
+  set_ossuary_helm: { gx: 0.50, gy: 0.84, scale: 0.56, isHelm: true, headMask: 'none', noTint: true },
+  set_marrow_helm: { gx: 0.50, gy: 0.54, scale: 0.62, isHelm: true, headMask: 'full', noTint: true },
+  set_titan_helm: { gx: 0.50, gy: 0.52, scale: 0.64, isHelm: true, headMask: 'full', noTint: true },
+  set_bloodreaver_helm: { gx: 0.50, gy: 0.55, scale: 0.62, isHelm: true, headMask: 'full', noTint: true },
+  set_alphas_helm: { gx: 0.50, gy: 0.54, scale: 0.62, isHelm: true, headMask: 'full', noTint: true },
+  set_tempest_helm: { gx: 0.50, gy: 0.54, scale: 0.62, isHelm: true, headMask: 'full', noTint: true },
+  set_coven_helm: { gx: 0.50, gy: 0.80, scale: 0.64, isHelm: true, headMask: 'crown', noTint: true },
+  set_stormweaver_helm: { gx: 0.50, gy: 0.82, scale: 0.54, isHelm: true, headMask: 'none', noTint: true },
   // Bespoke 64x64 Chests (calibrated to match 46x50 @ 0.88 reference torso overlay)
   mythic_aegis_undying: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, noTint: true },
   mythic_cinderheart_cuirass: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, noTint: true },
@@ -412,6 +412,7 @@ const HERO_REF_SPECS = {
     bodyHeightFrac: 0.875,
     shadowWidthFrac: 0.35,
     chestScale: 0.96,
+    headMaskBox: { frontRx: 13, backRx: 15, topY: -16, botY: 9, crownCutY: -3 },
     archetype: 'melee',
     vfx: { outline: '#090a10', deep: '#c2410c', mid: '#f97316', bright: '#fde047' },
     handAnchors: [
@@ -460,6 +461,7 @@ const HERO_REF_SPECS = {
     bodyHeightFrac: 0.875,
     shadowWidthFrac: 0.35,
     chestScale: 1.02,
+    headMaskBox: { frontRx: 11, backRx: 14, topY: -16, botY: 9, crownCutY: -3 },
     archetype: 'melee',
     vfx: { outline: '#090a10', deep: '#b45309', mid: '#facc15', bright: '#fef9c3' },
     handAnchors: [
@@ -508,6 +510,7 @@ const HERO_REF_SPECS = {
     bodyHeightFrac: 0.875,
     shadowWidthFrac: 0.33,
     chestScale: 0.86,
+    headMaskBox: { frontRx: 10, backRx: 17, topY: -20, botY: 9, crownCutY: -4 },
     archetype: 'caster',
     vfx: { outline: '#090a10', deep: '#d97706', mid: '#fde047', bright: '#ffffff' },
     handAnchors: [
@@ -556,6 +559,7 @@ const HERO_REF_SPECS = {
     bodyHeightFrac: 0.875,
     shadowWidthFrac: 0.34,
     chestScale: 0.86,
+    headMaskBox: { frontRx: 18, backRx: 27, topY: -21, botY: 11, crownCutY: -4 },
     archetype: 'caster',
     vfx: { outline: '#090a10', deep: '#6b21a8', mid: '#c084fc', bright: '#f5d0fe' },
     handAnchors: [
@@ -604,6 +608,7 @@ const HERO_REF_SPECS = {
     bodyHeightFrac: 0.875,
     shadowWidthFrac: 0.35,
     chestScale: 0.88,
+    headMaskBox: { frontRx: 16, backRx: 22, topY: -21, botY: 8, crownCutY: -4 },
     archetype: 'ranged',
     vfx: { outline: '#090a10', deep: '#15803d', mid: '#4ade80', bright: '#bef264' },
     handAnchors: [
@@ -660,6 +665,7 @@ const HERO_REF_SPECS = {
     bodyHeightFrac: 0.875,
     shadowWidthFrac: 0.35,
     chestScale: 0.88,
+    headMaskBox: { frontRx: 13, backRx: 20, topY: -16, botY: 9, crownCutY: -3 },
     archetype: 'melee',
     vfx: { outline: '#090a10', deep: '#9d174d', mid: '#e879f9', bright: '#84cc16' },
     handAnchors: [
@@ -708,6 +714,7 @@ const HERO_REF_SPECS = {
     bodyHeightFrac: 0.875,
     shadowWidthFrac: 0.33,
     chestScale: 0.86,
+    headMaskBox: { frontRx: 14, backRx: 18, topY: -20, botY: 9, crownCutY: -4 },
     archetype: 'caster',
     vfx: { outline: '#090a10', deep: '#0f766e', mid: '#2dd4bf', bright: '#ccfbf1' },
     handAnchors: [
@@ -789,6 +796,151 @@ function buildWhiteFlashCanvas(img) {
   return c;
 }
 
+function buildHelmMaskedHeroCanvas(img, spec, mode) {
+  if (typeof document === 'undefined' || !spec?.headAnchors?.length) return null;
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  if (!w || !h) return null;
+  const frameCount = spec.frames && spec.frames > 1 ? spec.frames : 1;
+  const frameW = Math.max(1, Math.floor(w / frameCount));
+  const frameH = h;
+
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const mctx = c.getContext('2d');
+  if (!mctx) return null;
+  mctx.imageSmoothingEnabled = false;
+  mctx.drawImage(img, 0, 0);
+
+  const box = spec.headMaskBox || { frontRx: 13, backRx: 18, topY: -18, botY: 9, crownCutY: -4 };
+  // In raw sprite space, baseFlip=true classes face LEFT (back is +x), baseFlip=false face RIGHT (back is -x)
+  const backDir = spec.baseFlip ? 1 : -1;
+  const scaleY = frameH / 160;
+  const scaleX = frameW / 160;
+
+  mctx.save();
+  mctx.globalCompositeOperation = 'destination-out';
+  mctx.fillStyle = '#000000';
+
+  for (let fi = 0; fi < frameCount; fi++) {
+    const anchor = spec.headAnchors[fi];
+    if (!anchor) continue;
+    const ax = fi * frameW + anchor.fx * frameW;
+    const ay = anchor.fy * frameH;
+    const frontRx = box.frontRx * scaleX;
+    const backRx = box.backRx * scaleX;
+    const topY = box.topY * scaleY;
+    const botY = box.botY * scaleY;
+    const midY = (topY + botY) * 0.5;
+    const halfH = Math.max(4, (botY - topY) * 0.5);
+
+    if (mode === 'full') {
+      // Asymmetric head-clearing ellipse: generous on the back/top hair side, snug on the front arm side
+      // Back half-ellipse
+      mctx.beginPath();
+      mctx.ellipse(
+        ax,
+        ay + midY,
+        backRx,
+        halfH,
+        0,
+        backDir > 0 ? -Math.PI * 0.5 : Math.PI * 0.5,
+        backDir > 0 ? Math.PI * 0.5 : Math.PI * 1.5
+      );
+      mctx.closePath();
+      mctx.fill();
+      // Front half-ellipse
+      mctx.beginPath();
+      mctx.ellipse(
+        ax,
+        ay + midY,
+        frontRx,
+        halfH,
+        0,
+        backDir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5,
+        backDir > 0 ? Math.PI * 1.5 : Math.PI * 0.5
+      );
+      mctx.closePath();
+      mctx.fill();
+    } else if (mode === 'crown') {
+      // Open-chin helms & hats/berets: trim top hair spikes above brow AND back hair sticking out behind helm,
+      // while keeping the face, eyes, and chin completely untouched.
+      const crownCutY = (box.crownCutY ?? -4) * scaleY;
+      // 1. Upper scalp / top hair above brow line
+      const upperMidY = (topY + crownCutY) * 0.5;
+      const upperHalfH = Math.max(3, (crownCutY - topY) * 0.5 + 1);
+      mctx.beginPath();
+      mctx.ellipse(
+        ax,
+        ay + upperMidY,
+        backRx,
+        upperHalfH,
+        0,
+        backDir > 0 ? -Math.PI * 0.5 : Math.PI * 0.5,
+        backDir > 0 ? Math.PI * 0.5 : Math.PI * 1.5
+      );
+      mctx.closePath();
+      mctx.fill();
+      mctx.beginPath();
+      mctx.ellipse(
+        ax,
+        ay + upperMidY,
+        frontRx * 0.92,
+        upperHalfH,
+        0,
+        backDir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5,
+        backDir > 0 ? Math.PI * 1.5 : Math.PI * 0.5
+      );
+      mctx.closePath();
+      mctx.fill();
+
+      // 2. Back hair flare behind the ear (leaves front face/chin intact)
+      const backStartX = ax + backDir * (3.5 * scaleX);
+      const backW = Math.max(4, (backRx - 2.5 * scaleX));
+      mctx.beginPath();
+      mctx.ellipse(
+        backStartX + backDir * (backW * 0.42),
+        ay + midY,
+        backW * 0.65,
+        halfH * 0.95,
+        0,
+        0,
+        Math.PI * 2
+      );
+      mctx.fill();
+    }
+  }
+
+  mctx.restore();
+  return c;
+}
+
+function getHelmMaskedHeroCanvas(entry, spec, mode, useFlash) {
+  if (!entry || !mode || mode === 'none') {
+    return useFlash && entry?.flashCanvas ? entry.flashCanvas : entry?.img || null;
+  }
+  if (!entry.helmMaskedCanvases) entry.helmMaskedCanvases = new Map();
+  const cacheKey = useFlash ? `${mode}:flash` : mode;
+  let cached = entry.helmMaskedCanvases.get(cacheKey);
+  if (cached) return cached;
+
+  let baseMasked = entry.helmMaskedCanvases.get(mode);
+  if (!baseMasked) {
+    baseMasked = buildHelmMaskedHeroCanvas(entry.img, spec, mode);
+    if (baseMasked) entry.helmMaskedCanvases.set(mode, baseMasked);
+  }
+  if (!baseMasked) {
+    return useFlash && entry.flashCanvas ? entry.flashCanvas : entry.img;
+  }
+  if (useFlash) {
+    cached = buildWhiteFlashCanvas(baseMasked) || baseMasked;
+    entry.helmMaskedCanvases.set(cacheKey, cached);
+    return cached;
+  }
+  return baseMasked;
+}
+
 function getLoadedHeroRefSprite(classId) {
   const id = classId === 'hero' ? 'warrior' : classId;
   if (!id || typeof Image === 'undefined') return null;
@@ -798,7 +950,7 @@ function getLoadedHeroRefSprite(classId) {
   let entry = heroRefSpriteCache.get(id);
   if (!entry) {
     const img = new Image();
-    entry = { img, loaded: false, failed: false, flashCanvas: null };
+    entry = { img, loaded: false, failed: false, flashCanvas: null, helmMaskedCanvases: new Map() };
     heroRefSpriteCache.set(id, entry);
     img.onload = () => {
       entry.loaded = true;
@@ -1927,6 +2079,11 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
     const helmKey = showHelmet ? resolveEquippedGearSpriteKey(helmItem, 'Helmet', classId) : null;
     const chestKey = showChest ? resolveEquippedGearSpriteKey(chestItem, 'Chest', classId) : null;
     const amuletKey = showAmulet ? resolveEquippedGearSpriteKey(amuletItem, 'Amulet', classId) : null;
+    const helmHeadMask = helmKey ? GEAR_SPRITE_META[helmKey]?.headMask || 'none' : 'none';
+    const heroBaseImg =
+      helmHeadMask !== 'none'
+        ? getHelmMaskedHeroCanvas(entry, spec, helmHeadMask, useFlash) || srcImg
+        : srcImg;
 
     const offMeta = offKey ? GEAR_SPRITE_META[offKey] : null;
     const isBackOffhand = Boolean(offMeta?.isBack);
@@ -1955,9 +2112,9 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
       });
     }
 
-    // 2. Hero base sprite frame
+    // 2. Hero base sprite frame (with head/hair trimmed behind equipped helms/hats)
     ctx.drawImage(
-      srcImg,
+      heroBaseImg,
       sxSlice,
       0,
       frameW,

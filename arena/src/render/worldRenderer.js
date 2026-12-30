@@ -12,6 +12,7 @@ import { drawPixelProp, drawEdgePortalVisual } from '../terrainArt.js';
 import { getObstacleScreenBounds, getPlayerScreenBodyRect, isPlayerOccludedByObstacle, isStructureKind, updateObstacleOcclusionAlpha } from './structures.js';
 import { TILE_W, TILE_H, HERO_RENDER_PX_SCALED, RENDER_SCALE } from './renderScale.js';
 import { renderProjectiles, renderParticlesAndFloatText } from './projectiles.js';
+import { ENEMY_SKILL_THEMES } from '../core/enemySkills.js';
 
 export const worldRendererMethods = {
   _renderGroundZones(ctx) {
@@ -114,6 +115,11 @@ export const worldRendererMethods = {
       const lifeFrac = Math.max(0, Math.min(1, z.duration / z.maxDuration));
       const age = z.maxDuration - z.duration;
       const seed = (z.x * 13.7 + z.y * 7.3) || 1;
+
+      if (z.owner === 'enemy') {
+        this._renderEnemyHazardZone(ctx, z, sc, lifeFrac, age, seed);
+        continue;
+      }
 
       if (z.zoneType === 'trap') {
         // Armed trigger radius + subtle steel glint shimmer + open/snapped Bear Trap sprite
@@ -785,6 +791,136 @@ export const worldRendererMethods = {
     }
   },
 
+  _renderEnemyHazardZone(ctx, z, sc, lifeFrac, age, seed) {
+    const rx = z.radius * (TILE_W * 0.5);
+    const ry = z.radius * (TILE_H * 0.5);
+    const fade = Math.min(1, lifeFrac * 2.5) * Math.min(1, age * 5 + 0.35);
+    const pulse = 0.65 + 0.35 * Math.sin(this.time * 6.2 + seed);
+    const pal = ENEMY_SKILL_THEMES[z.theme] || ENEMY_SKILL_THEMES.occult;
+    const rot = this.time * 0.55 + seed;
+
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+
+    // Dark grounding wash for crisp visibility against any floor biome
+    ctx.globalAlpha = (0.24 + pulse * 0.1) * fade;
+    ctx.fillStyle = pal.wash;
+    ctx.beginPath();
+    ctx.ellipse(sc.x, sc.y, rx * 0.98, ry * 0.98, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Unmistakable hostile crimson-accented outer warning perimeter
+    ctx.globalAlpha = (0.72 + pulse * 0.24) * fade;
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 2.0;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.ellipse(sc.x, sc.y, rx, ry, 0, rot, rot + Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.globalCompositeOperation = 'lighter';
+
+    // Elemental inner rim glow
+    ctx.globalAlpha = (0.34 + pulse * 0.22) * fade;
+    ctx.strokeStyle = pal.primary;
+    ctx.lineWidth = 4.2;
+    ctx.beginPath();
+    ctx.ellipse(sc.x, sc.y, rx * 0.9, ry * 0.9, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    if (z.zoneType === 'enemy_occult') {
+      // Pulsing hostile crimson-violet occult pentagram ward
+      const sRx = rx * 0.84;
+      const sRy = ry * 0.84;
+      const traceStar = () => {
+        ctx.beginPath();
+        for (let i = 0; i <= 5; i++) {
+          const idx = (i * 2) % 5;
+          const a = rot - Math.PI / 2 + (idx / 5) * Math.PI * 2;
+          const vx = sc.x + Math.cos(a) * sRx;
+          const vy = sc.y + Math.sin(a) * sRy;
+          if (i === 0) ctx.moveTo(vx, vy);
+          else ctx.lineTo(vx, vy);
+        }
+        ctx.closePath();
+      };
+      ctx.globalAlpha = (0.32 + pulse * 0.28) * fade;
+      ctx.strokeStyle = '#e11d48';
+      ctx.lineWidth = 4.2;
+      traceStar();
+      ctx.stroke();
+      ctx.globalAlpha = (0.74 + pulse * 0.24) * fade;
+      ctx.strokeStyle = '#c084fc';
+      ctx.lineWidth = 1.6;
+      traceStar();
+      ctx.stroke();
+      for (let k = 0; k < 5; k++) {
+        const a = rot - Math.PI / 2 + (k / 5) * Math.PI * 2;
+        this._drawSparkleStar(ctx, sc.x + Math.cos(a) * sRx, sc.y + Math.sin(a) * sRy, 2.8 + pulse * 1.5, '#f5d0fe', 0.85 * fade);
+      }
+    } else if (z.zoneType === 'enemy_pyro') {
+      // Glowing magma fissures & volcanic ember glints
+      ctx.strokeStyle = '#fb923c';
+      ctx.lineWidth = 2.0;
+      ctx.globalAlpha = (0.62 + pulse * 0.3) * fade;
+      for (let k = 0; k < 6; k++) {
+        const a = seed + (k / 6) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(sc.x + Math.cos(a) * rx * 0.16, sc.y + Math.sin(a) * ry * 0.16);
+        ctx.lineTo(sc.x + Math.cos(a + 0.18) * rx * 0.52, sc.y + Math.sin(a + 0.18) * ry * 0.52);
+        ctx.lineTo(sc.x + Math.cos(a - 0.08) * rx * 0.82, sc.y + Math.sin(a - 0.08) * ry * 0.82);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#fef08a';
+      ctx.globalAlpha = (0.35 + pulse * 0.28) * fade;
+      ctx.beginPath();
+      ctx.ellipse(sc.x, sc.y, rx * 0.34, ry * 0.34, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (z.zoneType === 'enemy_cryo') {
+      // Jagged 6-point frost sigil & crystalline glints
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 1.8;
+      ctx.globalAlpha = (0.68 + pulse * 0.25) * fade;
+      for (let k = 0; k < 6; k++) {
+        const a = rot * 0.35 + (k / 6) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(sc.x, sc.y);
+        ctx.lineTo(sc.x + Math.cos(a) * rx * 0.82, sc.y + Math.sin(a) * ry * 0.82);
+        ctx.stroke();
+      }
+      ctx.beginPath();
+      ctx.ellipse(sc.x, sc.y, rx * 0.48, ry * 0.48, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    } else {
+      // Bubbling caustic blight mire
+      for (let k = 0; k < 6; k++) {
+        const phase = (this.time * 1.4 + k * 0.31 + seed) % 1;
+        const a = seed * 1.7 + k * 1.15;
+        const distF = 0.22 + (k % 3) * 0.22;
+        const bx = sc.x + Math.cos(a) * rx * distF;
+        const by = sc.y + Math.sin(a) * ry * distF;
+        const br = 2.5 + phase * 6.5;
+        ctx.globalAlpha = (1 - phase) * 0.72 * fade;
+        ctx.strokeStyle = k % 2 === 0 ? '#a3e635' : '#ecfccb';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(bx, by, br, br * 0.55, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
+    this._drawRoAoEShimmer(ctx, sc.x, sc.y, rx * 0.86, ry * 0.86, seed, fade, {
+      rimColor: pal.primary,
+      accentColor: pal.accent,
+      ribbonCount: 4,
+      starCount: 5,
+      ribbonH: 15,
+      rimAlpha: 0.22,
+    });
+    ctx.restore();
+  },
+
   /**
    * Lightweight RO-style 4-point twinkling pixel star (2 crossed rects + white glint center).
    * Designed to be called inside an active `'lighter'` composite block.
@@ -1368,9 +1504,21 @@ export const worldRendererMethods = {
           ctx.restore();
         }
       }
-      // Punchy ARPG boss telegraph ground indicators
-      if (e.isBoss && e.activeTelegraph) {
-        this._renderBossTelegraph(ctx, e.activeTelegraph);
+      // Rally / Dark Benediction empowered enemy shimmer
+      if ((e.atkBoostTimer || 0) > 0) {
+        const esc = this.worldToScreen(e.x, e.y);
+        const pulse = 0.7 + Math.sin(this.time * 7.5 + (e.id || 0)) * 0.22;
+        const rx = Math.max(16, Math.round(getEnemyHitRadius(e) * 26));
+        this._drawRoBuffAura(ctx, esc.x, esc.y + 1, rx, Math.round(rx * 0.48), '#f59e0b', '#fef08a', pulse, {
+          speed: 2.3,
+          stars: 3,
+          ribbons: 3,
+          liftH: 22,
+        });
+      }
+      // Punchy ARPG enemy & boss telegraph ground indicators
+      if (e.activeTelegraph) {
+        this._renderBossTelegraph(ctx, e.activeTelegraph, e);
       }
     }
 
@@ -1479,41 +1627,241 @@ export const worldRendererMethods = {
     ctx.restore();
   },
 
-  _renderBossTelegraph(ctx, tel) {
+  _drawTelegraphCircle(ctx, sc, radius, progress, pal, pentagram, seed) {
+    const rx = radius * (TILE_W * 0.5);
+    const ry = radius * (TILE_H * 0.5);
+    const pulse = 0.65 + 0.35 * Math.sin(this.time * 9 + seed);
+    const nearImpact = progress > 0.78;
+    const rot = this.time * (pentagram ? 0.85 : 1.35) + seed;
+
+    // 1. Dark grounding wash so danger footprint reads clearly on bright terrain
+    ctx.globalAlpha = 0.22 + progress * 0.16;
+    ctx.fillStyle = pal.wash;
+    ctx.beginPath();
+    ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 2. Crisp outer warning perimeter + rotating dashed inner rune ring
+    ctx.globalAlpha = 0.78 + progress * 0.2;
+    ctx.strokeStyle = nearImpact ? pal.accent : pal.primary;
+    ctx.lineWidth = nearImpact ? 2.6 : 2.0;
+    ctx.beginPath();
+    ctx.ellipse(sc.x, sc.y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.globalAlpha = 0.62;
+    ctx.strokeStyle = pal.secondary;
+    ctx.lineWidth = 1.4;
+    ctx.setLineDash([6, 5]);
+    ctx.beginPath();
+    ctx.ellipse(sc.x, sc.y, rx * 0.88, ry * 0.88, 0, rot, rot + Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // 3. Expanding radial fill wave showing exact detonation timing
+    const fillFrac = Math.max(0.14, progress);
+    ctx.globalAlpha = 0.18 + progress * 0.28;
+    ctx.fillStyle = pal.primary;
+    ctx.beginPath();
+    ctx.ellipse(sc.x, sc.y, rx * fillFrac, ry * fillFrac, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = 0.58 + progress * 0.36;
+    ctx.strokeStyle = nearImpact ? '#ffffff' : pal.accent;
+    ctx.lineWidth = nearImpact ? 2.4 : 1.7;
+    ctx.beginPath();
+    ctx.ellipse(sc.x, sc.y, rx * fillFrac, ry * fillFrac, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 4. Pulsing additive pentagram for occult / summon / rite / boss nova telegraphs
+    if (pentagram) {
+      const sRx = rx * (0.85 + pulse * 0.03);
+      const sRy = ry * (0.85 + pulse * 0.03);
+      const traceStar = () => {
+        ctx.beginPath();
+        for (let i = 0; i <= 5; i++) {
+          const idx = (i * 2) % 5;
+          const a = rot - Math.PI / 2 + (idx / 5) * Math.PI * 2;
+          const vx = sc.x + Math.cos(a) * sRx;
+          const vy = sc.y + Math.sin(a) * sRy;
+          if (i === 0) ctx.moveTo(vx, vy);
+          else ctx.lineTo(vx, vy);
+        }
+        ctx.closePath();
+      };
+      ctx.globalAlpha = 0.28 + progress * 0.34;
+      ctx.strokeStyle = pal.primary;
+      ctx.lineWidth = 4.4;
+      traceStar();
+      ctx.stroke();
+
+      ctx.globalAlpha = 0.72 + progress * 0.26;
+      ctx.strokeStyle = nearImpact ? '#ffffff' : pal.accent;
+      ctx.lineWidth = 1.6;
+      traceStar();
+      ctx.stroke();
+
+      for (let k = 0; k < 5; k++) {
+        const a = rot - Math.PI / 2 + (k / 5) * Math.PI * 2;
+        this._drawSparkleStar(
+          ctx,
+          sc.x + Math.cos(a) * sRx,
+          sc.y + Math.sin(a) * sRy,
+          2.4 + progress * 2.4,
+          nearImpact ? '#ffffff' : pal.accent,
+          0.75 + progress * 0.25
+        );
+      }
+    } else {
+      // Cardinal danger sight ticks around rim
+      ctx.globalAlpha = 0.7 + progress * 0.25;
+      ctx.strokeStyle = nearImpact ? '#ffffff' : pal.accent;
+      ctx.lineWidth = 1.8;
+      for (let k = 0; k < 4; k++) {
+        const a = rot * 0.5 + (k / 4) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(sc.x + Math.cos(a) * rx * 0.76, sc.y + Math.sin(a) * ry * 0.76);
+        ctx.lineTo(sc.x + Math.cos(a) * rx * 1.04, sc.y + Math.sin(a) * ry * 1.04);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  },
+
+  _renderBossTelegraph(ctx, tel, caster = null) {
     const progress = Math.max(0, Math.min(1, 1 - tel.timer / Math.max(0.01, tel.maxTimer)));
+    const pal = ENEMY_SKILL_THEMES[tel.theme] || (
+      tel.kind === 'summon_pressure' ? ENEMY_SKILL_THEMES.occult : ENEMY_SKILL_THEMES.crimson
+    );
+    const shape = tel.shape || (
+      tel.kind === 'cleave' ? 'cone'
+        : tel.kind === 'charge' ? 'line'
+        : 'circle'
+    );
+    const seed = (tel.x * 5.7 + tel.y * 3.1) || 1;
+    const nearImpact = progress > 0.78;
+
     ctx.save();
     ctx.imageSmoothingEnabled = false;
 
-    if (tel.kind === 'slam' || tel.kind === 'summon_pressure') {
-      const sc = this.worldToScreen(tel.x, tel.y);
-      const col = tel.kind === 'summon_pressure' ? '192, 132, 252' : '239, 68, 68';
-      const stroke = tel.kind === 'summon_pressure' ? '#c084fc' : '#f87171';
-      this._drawAuraEllipse(ctx, sc, tel.radius, `rgba(${col}, 0.14)`, stroke);
-      this._drawAuraEllipse(ctx, sc, Math.max(0.25, tel.radius * progress), `rgba(${col}, 0.28)`, '#fde047');
-    } else if (tel.kind === 'cleave') {
+    // Subtle RO-style casting ring beneath the enemy channeling the skill
+    if (caster) {
+      const cSc = this.worldToScreen(caster.x, caster.y);
+      const cRx = Math.max(18, Math.round(getEnemyHitRadius(caster) * 29));
+      const cRy = Math.round(cRx * 0.48);
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.5 + progress * 0.4;
+      ctx.strokeStyle = nearImpact ? '#ffffff' : pal.accent;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(cSc.x, cSc.y + 1, cRx, cRy, 0, this.time * 4, this.time * 4 + Math.PI * 1.35);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    if (shape === 'circle' || shape === 'target' || shape === 'targets') {
+      const spots = shape === 'targets' && tel.subTargets?.length
+        ? tel.subTargets
+        : [{ x: tel.x, y: tel.y }];
+      for (let i = 0; i < spots.length; i++) {
+        const sp = spots[i];
+        const sc = this.worldToScreen(sp.x, sp.y);
+        this._drawTelegraphCircle(
+          ctx,
+          sc,
+          tel.radius || 2.2,
+          progress,
+          pal,
+          Boolean(tel.pentagram || tel.kind === 'summon_pressure'),
+          seed + i * 1.7
+        );
+        // Subtle converging sky-drop indicator for target-locked strikes near impact
+        if ((shape === 'target' || shape === 'targets') && progress > 0.35) {
+          const dropH = (1 - progress) * 78;
+          ctx.save();
+          ctx.globalCompositeOperation = 'lighter';
+          ctx.globalAlpha = 0.45 + progress * 0.45;
+          ctx.strokeStyle = pal.accent;
+          ctx.lineWidth = 2.0;
+          ctx.beginPath();
+          ctx.moveTo(sc.x, sc.y - dropH - 18);
+          ctx.lineTo(sc.x, sc.y - dropH);
+          ctx.stroke();
+          this._drawSparkleStar(ctx, sc.x, sc.y - dropH, 3 + progress * 3, nearImpact ? '#ffffff' : pal.accent, 0.9);
+          ctx.restore();
+        }
+      }
+    } else if (shape === 'cone') {
       const origin = this.worldToScreen(tel.x, tel.y);
-      const arcHalf = 0.78;
-      const steps = 8;
+      const arcHalf = tel.arcHalf || 0.78;
+      const steps = 10;
+      const rad = tel.radius || 3.0;
+
+      // Full danger wedge
       ctx.beginPath();
       ctx.moveTo(origin.x, origin.y);
       for (let i = 0; i <= steps; i++) {
         const a = tel.angle - arcHalf + (i / steps) * (arcHalf * 2);
-        const pt = this.worldToScreen(tel.x + Math.cos(a) * tel.radius, tel.y + Math.sin(a) * tel.radius);
+        const pt = this.worldToScreen(tel.x + Math.cos(a) * rad, tel.y + Math.sin(a) * rad);
         ctx.lineTo(pt.x, pt.y);
       }
       ctx.closePath();
-      ctx.fillStyle = `rgba(239, 68, 68, ${0.18 + progress * 0.28})`;
+      ctx.fillStyle = pal.wash;
+      ctx.globalAlpha = 0.32;
       ctx.fill();
-      ctx.strokeStyle = progress > 0.75 ? '#fde047' : '#f87171';
-      ctx.lineWidth = 2;
+      ctx.fillStyle = pal.primary;
+      ctx.globalAlpha = 0.16 + progress * 0.14;
+      ctx.fill();
+
+      // Sweeping inner progress wedge
+      const fillRad = Math.max(0.35, rad * progress);
+      ctx.beginPath();
+      ctx.moveTo(origin.x, origin.y);
+      for (let i = 0; i <= steps; i++) {
+        const a = tel.angle - arcHalf + (i / steps) * (arcHalf * 2);
+        const pt = this.worldToScreen(tel.x + Math.cos(a) * fillRad, tel.y + Math.sin(a) * fillRad);
+        ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.closePath();
+      ctx.globalAlpha = 0.24 + progress * 0.26;
+      ctx.fillStyle = pal.secondary;
+      ctx.fill();
+
+      // Glowing additive rim & edge rails
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.82 + progress * 0.18;
+      ctx.strokeStyle = nearImpact ? '#ffffff' : pal.accent;
+      ctx.lineWidth = nearImpact ? 2.6 : 1.9;
+      ctx.beginPath();
+      ctx.moveTo(origin.x, origin.y);
+      for (let i = 0; i <= steps; i++) {
+        const a = tel.angle - arcHalf + (i / steps) * (arcHalf * 2);
+        const pt = this.worldToScreen(tel.x + Math.cos(a) * rad, tel.y + Math.sin(a) * rad);
+        ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.closePath();
       ctx.stroke();
-    } else if (tel.kind === 'charge') {
-      const perpX = -tel.dirY * (tel.width * 0.5);
-      const perpY = tel.dirX * (tel.width * 0.5);
-      const endX = tel.x + tel.dirX * tel.length;
-      const endY = tel.y + tel.dirY * tel.length;
-      const fillEndX = tel.x + tel.dirX * tel.length * progress;
-      const fillEndY = tel.y + tel.dirY * tel.length * progress;
+
+      // Leading edge sparkle ticks along sweeping arc
+      for (let k = 0; k < 3; k++) {
+        const a = tel.angle + (k - 1) * arcHalf * 0.72;
+        const pt = this.worldToScreen(tel.x + Math.cos(a) * fillRad, tel.y + Math.sin(a) * fillRad);
+        this._drawSparkleStar(ctx, pt.x, pt.y, 2.5 + progress * 2, nearImpact ? '#ffffff' : pal.accent, 0.85);
+      }
+      ctx.restore();
+    } else if (shape === 'line') {
+      const halfW = (tel.width || 1.2) * 0.5;
+      const perpX = -tel.dirY * halfW;
+      const perpY = tel.dirX * halfW;
+      const len = tel.length || 5.0;
+      const endX = tel.x + tel.dirX * len;
+      const endY = tel.y + tel.dirY * len;
+      const fillEndX = tel.x + tel.dirX * len * progress;
+      const fillEndY = tel.y + tel.dirY * len * progress;
 
       const c1 = this.worldToScreen(tel.x + perpX, tel.y + perpY);
       const c2 = this.worldToScreen(endX + perpX, endY + perpY);
@@ -1526,12 +1874,14 @@ export const worldRendererMethods = {
       ctx.lineTo(c3.x, c3.y);
       ctx.lineTo(c4.x, c4.y);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(239, 68, 68, 0.16)';
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = pal.wash;
       ctx.fill();
-      ctx.strokeStyle = '#f87171';
-      ctx.lineWidth = 2;
-      ctx.stroke();
+      ctx.globalAlpha = 0.16;
+      ctx.fillStyle = pal.primary;
+      ctx.fill();
 
+      // Filling progress corridor
       const f2 = this.worldToScreen(fillEndX + perpX, fillEndY + perpY);
       const f3 = this.worldToScreen(fillEndX - perpX, fillEndY - perpY);
       ctx.beginPath();
@@ -1540,8 +1890,50 @@ export const worldRendererMethods = {
       ctx.lineTo(f3.x, f3.y);
       ctx.lineTo(c4.x, c4.y);
       ctx.closePath();
-      ctx.fillStyle = 'rgba(251, 146, 60, 0.34)';
+      ctx.globalAlpha = 0.28 + progress * 0.24;
+      ctx.fillStyle = pal.secondary;
       ctx.fill();
+
+      // Glowing side rails + forward-scrolling chevron arrows (>>>)
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.85;
+      ctx.strokeStyle = nearImpact ? '#ffffff' : pal.primary;
+      ctx.lineWidth = nearImpact ? 2.6 : 2.0;
+      ctx.beginPath();
+      ctx.moveTo(c1.x, c1.y);
+      ctx.lineTo(c2.x, c2.y);
+      ctx.lineTo(c3.x, c3.y);
+      ctx.lineTo(c4.x, c4.y);
+      ctx.closePath();
+      ctx.stroke();
+
+      const chevCount = 3;
+      for (let k = 0; k < chevCount; k++) {
+        const scroll = ((this.time * 2.4 + k / chevCount) % 1);
+        const distAlong = 0.35 + scroll * (len - 0.7);
+        const tip = this.worldToScreen(
+          tel.x + tel.dirX * (distAlong + 0.32),
+          tel.y + tel.dirY * (distAlong + 0.32)
+        );
+        const left = this.worldToScreen(
+          tel.x + tel.dirX * (distAlong - 0.15) + perpX * 0.62,
+          tel.y + tel.dirY * (distAlong - 0.15) + perpY * 0.62
+        );
+        const right = this.worldToScreen(
+          tel.x + tel.dirX * (distAlong - 0.15) - perpX * 0.62,
+          tel.y + tel.dirY * (distAlong - 0.15) - perpY * 0.62
+        );
+        ctx.globalAlpha = Math.sin(scroll * Math.PI) * (0.72 + progress * 0.28);
+        ctx.strokeStyle = nearImpact ? '#ffffff' : pal.accent;
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.moveTo(left.x, left.y);
+        ctx.lineTo(tip.x, tip.y);
+        ctx.lineTo(right.x, right.y);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
 
     ctx.restore();

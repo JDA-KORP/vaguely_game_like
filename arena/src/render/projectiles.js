@@ -504,6 +504,156 @@ export function renderProjectiles(ctx, projectiles, worldToScreen, time) {
       ctx.fillStyle = '#bae6fd';
       ctx.fillRect(Math.round(sc.x - isoDx * 1.2) - 1, Math.round(sc.y - zOff - 1 - isoDy * 1.2 - wave), 3, 3);
       ctx.restore();
+    } else if (
+      pr.icon === 'enemy_fire' ||
+      pr.icon === 'enemy_frost' ||
+      pr.icon === 'enemy_venom' ||
+      pr.icon === 'enemy_void'
+    ) {
+      const py = sc.y - zOff;
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.lineCap = 'round';
+      const wave = Math.sin(time * 28 + sc.x * 0.18) * 3.2;
+
+      if (pr.icon === 'enemy_fire') {
+        // Blazing enemy fireball with crimson-orange flame wake & hot white core
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.5;
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        ctx.moveTo(sc.x - isoDx * 2.1, py - isoDy * 2.1 + wave * 0.4);
+        ctx.lineTo(sc.x, py);
+        ctx.stroke();
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = '#fb923c';
+        ctx.lineWidth = 3.6;
+        ctx.beginPath();
+        ctx.moveTo(sc.x - isoDx * 1.4, py - isoDy * 1.4);
+        ctx.lineTo(sc.x, py);
+        ctx.stroke();
+        // Glowing orb core
+        ctx.globalAlpha = 0.85;
+        ctx.fillStyle = '#f97316';
+        ctx.beginPath();
+        ctx.arc(sc.x, py, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(sc.x, py, 4.0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(sc.x - 1), Math.round(py - 1), 3, 3);
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(Math.round(sc.x - isoDx * 1.35) - 1, Math.round(py - isoDy * 1.35 - wave) - 1, 3, 3);
+      } else if (pr.icon === 'enemy_frost') {
+        // Jagged enemy frost lance with glacial wake & ice flecks
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.48;
+        ctx.strokeStyle = '#0284c7';
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(sc.x - isoDx * 1.9, py - isoDy * 1.9);
+        ctx.lineTo(sc.x, py);
+        ctx.stroke();
+        ctx.globalAlpha = 0.92;
+        ctx.strokeStyle = '#bae6fd';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(sc.x - isoDx * 1.3, py - isoDy * 1.3);
+        ctx.lineTo(sc.x, py);
+        ctx.stroke();
+        // Rotated diamond ice crystal head
+        ctx.translate(sc.x, py);
+        ctx.rotate(ang);
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.moveTo(10, 0);
+        ctx.lineTo(0, -4.5);
+        ctx.lineTo(-7, 0);
+        ctx.lineTo(0, 4.5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.moveTo(7, 0);
+        ctx.lineTo(0, -2);
+        ctx.lineTo(-4, 0);
+        ctx.lineTo(0, 2);
+        ctx.closePath();
+        ctx.fill();
+      } else if (pr.icon === 'enemy_venom') {
+        // Toxic enemy venom barb / glob with caustic lime drips
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.46;
+        ctx.strokeStyle = '#15803d';
+        ctx.lineWidth = 6.0;
+        ctx.beginPath();
+        ctx.moveTo(sc.x - isoDx * 1.85, py - isoDy * 1.85 + wave * 0.35);
+        ctx.lineTo(sc.x, py);
+        ctx.stroke();
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = '#a3e635';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(sc.x - isoDx * 1.25, py - isoDy * 1.25);
+        ctx.lineTo(sc.x, py);
+        ctx.stroke();
+        ctx.fillStyle = '#84cc16';
+        ctx.fillRect(Math.round(sc.x - isoDx * 1.2) - 1, Math.round(py - isoDy * 1.2 + Math.abs(wave)), 3, 3);
+        ctx.translate(sc.x, py);
+        ctx.rotate(ang);
+        ctx.fillStyle = '#84cc16';
+        ctx.beginPath();
+        ctx.moveTo(9, 0);
+        ctx.lineTo(-4, -4);
+        ctx.lineTo(-7, 0);
+        ctx.lineTo(-4, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#ecfccb';
+        ctx.fillRect(-2, -1, 7, 2);
+      } else {
+        // Swirling abyssal void orb with occult crimson-violet ribbon & glowing eye core
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = 0.5;
+        ctx.strokeStyle = '#7e22ce';
+        ctx.lineWidth = 7.5;
+        ctx.beginPath();
+        ctx.moveTo(sc.x - isoDx * 2.1, py - isoDy * 2.1 + wave);
+        ctx.lineTo(sc.x - isoDx * 1.0, py - isoDy * 1.0 - wave * 0.6);
+        ctx.lineTo(sc.x, py);
+        ctx.stroke();
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = '#e879f9';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.moveTo(sc.x - isoDx * 1.35, py - isoDy * 1.35 + wave * 0.4);
+        ctx.lineTo(sc.x, py);
+        ctx.stroke();
+        // Dark occult ring + bright magenta core
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.fillStyle = '#2e1065';
+        ctx.beginPath();
+        ctx.arc(sc.x, py, 6.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.strokeStyle = '#e11d48';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(sc.x, py, 6.8, time * 10, time * 10 + Math.PI * 1.3);
+        ctx.stroke();
+        ctx.fillStyle = '#f5d0fe';
+        ctx.beginPath();
+        ctx.arc(sc.x, py, 3.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(Math.round(sc.x - 1), Math.round(py - 1), 2, 2);
+      }
+
+      ctx.restore();
+      continue;
     } else {
       spriteKey = pr.color === '#2dd4bf' ? 'bolt_teal' : 'bolt_violet';
       // Sleek additive energy wake + pulsing diamond glow for basic Witch/Necro bolts

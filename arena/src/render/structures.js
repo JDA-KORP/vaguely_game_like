@@ -16,6 +16,9 @@ import {
   TILE_HALF_H,
   TILE_HALF_W,
 } from './renderScale.js';
+import { getMap2Sprite } from './map2Assets.js';
+import { getMap3Sprite } from './map3Assets.js';
+import { getMap4Sprite } from './map4Assets.js';
 
 export const STRUCTURE_KINDS = new Set([
   'cathedral_arch',
@@ -2175,6 +2178,19 @@ function drawTimberBarricade(ctx, obs, sx, sy, pal, flash, dmgRatio, options) {
       pxRect(ctx, lash1.x - 1, lash1.y - 1, 2, 1, '#94a3b8');
       pxRect(ctx, lash2.x - 2, lash2.y - 1, 4, 2, '#334155');
       pxRect(ctx, lash2.x - 1, lash2.y - 1, 2, 1, '#94a3b8');
+      // Meadow / Wilds moss & vine tufts tucked around palisade stake roots
+      if (obs.mood === 'meadow') {
+        const rootPt = isoPt(sx, sy, px, py, 2);
+        pxRect(ctx, rootPt.x - 4, rootPt.y - 1, 4, 2, '#2d5a24');
+        pxRect(ctx, rootPt.x - 3, rootPt.y - 2, 2, 2, '#5ca338');
+        pxRect(ctx, rootPt.x + 1, rootPt.y, 3, 2, '#3b732b');
+      } else if (obs.mood === 'wilds') {
+        const rootPt = isoPt(sx, sy, px, py, 2);
+        const midPt = isoPt(sx, sy, px, py, Math.round(wallH * 0.52));
+        pxRect(ctx, rootPt.x - 4, rootPt.y - 1, 5, 2, '#1d3b1b');
+        pxRect(ctx, rootPt.x - 3, rootPt.y - 2, 3, 2, '#3d7031');
+        pxRect(ctx, midPt.x - 2, midPt.y, 3, 2, '#2d5727');
+      }
     }
   }
 
@@ -2255,6 +2271,157 @@ function drawCampTent(ctx, obs, sx, sy, time, pal, flash, dmgRatio) {
   const hw = (obs.w ?? metrics.w) * 0.5;
   const hh = (obs.h ?? metrics.h) * 0.5;
   const totalH = Math.round((obs.heightM ?? metrics.heightM) * RENDER_PX_PER_METER);
+
+  if (obs.mood === 'meadow') {
+    const tentSpr = getMap2Sprite('camp_tent');
+    if (tentSpr) {
+      const drawH = Math.round(totalH * 1.24);
+      const drawW = Math.round(drawH * tentSpr.aspect);
+      const anchorY = Math.round(sy + 14);
+
+      // Soft isometric meadow ground shadow
+      ctx.fillStyle = 'rgba(7, 18, 9, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(sx + 6), anchorY - 4, Math.round(drawW * 0.44), Math.round(drawW * 0.20), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(4, 12, 6, 0.44)';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(sx), anchorY - 5, Math.round(drawW * 0.37), Math.round(drawW * 0.16), 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const prevSmooth = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        flash ? tentSpr.flashCanvas : tentSpr.canvas,
+        Math.round(sx - drawW * 0.5),
+        Math.round(anchorY - drawH),
+        drawW,
+        drawH
+      );
+      ctx.imageSmoothingEnabled = prevSmooth;
+
+      // Subtle warm flickering lantern halo near tent awning
+      if (!flash) {
+        const flicker = 0.78 + 0.22 * Math.sin(time * 5.8 + (obs.x || 0) * 1.7);
+        const lanX = Math.round(sx + drawW * 0.17);
+        const lanY = Math.round(anchorY - drawH * 0.37);
+        const prevA = ctx.globalAlpha;
+        ctx.globalAlpha = prevA * 0.18 * flicker;
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(lanX, lanY, Math.round(drawW * 0.12), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = prevA * 0.32 * flicker;
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(lanX, lanY, Math.round(drawW * 0.055), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = prevA;
+      }
+      return;
+    }
+  }
+
+  if (obs.mood === 'wilds') {
+    const rangerSpr = getMap3Sprite('ranger_tent');
+    if (rangerSpr) {
+      const drawH = Math.round(totalH * 1.28);
+      const drawW = Math.round(drawH * rangerSpr.aspect);
+      const anchorY = Math.round(sy + 15);
+
+      // Soft forest-floor isometric shadow
+      ctx.fillStyle = 'rgba(5, 13, 8, 0.32)';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(sx + 6), anchorY - 4, Math.round(drawW * 0.45), Math.round(drawW * 0.21), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(3, 9, 5, 0.48)';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(sx), anchorY - 5, Math.round(drawW * 0.37), Math.round(drawW * 0.17), 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const prevSmooth = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        flash ? rangerSpr.flashCanvas : rangerSpr.canvas,
+        Math.round(sx - drawW * 0.5),
+        Math.round(anchorY - drawH),
+        drawW,
+        drawH
+      );
+      ctx.imageSmoothingEnabled = prevSmooth;
+
+      // Warm flickering amber glow over the ranger tent's hanging doorway lantern
+      if (!flash) {
+        const flicker = 0.76 + 0.24 * Math.sin(time * 5.4 + (obs.x || 0) * 1.9);
+        const lanX = Math.round(sx - drawW * 0.06);
+        const lanY = Math.round(anchorY - drawH * 0.34);
+        const prevA = ctx.globalAlpha;
+        ctx.globalAlpha = prevA * 0.22 * flicker;
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(lanX, lanY, Math.round(drawW * 0.12), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = prevA * 0.38 * flicker;
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.arc(lanX, lanY, Math.round(drawW * 0.055), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = prevA;
+      }
+      return;
+    }
+  }
+
+  if (obs.mood === 'ruins') {
+    const expSpr = getMap4Sprite('expedition_tent');
+    if (expSpr) {
+      const drawH = Math.round(totalH * 1.28);
+      const drawW = Math.round(drawH * expSpr.aspect);
+      const anchorY = Math.round(sy + 15);
+
+      // Cool twilight flagstone shadow
+      ctx.fillStyle = 'rgba(8, 10, 18, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(sx + 6), anchorY - 4, Math.round(drawW * 0.44), Math.round(drawW * 0.20), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(5, 6, 12, 0.50)';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(sx), anchorY - 5, Math.round(drawW * 0.36), Math.round(drawW * 0.16), 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const prevSmooth = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        flash ? expSpr.flashCanvas : expSpr.canvas,
+        Math.round(sx - drawW * 0.5),
+        Math.round(anchorY - drawH),
+        drawW,
+        drawH
+      );
+      ctx.imageSmoothingEnabled = prevSmooth;
+
+      // Warm flickering amber glow over expedition lantern
+      if (!flash) {
+        const flicker = 0.78 + 0.22 * Math.sin(time * 5.6 + (obs.x || 0) * 1.7);
+        const lanX = Math.round(sx - drawW * 0.05);
+        const lanY = Math.round(anchorY - drawH * 0.36);
+        const prevA = ctx.globalAlpha;
+        ctx.globalAlpha = prevA * 0.22 * flicker;
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(lanX, lanY, Math.round(drawW * 0.12), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = prevA * 0.38 * flicker;
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(lanX, lanY, Math.round(drawW * 0.055), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = prevA;
+      }
+      return;
+    }
+  }
+
   const wallH = Math.round(totalH * 0.52);
   const ridgeH = totalH - wallH;
 
@@ -2383,9 +2550,104 @@ function drawBiomeTree(ctx, obs, sx, sy, time, pal, flash, dmgRatio, treeType) {
   const hw = (obs.w ?? metrics.w) * 0.5;
   const hh = (obs.h ?? metrics.h) * 0.5;
   const totalH = Math.round((obs.heightM ?? metrics.heightM) * RENDER_PX_PER_METER);
+  const seed = Math.round((obs.x || 0) * 31 + (obs.y || 0) * 17);
+
+  // Remodeled Map 2 pixel-art meadow trees (oak + blossom variants)
+  if (treeType === 'meadow_tree') {
+    const variantHash = hashDet(Math.round((obs.x || 0) * 7), Math.round((obs.y || 0) * 11), 409);
+    const spriteKey = variantHash < 0.62 ? 'oak_tree' : 'blossom_tree';
+    const treeSpr = getMap2Sprite(spriteKey);
+    if (treeSpr) {
+      const flipX = hashDet(Math.round((obs.x || 0) * 13), Math.round((obs.y || 0) * 19), 733) > 0.5 ? -1 : 1;
+      const sizeVar = 0.94 + hashDet(Math.round((obs.x || 0) * 17), Math.round((obs.y || 0) * 23), 911) * 0.20;
+      const drawH = Math.round(totalH * 1.12 * sizeVar);
+      const drawW = Math.round(drawH * treeSpr.aspect);
+      const anchorY = Math.round(sy + 7);
+      const breeze = Math.sin(time * 1.45 + seed * 0.2) * 0.015;
+
+      // Wide dappled canopy shadow + tighter root contact AO
+      ctx.fillStyle = 'rgba(7, 17, 9, 0.28)';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(sx + 8), anchorY - 2, Math.round(drawW * 0.44), Math.round(drawW * 0.20), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(5, 11, 6, 0.48)';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(sx), anchorY - 3, Math.round(drawW * 0.22), Math.round(drawW * 0.10), 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(Math.round(sx), anchorY);
+      ctx.rotate(breeze);
+      ctx.scale(flipX, 1);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        flash ? treeSpr.flashCanvas : treeSpr.canvas,
+        Math.round(-drawW * 0.5),
+        -drawH,
+        drawW,
+        drawH
+      );
+      ctx.restore();
+      return;
+    }
+  }
+
+  // Remodeled Map 3 pixel-art ancient woodland thicket trees (ancient pine + weeping willow)
+  if (treeType === 'thicket_tree') {
+    const variantHash = hashDet(Math.round((obs.x || 0) * 7), Math.round((obs.y || 0) * 11), 619);
+    const spriteKey = variantHash < 0.56 ? 'ancient_pine' : 'weeping_willow';
+    const treeSpr = getMap3Sprite(spriteKey);
+    if (treeSpr) {
+      const flipX = hashDet(Math.round((obs.x || 0) * 13), Math.round((obs.y || 0) * 19), 827) > 0.5 ? -1 : 1;
+      const sizeVar = 0.95 + hashDet(Math.round((obs.x || 0) * 17), Math.round((obs.y || 0) * 23), 971) * 0.21;
+      const drawH = Math.round(totalH * 1.12 * sizeVar);
+      const drawW = Math.round(drawH * treeSpr.aspect);
+      const anchorY = Math.round(sy + 8);
+      const breeze = Math.sin(time * 1.25 + seed * 0.22) * 0.013;
+
+      // Deep woodland canopy shadow + tighter root contact AO
+      ctx.fillStyle = 'rgba(4, 12, 7, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(sx + 8), anchorY - 2, Math.round(drawW * 0.45), Math.round(drawW * 0.21), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(3, 8, 5, 0.52)';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(sx), anchorY - 3, Math.round(drawW * 0.24), Math.round(drawW * 0.11), 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(Math.round(sx), anchorY);
+      ctx.rotate(breeze);
+      ctx.scale(flipX, 1);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        flash ? treeSpr.flashCanvas : treeSpr.canvas,
+        Math.round(-drawW * 0.5),
+        -drawH,
+        drawW,
+        drawH
+      );
+
+      // Subtle warm amber glow pulsing on the ancient pine's sap hollow
+      if (spriteKey === 'ancient_pine' && !flash) {
+        const pulse = 0.65 + 0.35 * Math.sin(time * 3.1 + seed * 0.5);
+        const hx = Math.round(drawW * 0.045);
+        const hy = Math.round(-drawH * 0.34);
+        const prevA = ctx.globalAlpha;
+        ctx.globalAlpha = prevA * 0.20 * pulse;
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(hx, hy, Math.round(drawW * 0.055), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = prevA;
+      }
+      ctx.restore();
+      return;
+    }
+  }
+
   const trunkH = Math.round(totalH * 0.44);
   const tw = treeType === 'thicket_tree' ? 0.34 : 0.28;
-  const seed = Math.round((obs.x || 0) * 31 + (obs.y || 0) * 17);
 
   // Wide canopy cast shadow + tight root AO
   drawIsoShadow(ctx, sx, sy, -hw * 0.85, -hh * 0.85, hw * 0.85, hh * 0.85, totalH * 0.72);
@@ -2588,11 +2850,18 @@ function drawBiomeArch(ctx, obs, sx, sy, time, pal, flash, dmgRatio, layer, arch
         pxRect(ctx, key.x - 2, key.y - 3, 4, 6, '#fde047');
         ctx.globalAlpha = prevA;
       } else {
-        // Ruin arch keystone & hanging moss
+        // Ruin arch glowing arcane cyan-indigo keystone & draping moss vines
         const key = isoPt(sx, sy, isEW ? 0.4 : 0, isEW ? 0 : 0.4, lintelZ0 + 6);
-        pxRect(ctx, key.x - 4, key.y - 4, 8, 10, OUTLINE);
-        pxRect(ctx, key.x - 3, key.y - 3, 6, 8, '#9333ea');
-        pxRect(ctx, key.x + 12, key.y + 2, 4, 9, pal.mossHi);
+        const pulse = 0.72 + 0.28 * Math.sin(time * 3.4 + (obs.x || 0));
+        pxRect(ctx, key.x - 5, key.y - 5, 10, 12, OUTLINE);
+        pxRect(ctx, key.x - 4, key.y - 4, 8, 10, '#334155');
+        const prevA = ctx.globalAlpha;
+        ctx.globalAlpha = prevA * pulse;
+        pxRect(ctx, key.x - 2, key.y - 2, 4, 6, '#38bdf8');
+        pxRect(ctx, key.x - 1, key.y - 1, 2, 4, '#e0f2fe');
+        ctx.globalAlpha = prevA;
+        pxRect(ctx, key.x + 12, key.y + 1, 4, 11, pal.mossHi);
+        pxRect(ctx, key.x - 16, key.y + 2, 3, 8, pal.mossHi);
       }
     }
 
@@ -2615,6 +2884,42 @@ function drawBiomePillar(ctx, obs, sx, sy, time, pal, flash, dmgRatio, pillarTyp
   const hw = (obs.w ?? metrics.w) * 0.5;
   const hh = (obs.h ?? metrics.h) * 0.5;
   const totalH = Math.round((obs.heightM ?? metrics.heightM) * RENDER_PX_PER_METER);
+
+  // Remodeled Map 4 fluted cracked temple column sprite
+  if (pillarType === 'cracked_pillar') {
+    const pilSpr = getMap4Sprite('cracked_pillar');
+    if (pilSpr) {
+      const flipX = hashDet(Math.round((obs.x || 0) * 11), Math.round((obs.y || 0) * 17), 541) > 0.5 ? -1 : 1;
+      const sizeVar = 0.94 + hashDet(Math.round((obs.x || 0) * 13), Math.round((obs.y || 0) * 7), 557) * 0.16;
+      const drawH = Math.round(totalH * 1.12 * sizeVar);
+      const drawW = Math.round(drawH * pilSpr.aspect);
+      const anchorY = Math.round(sy + 14);
+
+      ctx.fillStyle = 'rgba(7, 9, 16, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(sx + 6), anchorY - 4, Math.round(drawW * 0.48), Math.round(drawW * 0.24), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(4, 6, 12, 0.52)';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(sx), anchorY - 5, Math.round(drawW * 0.38), Math.round(drawW * 0.19), 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(Math.round(sx), anchorY);
+      ctx.scale(flipX, 1);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        flash ? pilSpr.flashCanvas : pilSpr.canvas,
+        Math.round(-drawW * 0.5),
+        -drawH,
+        drawW,
+        drawH
+      );
+      ctx.restore();
+      return;
+    }
+  }
+
   const plinthH = Math.round(totalH * 0.16);
   const shaftTop = Math.round(totalH * 0.84);
 
@@ -2675,6 +2980,50 @@ function drawSunkenObelisk(ctx, obs, sx, sy, time, pal, flash, dmgRatio) {
   const hw = (obs.w ?? metrics.w) * 0.5;
   const hh = (obs.h ?? metrics.h) * 0.5;
   const totalH = Math.round((obs.heightM ?? metrics.heightM) * RENDER_PX_PER_METER);
+
+  const obSpr = getMap4Sprite('sunken_obelisk');
+  if (obSpr) {
+    const sizeVar = 0.96 + hashDet(Math.round((obs.x || 0) * 9), Math.round((obs.y || 0) * 13), 683) * 0.14;
+    const drawH = Math.round(totalH * 1.12 * sizeVar);
+    const drawW = Math.round(drawH * obSpr.aspect);
+    const anchorY = Math.round(sy + 16);
+
+    ctx.fillStyle = 'rgba(7, 9, 18, 0.36)';
+    ctx.beginPath();
+    ctx.ellipse(Math.round(sx + 8), anchorY - 5, Math.round(drawW * 0.50), Math.round(drawW * 0.25), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(4, 6, 14, 0.54)';
+    ctx.beginPath();
+    ctx.ellipse(Math.round(sx), anchorY - 6, Math.round(drawW * 0.40), Math.round(drawW * 0.20), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    const prevSmooth = ctx.imageSmoothingEnabled;
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      flash ? obSpr.flashCanvas : obSpr.canvas,
+      Math.round(sx - drawW * 0.5),
+      Math.round(anchorY - drawH),
+      drawW,
+      drawH
+    );
+    ctx.imageSmoothingEnabled = prevSmooth;
+
+    // Subtle pulsing arcane cyan glow along the carved vertical runes
+    if (!flash) {
+      const pulse = 0.55 + 0.45 * Math.sin(time * 2.9 + (obs.x || 0) * 0.7);
+      const rx = Math.round(sx - drawW * 0.08);
+      const ry = Math.round(anchorY - drawH * 0.56);
+      const prevA = ctx.globalAlpha;
+      ctx.globalAlpha = prevA * 0.18 * pulse;
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.ellipse(rx, ry, Math.round(drawW * 0.13), Math.round(drawH * 0.24), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = prevA;
+    }
+    return;
+  }
+
   const plinthH = Math.round(totalH * 0.16);
   const midZ = Math.round(totalH * 0.58);
   const shaftTop = Math.round(totalH * 0.86);
@@ -2949,6 +3298,15 @@ export function getObstacleScreenBounds(obs, sx, sy) {
   const hh = (obs.h ?? metrics.h) * 0.5;
 
   if (kind === 'garden_tree' || kind === 'tree' || kind === 'meadow_tree' || kind === 'thicket_tree' || kind === 'twisted_tree') {
+    if (kind === 'meadow_tree' || kind === 'thicket_tree') {
+      const halfSpan = Math.round(totalHPx * 0.54);
+      return {
+        left: sx - halfSpan,
+        right: sx + halfSpan,
+        top: sy - Math.round(totalHPx * 1.14),
+        bottom: sy + 7,
+      };
+    }
     const bw = Math.round((hw + hh) * TILE_HALF_W);
     const cr = Math.max(26, Math.round(bw * 0.70));
     const th = Math.round(totalHPx * 0.44);

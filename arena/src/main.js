@@ -13,6 +13,7 @@ import {
   BASE_DODGE_CAP,
   MIN_ATTACK_COOLDOWN_SEC,
   attacksPerSecToAspd,
+  computeArmorMitigation,
 } from './core/combat.js';
 import {
   dispatchIntent,
@@ -57,6 +58,7 @@ import {
 } from './skills.js';
 import { registerCustomSprite, drawSpriteThumb } from './sprites.js';
 import { drawItemIcon } from './render/items.js';
+import { getNpcPortraitUrl } from './render/npcs.js';
 import {
   EQUIP_SLOTS,
   RARITIES,
@@ -68,6 +70,8 @@ import {
   computeStatDeltas,
 } from './gear.js';
 import { createSkillTreeModal } from './ui/skillTreeModal.js';
+import { createSplashScreen } from './ui/splashScreen.js';
+import { upsertCharacter, setLastCharacterId } from './core/characterStore.js';
 
 const MAX_EQUIPPED = 3;
 
@@ -96,6 +100,7 @@ const els = {
   gameoverOverlay: document.getElementById('gameover-overlay'),
   gameoverSummary: document.getElementById('gameover-summary'),
   btnRestart: document.getElementById('btn-restart'),
+  btnGameoverHeroes: document.getElementById('btn-gameover-heroes'),
 
   hudWave: document.getElementById('hud-wave'),
   hudLevel: document.getElementById('hud-level'),
@@ -125,9 +130,11 @@ const els = {
   controlsLegend: document.getElementById('controls-legend'),
   btnOpenSkills: document.getElementById('btn-open-skills'),
   skillTreeModal: document.getElementById('skill-tree-modal'),
+  splashScreen: document.getElementById('splash-screen'),
   btnOpenGear: document.getElementById('btn-open-gear'),
   btnSpawnCustom: document.getElementById('btn-spawn-custom'),
   btnOpenDrawer: document.getElementById('btn-open-drawer'),
+  btnOpenSplash: document.getElementById('btn-open-splash'),
   btnPause: document.getElementById('btn-pause'),
 
   toggleProgression: document.getElementById('toggle-progression-mode'),
@@ -165,21 +172,36 @@ const els = {
 
   gearDrawer: document.getElementById('gear-drawer'),
   btnCloseGear: document.getElementById('btn-close-gear'),
+  gearHeroTitle: document.getElementById('gear-hero-title'),
+  gearSlottedCount: document.getElementById('gear-slotted-count'),
   gearGoldLabel: document.getElementById('gear-gold-label'),
   gearMaterialsBar: document.getElementById('gear-materials-bar'),
   gearClassRule: document.getElementById('gear-class-rule'),
+  paperdollStage: document.getElementById('paperdoll-stage'),
   gearSlotsGrid: document.getElementById('gear-slots-grid'),
+  gearActiveBuffs: document.getElementById('gear-active-buffs'),
+  gearStatsLedger: document.getElementById('gear-stats-ledger'),
+  gearActiveEffects: document.getElementById('gear-active-effects'),
+  gearBagFilters: document.getElementById('gear-bag-filters'),
+  btnBagViewGrid: document.getElementById('btn-bag-view-grid'),
+  btnBagViewList: document.getElementById('btn-bag-view-list'),
   gearBagList: document.getElementById('gear-bag-list'),
   bagCountLabel: document.getElementById('bag-count-label'),
 
   serviceDrawer: document.getElementById('service-drawer'),
   btnCloseService: document.getElementById('btn-close-service'),
+  serviceNpcPortrait: document.getElementById('service-npc-portrait'),
   serviceNpcName: document.getElementById('service-npc-name'),
+  serviceTierTag: document.getElementById('service-tier-tag'),
   serviceNpcTitle: document.getElementById('service-npc-title'),
   serviceGoldLabel: document.getElementById('service-gold-label'),
+  serviceMaterialsBar: document.getElementById('service-materials-bar'),
   serviceTabs: document.getElementById('service-tabs'),
   serviceActionsList: document.getElementById('service-actions-list'),
   serviceStatusNote: document.getElementById('service-status-note'),
+  serviceBagCount: document.getElementById('service-bag-count'),
+  serviceBagGrid: document.getElementById('service-bag-grid'),
+  serviceBagHint: document.getElementById('service-bag-hint'),
 
   cdAttack: document.getElementById('cd-attack'),
   cdBasic: document.getElementById('cd-basic'),
@@ -389,6 +411,66 @@ function showBanner(text) {
   }, 2800);
 }
 
+let activeCharacter = null;
+let lastPlayTimeMarkMs = Date.now();
+let lastSavedSignature = '';
+
+function saveActiveCharacter(force = false) {
+  if (!activeCharacter || !engine || !engine.player) return null;
+  if (splashScreen && splashScreen.isVisible() && !force) return null;
+  const now = Date.now();
+  const deltaSec = Math.max(0, Math.min(30, Math.floor((now - lastPlayTimeMarkMs) / 1000)));
+  if (deltaSec > 0) {
+    activeCharacter.playTimeSec = (activeCharacter.playTimeSec || 0) + deltaSec;
+    lastPlayTimeMarkMs = now;
+  }
+
+  const snapshot = engine.exportCharacterSnapshot({
+    id: activeCharacter.id,
+    name: activeCharacter.name,
+    createdAt: activeCharacter.createdAt,
+    playTimeSec: activeCharacter.playTimeSec || 0,
+  });
+
+  const sig = JSON.stringify([
+    snapshot.classId,
+    snapshot.level,
+    snapshot.xp,
+    snapshot.gold,
+    snapshot.kills,
+    snapshot.currentZoneId,
+    snapshot.progressionMode,
+    snapshot.progressionState,
+    snapshot.equipment,
+    snapshot.bag,
+    snapshot.skillTreeRanks,
+    snapshot.loadouts,
+    snapshot.rangerPetKey,
+    snapshot.controlMode,
+  ]);
+  if (!force && sig === lastSavedSignature) return activeCharacter;
+  lastSavedSignature = sig;
+  const saved = upsertCharacter(snapshot);
+  if (saved) activeCharacter = saved;
+  return saved;
+}
+
+function openCharacterSplash(opts = {}) {
+  saveActiveCharacter(true);
+  closeGearDrawer();
+  closeServiceDrawer();
+  closeDrawer();
+  if (skillTreeModal?.isOpen()) skillTreeModal.close();
+  els.gameoverOverlay?.classList.add('hidden');
+  engine.modalOpen = true;
+  engine.setPaused(true);
+  els.btnPause.textContent = 'Resume';
+  splashScreen.show({
+    selectedId: activeCharacter?.id || null,
+    ...opts,
+  });
+}
+
 // Initialize Arena Engine
 const engine = new ArenaEngine(els.canvas, {
   onHudUpdate: () => renderSidebarAndTopHud(),
@@ -396,6 +478,7 @@ const engine = new ArenaEngine(els.canvas, {
   onZoneChange: () => {
     closeServiceDrawer();
     renderMapInspector(true);
+    saveActiveCharacter(false);
   },
   onNpcInteract: (npc, session) => openServiceDrawer(npc, session),
   onServiceUpdate: (res, session) => {
@@ -403,12 +486,15 @@ const engine = new ArenaEngine(els.canvas, {
     if (!els.serviceDrawer.classList.contains('hidden')) {
       renderServiceDrawer(res);
     }
+    saveActiveCharacter(false);
   },
   onHoverDrop: (drop, clientX, clientY) => renderLootTooltip(drop?.item || null, clientX, clientY, Boolean(drop)),
   onBanner: (msg) => showBanner(msg),
   onGameOver: (wave, level, kills) => {
+    saveActiveCharacter(true);
     const ring = engine.currentZone?.ringIndex || 1;
-    els.gameoverSummary.textContent = `Ring ${ring} · Level ${level} · ${kills} Kills`;
+    const heroLabel = activeCharacter?.name ? `${activeCharacter.name} · ` : '';
+    els.gameoverSummary.textContent = `${heroLabel}Ring ${ring} · Level ${level} · ${kills} Kills`;
     els.gameoverOverlay.classList.remove('hidden');
   },
 });
@@ -416,7 +502,39 @@ const engine = new ArenaEngine(els.canvas, {
 const skillTreeModal = createSkillTreeModal({
   containerEl: els.skillTreeModal,
   engine,
-  onChanged: () => renderSidebarAndTopHud(),
+  onChanged: () => {
+    renderSidebarAndTopHud();
+    saveActiveCharacter(false);
+  },
+});
+
+const splashScreen = createSplashScreen({
+  containerEl: els.splashScreen,
+  onEnterCharacter: (charRecord, { isNew }) => {
+    activeCharacter = charRecord;
+    lastPlayTimeMarkMs = Date.now();
+    lastSavedSignature = '';
+    setLastCharacterId(charRecord.id);
+
+    engine.loadCharacterSnapshot(charRecord);
+    els.classSelect.value = charRecord.classId;
+    if (els.toggleProgression) {
+      els.toggleProgression.checked = Boolean(charRecord.progressionMode);
+    }
+    engine.modalOpen = false;
+    engine.setPaused(false);
+    els.btnPause.textContent = 'Pause';
+    renderSidebarAndTopHud();
+    renderMapInspector(true);
+    saveActiveCharacter(true);
+
+    const clsName = CLASS_DEFS[charRecord.classId]?.name || charRecord.classId;
+    showBanner(
+      isNew
+        ? `HERO CREATED: ${charRecord.name.toUpperCase()} (${clsName.toUpperCase()})`
+        : `WELCOME BACK, ${charRecord.name.toUpperCase()} · LV. ${charRecord.level || 1}`
+    );
+  },
 });
 
 function resizeCanvas() {
@@ -430,6 +548,26 @@ resizeCanvas();
 
 engine.init({ enemyDefs, partnerDef, itemDefs });
 engine.start();
+engine.modalOpen = true;
+engine.setPaused(true);
+els.btnPause.textContent = 'Resume';
+splashScreen.show();
+
+setInterval(() => {
+  if (!splashScreen.isVisible() && activeCharacter) {
+    saveActiveCharacter(false);
+  }
+}, 4000);
+
+window.addEventListener('beforeunload', () => {
+  saveActiveCharacter(true);
+});
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') {
+    saveActiveCharacter(true);
+  }
+});
 
 // --- Live HUD & Sidebar Renderers ---
 
@@ -939,11 +1077,15 @@ function renderHeroStatsGrid(force = false) {
     ['CDR', `${Math.round((eff.skillCdrPct || 0) * 100)}%`],
   ];
   const sig = stats.map(([k, v]) => `${k}:${v}`).join('|');
-  if (!force && sig === lastHeroStatsSig) return;
-  lastHeroStatsSig = sig;
-  els.heroStatsGrid.innerHTML = stats
-    .map(([k, v]) => `<div class="stat-pill"><span class="k">${k}</span><span class="v">${v}</span></div>`)
-    .join('');
+  if (force || sig !== lastHeroStatsSig) {
+    lastHeroStatsSig = sig;
+    els.heroStatsGrid.innerHTML = stats
+      .map(([k, v]) => `<div class="stat-pill"><span class="k">${k}</span><span class="v">${v}</span></div>`)
+      .join('');
+  }
+  if (els.gearDrawer && !els.gearDrawer.classList.contains('hidden')) {
+    renderGearStatsBox(force);
+  }
 }
 
 // --- PoE-Style Floating Stat Comparison Tooltip ---
@@ -1022,7 +1164,23 @@ function renderLootTooltip(item, clientX, clientY, isFloorDrop = true) {
     ? `<div class="tt-warn">Incompatible with ${CLASS_DEFS[engine.classId].name} (${item.subtype})</div>`
     : '';
 
-  const vsLabel = equipped ? `vs ${equipped.name}` : 'vs Empty Slot';
+  const isEquippedItem = Boolean(equipped && equipped.id && item.id && equipped.id === item.id);
+  const vsLabel = isEquippedItem
+    ? 'Equipped'
+    : equipped
+      ? `vs ${equipped.name}`
+      : 'vs Empty Slot';
+  const actionHint = isFloorDrop
+    ? 'Click to pick up'
+    : isEquippedItem
+      ? 'Click slot to unequip'
+      : item.stackable
+        ? item.effect
+          ? 'Click to use'
+          : 'Crafting / Salvage Material'
+        : compatible
+          ? 'Click to equip'
+          : 'Class locked';
   const slotLabel = item.subtype && item.subtype !== item.slot ? `${item.slot} · ${item.subtype}` : item.slot;
   const isGear = EQUIP_SLOTS.includes(item.slot);
   const upgText = (item.upgradeLevel || 0) > 0 ? ` +${item.upgradeLevel}` : '';
@@ -1054,7 +1212,7 @@ function renderLootTooltip(item, clientX, clientY, isFloorDrop = true) {
     ${mythicHtml}
     ${setHtml}
     ${warnHtml}
-    <div class="tt-hint">${vsLabel} · ${isFloorDrop ? 'Click to pick up' : 'Click Equip to swap'}</div>
+    <div class="tt-hint">${vsLabel} · ${actionHint}</div>
   `;
   const headerRow = els.lootTooltip.querySelector('.tt-header-row');
   if (headerRow) {
@@ -1073,6 +1231,9 @@ function renderLootTooltip(item, clientX, clientY, isFloorDrop = true) {
 // --- 7-Slot Character Equipment & Bag Drawer ---
 
 function openGearDrawer() {
+  if (els.serviceDrawer && !els.serviceDrawer.classList.contains('hidden')) {
+    closeServiceDrawer();
+  }
   els.gearDrawer.classList.remove('hidden');
   renderGearDrawer();
 }
@@ -1129,20 +1290,69 @@ function formatServiceResultMessage(res) {
   return activeServiceSession?.notice || 'Done.';
 }
 
+function renderSalvageMaterialsHtml() {
+  const mats = [];
+  for (const track of ['physical', 'arcane']) {
+    for (const mat of SALVAGE_TRACKS[track]) {
+      const count = getBagMaterialCount(track, mat.tier);
+      if (count > 0) {
+        mats.push(
+          `<span class="diablo-mat-chip ${track === 'arcane' ? 'is-arc' : 'is-phys'}" title="${mat.name}">T${mat.tier} ${track === 'arcane' ? 'ARC' : 'PHYS'} <strong>${count}</strong></span>`
+        );
+      }
+    }
+  }
+  return mats.length > 0 ? mats.join('') : '<span class="mono-dim">No salvage mats</span>';
+}
+
+function createServiceIconSocket(item, rarityColor) {
+  const wrap = document.createElement('div');
+  wrap.className = 'svc-icon-socket';
+  wrap.style.setProperty('--cell-rarity', rarityColor);
+  wrap.appendChild(createItemIconCanvas(item, 36));
+  if (item?.stackable && (item.count || 1) > 1) {
+    const qty = document.createElement('span');
+    qty.className = 'bag-cell-qty';
+    qty.textContent = `${item.count}`;
+    wrap.appendChild(qty);
+  } else if ((item?.upgradeLevel || 0) > 0) {
+    const upg = document.createElement('span');
+    upg.className = 'bag-cell-upg';
+    upg.textContent = `+${item.upgradeLevel}`;
+    wrap.appendChild(upg);
+  }
+  return wrap;
+}
+
 function openServiceDrawer(npc, sessionOverride = null) {
   if (!npc) return;
+  if (els.gearDrawer && !els.gearDrawer.classList.contains('hidden')) {
+    closeGearDrawer();
+  }
   activeServiceSession =
     sessionOverride ||
     createServiceSession(npc, { ...engine.player, classId: engine.classId }, engine.currentZone || {});
   activeServiceTab = activeServiceSession.roleId === 'blacksmith' ? 'repair' : 'buy';
 
   const zoneLabel = engine.currentZone?.name || activeServiceSession.zoneId || '';
-  els.serviceNpcName.textContent = activeServiceSession.npcName;
+  if (els.serviceNpcPortrait) {
+    els.serviceNpcPortrait.src = getNpcPortraitUrl(
+      activeServiceSession.zoneId || engine.currentZone?.id || 'prontera_hub',
+      activeServiceSession.roleId
+    );
+  }
+  els.serviceNpcName.textContent = activeServiceSession.npcName.toUpperCase();
+  if (els.serviceTierTag) {
+    els.serviceTierTag.textContent = `TIER ${activeServiceSession.zoneTier || 1} · ${
+      activeServiceSession.inSafeZone ? 'SAFE CAMP' : 'OUTSIDE CAMP'
+    }`;
+  }
   els.serviceNpcTitle.textContent = zoneLabel
     ? `${activeServiceSession.npcTitle} · ${zoneLabel}`
     : activeServiceSession.npcTitle;
 
   els.serviceStatusNote.textContent = activeServiceSession.notice;
+  els.serviceStatusNote.className = 'svc-status-note';
   els.serviceDrawer.classList.remove('hidden');
   renderServiceDrawer();
 }
@@ -1152,6 +1362,9 @@ function renderServiceDrawer(lastResult = null) {
   const session = activeServiceSession;
   if (els.serviceGoldLabel) {
     els.serviceGoldLabel.textContent = `${engine.gold ?? 0} G`;
+  }
+  if (els.serviceMaterialsBar) {
+    els.serviceMaterialsBar.innerHTML = renderSalvageMaterialsHtml();
   }
 
   const tabs =
@@ -1174,10 +1387,14 @@ function renderServiceDrawer(lastResult = null) {
   for (const tab of tabs) {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `service-tab-btn${activeServiceTab === tab.id ? ' active' : ''}`;
+    const isActive = activeServiceTab === tab.id;
+    btn.className = `svc-tab-btn${isActive ? ' active' : ''}`;
+    btn.setAttribute('role', 'tab');
+    btn.setAttribute('aria-selected', isActive ? 'true' : 'false');
     btn.textContent = tab.label;
     btn.addEventListener('click', () => {
       activeServiceTab = tab.id;
+      els.lootTooltip.classList.add('hidden');
       renderServiceDrawer();
     });
     els.serviceTabs.appendChild(btn);
@@ -1200,8 +1417,110 @@ function renderServiceDrawer(lastResult = null) {
     renderMerchantSellTab(inSafeZone);
   }
 
+  renderServiceSatchelGrid(session, inSafeZone);
+
   if (lastResult) {
     els.serviceStatusNote.textContent = formatServiceResultMessage(lastResult);
+    const isErr = !lastResult.ok || lastResult.succeeded === false;
+    els.serviceStatusNote.className = `svc-status-note ${isErr ? 'is-warn' : 'is-ok'}`;
+  }
+}
+
+function renderServiceSatchelGrid(session, inSafeZone) {
+  if (!els.serviceBagGrid) return;
+  if (els.serviceBagCount) {
+    els.serviceBagCount.textContent = `${engine.bag.length} ${engine.bag.length === 1 ? 'ITEM' : 'ITEMS'}`;
+  }
+
+  const isMerchant = session.roleId !== 'blacksmith';
+  const isSalvage = session.roleId === 'blacksmith' && activeServiceTab === 'salvage';
+  const isUpgrade = session.roleId === 'blacksmith' && activeServiceTab === 'upgrade';
+
+  if (els.serviceBagHint) {
+    if (isMerchant) {
+      els.serviceBagHint.textContent = 'Hover item to compare · Click any satchel item to sell 1x for gold';
+    } else if (isSalvage) {
+      els.serviceBagHint.textContent = 'Hover gear to inspect · Click bag gear to salvage into mats + gold';
+    } else if (isUpgrade) {
+      els.serviceBagHint.textContent = 'Hover gear to inspect · Click bag gear to temper (+1..+10)';
+    } else {
+      els.serviceBagHint.textContent = 'Hover item to inspect · Use Repair tab to mend equipped slots';
+    }
+  }
+
+  els.serviceBagGrid.innerHTML = '';
+  const minCells = 30;
+  const totalCells = Math.max(minCells, Math.ceil(engine.bag.length / 6) * 6);
+
+  for (let i = 0; i < totalCells; i++) {
+    const item = engine.bag[i] || null;
+    if (!item) {
+      const emptyCell = document.createElement('div');
+      emptyCell.className = 'bag-cell is-empty';
+      emptyCell.setAttribute('aria-hidden', 'true');
+      els.serviceBagGrid.appendChild(emptyCell);
+      continue;
+    }
+
+    const rar = RARITIES[item.rarity] || RARITIES.common;
+    const isGear = !item.stackable && EQUIP_SLOTS.includes(item.slot);
+    const actionable =
+      inSafeZone && (isMerchant || ((isSalvage || isUpgrade) && isGear));
+
+    const cell = document.createElement('button');
+    cell.type = 'button';
+    cell.className = `bag-cell is-filled${actionable ? '' : ' is-muted-action'}`;
+    cell.style.setProperty('--cell-rarity', rar.color);
+    cell.setAttribute('aria-label', item.name);
+
+    const thumb = createItemIconCanvas(item, 40, { className: 'bag-cell-icon' });
+    cell.appendChild(thumb);
+
+    if (item.stackable && (item.count || 1) > 1) {
+      const qty = document.createElement('span');
+      qty.className = 'bag-cell-qty';
+      qty.textContent = `${item.count}`;
+      cell.appendChild(qty);
+    } else if (isGear && (item.upgradeLevel || 0) > 0) {
+      const upg = document.createElement('span');
+      upg.className = 'bag-cell-upg';
+      upg.textContent = `+${item.upgradeLevel}`;
+      cell.appendChild(upg);
+    }
+
+    if (isMerchant) {
+      const priceTag = document.createElement('span');
+      priceTag.className = 'svc-cell-price';
+      priceTag.textContent = `${getItemSellValue(item)}G`;
+      cell.appendChild(priceTag);
+    } else if (isGear) {
+      const isUnbreakable = Boolean(item.unbreakable || item.rarity === 'mythic');
+      const dur = isUnbreakable ? null : getDurabilityState(item);
+      const durPct = isUnbreakable ? 100 : Math.round(dur.ratio * 100);
+      const durColor = isUnbreakable ? '#ff8c66' : dur.color;
+      const durBar = document.createElement('span');
+      durBar.className = 'bag-cell-dur';
+      durBar.innerHTML = `<span style="width:${durPct}%;background:${durColor}"></span>`;
+      cell.appendChild(durBar);
+    }
+
+    cell.addEventListener('click', () => {
+      if (!inSafeZone) return;
+      if (isMerchant) {
+        dispatchIntent(engine, createSellItemIntent(item.id, 1));
+        els.lootTooltip.classList.add('hidden');
+      } else if (isSalvage && isGear) {
+        dispatchIntent(engine, createSalvageItemIntent(item.id));
+        els.lootTooltip.classList.add('hidden');
+      } else if (isUpgrade && isGear) {
+        dispatchIntent(engine, createUpgradeItemIntent({ itemId: item.id, slot: null }));
+        els.lootTooltip.classList.add('hidden');
+      }
+    });
+    cell.addEventListener('pointermove', (e) => renderLootTooltip(item, e.clientX, e.clientY, false));
+    cell.addEventListener('pointerleave', () => els.lootTooltip.classList.add('hidden'));
+
+    els.serviceBagGrid.appendChild(cell);
   }
 }
 
@@ -1218,7 +1537,7 @@ function renderBlacksmithRepairTab(inSafeZone) {
 
   const allBtn = document.createElement('button');
   allBtn.type = 'button';
-  allBtn.className = 'btn btn-accent service-primary-btn';
+  allBtn.className = `svc-forge-cta${totalAllCost > 0 && inSafeZone && engine.gold >= totalAllCost ? ' is-ready' : ''}`;
   allBtn.textContent =
     totalAllCost > 0 ? `Repair All Equipped (${totalAllCost} G)` : 'All Equipped Gear Intact';
   allBtn.disabled = !inSafeZone || totalAllCost <= 0 || engine.gold < totalAllCost;
@@ -1229,36 +1548,48 @@ function renderBlacksmithRepairTab(inSafeZone) {
 
   if (equippedEntries.length === 0) {
     const empty = document.createElement('div');
-    empty.className = 'mono-dim';
-    empty.textContent = 'No gear equipped.';
+    empty.className = 'diablo-empty-note';
+    empty.textContent = 'No gear equipped to repair.';
     els.serviceActionsList.appendChild(empty);
     return;
   }
 
   for (const { slot, item, cost, dur } of equippedEntries) {
     const rar = RARITIES[item.rarity] || RARITIES.common;
-    const row = document.createElement('div');
-    row.className = 'entity-row';
-    row.style.borderColor = rar.color;
+    const isUnbreakable = Boolean(item.unbreakable || item.rarity === 'mythic');
+    const durPct = isUnbreakable ? 100 : Math.round(dur.ratio * 100);
+    const durColor = isUnbreakable ? '#ff8c66' : dur.color;
 
-    const thumb = createItemIconCanvas(item, 32);
+    const row = document.createElement('div');
+    row.className = 'svc-item-row';
+    row.style.setProperty('--cell-rarity', rar.color);
+
+    const iconWrap = createServiceIconSocket(item, rar.color);
     const info = document.createElement('div');
-    info.className = 'entity-info';
+    info.className = 'svc-item-info';
     info.innerHTML = `
-      <div class="entity-title" style="color:${rar.color}">${item.name} ${formatItemMetaBadges(item)}</div>
-      <div class="entity-sub">${slot} · <span style="color:${dur.color}">${dur.label} (${Math.ceil(dur.current)}/${dur.max})</span></div>
+      <div class="svc-item-title" style="color:${rar.color}">${item.name}</div>
+      <div class="svc-item-meta">
+        <span>${slot}</span>
+        <span aria-hidden="true">·</span>
+        <span style="color:${durColor}">${isUnbreakable ? 'Unbreakable' : `${dur.label} (${Math.ceil(dur.current)}/${dur.max})`}</span>
+      </div>
+      <div class="svc-dur-track"><span class="svc-dur-fill" style="width:${durPct}%;background:${durColor}"></span></div>
     `;
 
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `btn btn-xs ${cost > 0 ? 'btn-secondary' : 'btn-ghost'}`;
-    btn.textContent = cost > 0 ? `Repair ${cost}G` : 'Full';
+    btn.className = `svc-action-btn${cost > 0 && inSafeZone && engine.gold >= cost ? ' is-gold' : ''}`;
+    btn.textContent = cost > 0 ? `Repair · ${cost} G` : 'Intact';
     btn.disabled = !inSafeZone || cost <= 0 || engine.gold < cost;
     btn.addEventListener('click', () => {
       dispatchIntent(engine, createRepairItemIntent(slot));
     });
 
-    row.append(thumb, info, btn);
+    row.addEventListener('pointermove', (e) => renderLootTooltip(item, e.clientX, e.clientY, false));
+    row.addEventListener('pointerleave', () => els.lootTooltip.classList.add('hidden'));
+
+    row.append(iconWrap, info, btn);
     els.serviceActionsList.appendChild(row);
   }
 }
@@ -1267,18 +1598,18 @@ function renderBlacksmithUpgradeTab(inSafeZone) {
   const targets = [];
   for (const slot of EQUIP_SLOTS) {
     const item = engine.equipment[slot];
-    if (item) targets.push({ item, slot, itemId: null, location: `Equipped (${slot})` });
+    if (item) targets.push({ item, slot, itemId: null, location: `Equipped · ${slot}` });
   }
   for (const item of engine.bag) {
     if (item && EQUIP_SLOTS.includes(item.slot)) {
-      targets.push({ item, slot: null, itemId: item.id, location: `Bag (${item.slot})` });
+      targets.push({ item, slot: null, itemId: item.id, location: `Satchel · ${item.slot}` });
     }
   }
 
   if (targets.length === 0) {
     const empty = document.createElement('div');
-    empty.className = 'mono-dim';
-    empty.textContent = 'No upgradable gear in equipment or bag.';
+    empty.className = 'diablo-empty-note';
+    empty.textContent = 'No upgradable gear in equipment or satchel.';
     els.serviceActionsList.appendChild(empty);
     return;
   }
@@ -1296,36 +1627,49 @@ function renderBlacksmithUpgradeTab(inSafeZone) {
       !isMax && inSafeZone && engine.gold >= curve.goldCost && ownedMats >= curve.matCost;
 
     const row = document.createElement('div');
-    row.className = 'entity-row';
-    row.style.borderColor = rar.color;
+    row.className = 'svc-item-row';
+    row.style.setProperty('--cell-rarity', rar.color);
 
-    const thumb = createItemIconCanvas(item, 32);
+    const iconWrap = createServiceIconSocket(item, rar.color);
     const info = document.createElement('div');
-    info.className = 'entity-info';
+    info.className = 'svc-item-info';
     if (isMax) {
       info.innerHTML = `
-        <div class="entity-title" style="color:${rar.color}">${item.name} ${formatItemMetaBadges(item)}</div>
-        <div class="entity-sub">${location} · Maximum Upgrade (+10)</div>
+        <div class="svc-item-title" style="color:${rar.color}">${item.name}</div>
+        <div class="svc-item-meta"><span>${location}</span><span aria-hidden="true">·</span><span style="color:#fde047">Max Temper (+10)</span></div>
       `;
     } else {
       const pct = Math.round(curve.successRate * 100);
+      const hasGold = engine.gold >= curve.goldCost;
+      const hasMat = ownedMats >= curve.matCost;
       info.innerHTML = `
-        <div class="entity-title" style="color:${rar.color}">${item.name} ${formatItemMetaBadges(item)}</div>
-        <div class="entity-sub">${location} · Next +${curve.level} (${pct}% rate)</div>
-        <div class="entity-sub">Cost: ${curve.goldCost}G + ${curve.matCost}× ${matTpl.name} (Have ${ownedMats})</div>
+        <div class="svc-item-title" style="color:${rar.color}">${item.name}</div>
+        <div class="svc-item-meta">
+          <span>${location}</span>
+          <span aria-hidden="true">·</span>
+          <span>Next +${curve.level} (${pct}% chance)</span>
+        </div>
+        <div class="svc-item-cost">
+          <span class="${hasGold ? 'is-ok' : 'is-short'}">${curve.goldCost} G</span>
+          <span aria-hidden="true">+</span>
+          <span class="${hasMat ? 'is-ok' : 'is-short'}">${curve.matCost}× ${matTpl.name} (${ownedMats})</span>
+        </div>
       `;
     }
 
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `btn btn-xs ${canAfford ? 'btn-accent' : 'btn-ghost'}`;
-    btn.textContent = isMax ? 'MAX' : `Up +${curve.level}`;
+    btn.className = `svc-action-btn${canAfford ? ' is-gold' : ''}`;
+    btn.textContent = isMax ? 'MAX' : `Temper +${curve.level}`;
     btn.disabled = !canAfford;
     btn.addEventListener('click', () => {
       dispatchIntent(engine, createUpgradeItemIntent({ itemId, slot }));
     });
 
-    row.append(thumb, info, btn);
+    row.addEventListener('pointermove', (e) => renderLootTooltip(item, e.clientX, e.clientY, false));
+    row.addEventListener('pointerleave', () => els.lootTooltip.classList.add('hidden'));
+
+    row.append(iconWrap, info, btn);
     els.serviceActionsList.appendChild(row);
   }
 }
@@ -1334,8 +1678,8 @@ function renderBlacksmithSalvageTab(inSafeZone) {
   const gearInBag = engine.bag.filter((it) => it && EQUIP_SLOTS.includes(it.slot));
   if (gearInBag.length === 0) {
     const empty = document.createElement('div');
-    empty.className = 'mono-dim';
-    empty.textContent = 'No gear in bag to salvage.';
+    empty.className = 'diablo-empty-note';
+    empty.textContent = 'No spare gear in satchel to salvage.';
     els.serviceActionsList.appendChild(empty);
     return;
   }
@@ -1351,29 +1695,39 @@ function renderBlacksmithSalvageTab(inSafeZone) {
       minY + bonus === maxY + bonus
         ? `${minY + bonus}× ${matTpl.name}`
         : `${minY + bonus}–${maxY + bonus}× ${matTpl.name}`;
+    const goldOut = tier * 3 + (item.upgradeLevel || 0) * 2;
 
     const row = document.createElement('div');
-    row.className = 'entity-row';
-    row.style.borderColor = rar.color;
+    row.className = 'svc-item-row';
+    row.style.setProperty('--cell-rarity', rar.color);
 
-    const thumb = createItemIconCanvas(item, 32);
+    const iconWrap = createServiceIconSocket(item, rar.color);
     const info = document.createElement('div');
-    info.className = 'entity-info';
+    info.className = 'svc-item-info';
     info.innerHTML = `
-      <div class="entity-title" style="color:${rar.color}">${item.name} ${formatItemMetaBadges(item)}</div>
-      <div class="entity-sub">Yields ${yieldText} + ${tier * 3 + (item.upgradeLevel || 0) * 2}G</div>
+      <div class="svc-item-title" style="color:${rar.color}">${item.name}</div>
+      <div class="svc-item-meta">
+        <span>${item.slot}</span>
+        <span aria-hidden="true">·</span>
+        <span>T${tier} ${track === 'arcane' ? 'Arcane' : 'Physical'}</span>
+      </div>
+      <div class="svc-item-cost">Yields ${yieldText} + ${goldOut} G</div>
     `;
 
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'btn btn-xs btn-secondary';
+    btn.className = 'svc-action-btn is-forge';
     btn.textContent = 'Salvage';
     btn.disabled = !inSafeZone;
     btn.addEventListener('click', () => {
       dispatchIntent(engine, createSalvageItemIntent(item.id));
+      els.lootTooltip.classList.add('hidden');
     });
 
-    row.append(thumb, info, btn);
+    row.addEventListener('pointermove', (e) => renderLootTooltip(item, e.clientX, e.clientY, false));
+    row.addEventListener('pointerleave', () => els.lootTooltip.classList.add('hidden'));
+
+    row.append(iconWrap, info, btn);
     els.serviceActionsList.appendChild(row);
   }
 }
@@ -1382,8 +1736,8 @@ function renderMerchantBuyTab(session, inSafeZone) {
   const stock = session.stock || [];
   if (stock.length === 0) {
     const empty = document.createElement('div');
-    empty.className = 'mono-dim';
-    empty.textContent = 'No stock available for this zone tier.';
+    empty.className = 'diablo-empty-note';
+    empty.textContent = 'No stock available for this camp tier.';
     els.serviceActionsList.appendChild(empty);
     return;
   }
@@ -1393,38 +1747,47 @@ function renderMerchantBuyTab(session, inSafeZone) {
     const rar = RARITIES[tpl.rarity] || RARITIES.common;
     const canAfford = inSafeZone && engine.gold >= entry.price;
 
-    const row = document.createElement('div');
-    row.className = 'entity-row';
-    row.style.borderColor = rar.color;
-
     const previewItem = {
       ...tpl,
       tier: entry.tier || tpl.tier || 1,
       track: tpl.track || (EQUIP_SLOTS.includes(tpl.slot) ? resolveItemTrack(tpl) : undefined),
     };
-    const thumb = createItemIconCanvas(previewItem, 32);
+    const compat = entry.kind === 'gear' ? isItemCompatibleWithClass(previewItem, engine.classId) : true;
 
+    const row = document.createElement('div');
+    row.className = 'svc-item-row';
+    row.style.setProperty('--cell-rarity', rar.color);
+
+    const iconWrap = createServiceIconSocket(previewItem, rar.color);
     const info = document.createElement('div');
-    info.className = 'entity-info';
-    const subText =
+    info.className = 'svc-item-info';
+    const subParts =
       entry.kind === 'consumable'
-        ? tpl.tags || tpl.slot
-        : `${tpl.slot} (${tpl.subtype}) · T${entry.tier} ${(tpl.track || resolveItemTrack(tpl)) === 'arcane' ? 'ARC' : 'PHYS'}`;
+        ? [tpl.slot, tpl.tags || 'Consumable']
+        : [
+            `${tpl.slot}${tpl.subtype && tpl.subtype !== tpl.slot ? ` · ${tpl.subtype}` : ''}`,
+            `T${entry.tier} ${(tpl.track || resolveItemTrack(tpl)) === 'arcane' ? 'Arcane' : 'Physical'}`,
+            !compat ? 'Class Locked' : null,
+          ].filter(Boolean);
+
     info.innerHTML = `
-      <div class="entity-title" style="color:${rar.color}">${tpl.name} ${entry.kind === 'gear' ? formatItemMetaBadges(previewItem) : ''}</div>
-      <div class="entity-sub">${subText}</div>
+      <div class="svc-item-title" style="color:${rar.color}">${tpl.name}</div>
+      <div class="svc-item-meta">${subParts.map((s) => `<span>${s}</span>`).join('<span aria-hidden="true">·</span>')}</div>
     `;
 
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = `btn btn-xs ${canAfford ? 'btn-accent' : 'btn-ghost'}`;
-    btn.textContent = `${entry.price}G`;
+    btn.className = `svc-action-btn${canAfford ? ' is-gold' : ''}`;
+    btn.textContent = `Buy · ${entry.price} G`;
     btn.disabled = !canAfford;
     btn.addEventListener('click', () => {
       dispatchIntent(engine, createBuyItemIntent(entry.catalogId, 1));
     });
 
-    row.append(thumb, info, btn);
+    row.addEventListener('pointermove', (e) => renderLootTooltip(previewItem, e.clientX, e.clientY, false));
+    row.addEventListener('pointerleave', () => els.lootTooltip.classList.add('hidden'));
+
+    row.append(iconWrap, info, btn);
     els.serviceActionsList.appendChild(row);
   }
 }
@@ -1432,8 +1795,8 @@ function renderMerchantBuyTab(session, inSafeZone) {
 function renderMerchantSellTab(inSafeZone) {
   if (engine.bag.length === 0) {
     const empty = document.createElement('div');
-    empty.className = 'mono-dim';
-    empty.textContent = 'Bag is empty.';
+    empty.className = 'diablo-empty-note';
+    empty.textContent = 'Satchel is empty.';
     els.serviceActionsList.appendChild(empty);
     return;
   }
@@ -1443,27 +1806,31 @@ function renderMerchantSellTab(inSafeZone) {
     const unitVal = getItemSellValue(item);
 
     const row = document.createElement('div');
-    row.className = 'entity-row';
-    row.style.borderColor = rar.color;
+    row.className = 'svc-item-row';
+    row.style.setProperty('--cell-rarity', rar.color);
 
-    const thumb = createItemIconCanvas(item, 32);
+    const iconWrap = createServiceIconSocket(item, rar.color);
     const info = document.createElement('div');
-    info.className = 'entity-info';
+    info.className = 'svc-item-info';
     info.innerHTML = `
-      <div class="entity-title" style="color:${rar.color}">${item.name}${item.count > 1 ? ` (x${item.count})` : ''} ${formatItemMetaBadges(item)}</div>
-      <div class="entity-sub">${item.slot} · Sell for ${unitVal}G</div>
+      <div class="svc-item-title" style="color:${rar.color}">${item.name}${item.count > 1 ? ` (×${item.count})` : ''}</div>
+      <div class="svc-item-meta"><span>${item.slot}</span><span aria-hidden="true">·</span><span>Sell value ${unitVal} G</span></div>
     `;
 
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'btn btn-xs btn-secondary';
-    btn.textContent = `+${unitVal}G`;
+    btn.className = 'svc-action-btn is-forge';
+    btn.textContent = `Sell +${unitVal} G`;
     btn.disabled = !inSafeZone;
     btn.addEventListener('click', () => {
       dispatchIntent(engine, createSellItemIntent(item.id, 1));
+      els.lootTooltip.classList.add('hidden');
     });
 
-    row.append(thumb, info, btn);
+    row.addEventListener('pointermove', (e) => renderLootTooltip(item, e.clientX, e.clientY, false));
+    row.addEventListener('pointerleave', () => els.lootTooltip.classList.add('hidden'));
+
+    row.append(iconWrap, info, btn);
     els.serviceActionsList.appendChild(row);
   }
 }
@@ -1471,9 +1838,288 @@ function renderMerchantSellTab(inSafeZone) {
 function closeServiceDrawer() {
   if (!els.serviceDrawer) return;
   els.serviceDrawer.classList.add('hidden');
+  els.lootTooltip.classList.add('hidden');
   activeServiceSession = null;
   activeServiceTab = null;
   if (engine) engine.activeNpcId = null;
+}
+
+let gearBagFilter = 'all';
+let gearBagViewMode = 'grid';
+let lastGearStatsSig = '';
+
+const PAPERDOLL_SLOT_LABELS = {
+  Helmet: 'Helm',
+  Amulet: 'Amulet',
+  MainHand: 'Main Hand',
+  Chest: 'Chest',
+  OffHand: 'Off Hand',
+  Gloves: 'Gloves',
+  Boots: 'Boots',
+};
+
+function matchesBagFilter(item, filter) {
+  if (!item) return false;
+  if (filter === 'all') return true;
+  if (filter === 'gear') return !item.stackable && EQUIP_SLOTS.includes(item.slot);
+  if (filter === 'consumable') return Boolean(item.stackable && item.effect);
+  if (filter === 'material') return Boolean(item.stackable && !item.effect);
+  return true;
+}
+
+function renderGearStatsBox(force = false) {
+  if (!els.gearStatsLedger || !engine || !engine.player) return;
+  const p = engine.player;
+  const eff = engine._getEffectivePlayerStats();
+  const lvl = Math.max(1, p.level || 1);
+  const baseAtkCd =
+    getBasicAttackForClass(engine.classId)?.cooldown ||
+    CLASS_DEFS[engine.classId]?.primary?.cooldown ||
+    0.62;
+  const effCd = Math.max(MIN_ATTACK_COOLDOWN_SEC, baseAtkCd / (eff.atkSpeedMult || 1.0));
+  const aps = 1 / effCd;
+  const aspd = attacksPerSecToAspd(aps);
+
+  // Derived secondary math mirroring core/combat.js exactly
+  const critPct = Math.round((eff.crit || 0) * 100);
+  const critDmgPct = Math.round((eff.critDmg || 1.6) * 100);
+  const armorMitPct = Math.round((1 - computeArmorMitigation(eff.def || 0, lvl)) * 100);
+  const agiVal = eff.agi ?? 0;
+  const agiDodgePct = +(agiVal * 0.28).toFixed(1);
+  const effAgiForAspd = agiVal <= 150 ? agiVal : 150 + (agiVal - 150) * 0.45;
+  const agiAspdPct = Math.round(Math.max(0, (effAgiForAspd - 8) * 1.15));
+  const baseDodgePct = Math.round((eff.dodge || 0) * 100);
+  const dodgeCapPct = Math.round((eff.dodgeCap || BASE_DODGE_CAP) * 100);
+  const isStealthed = (p.stealthTimer || 0) > 0;
+  const liveDodgePct = isStealthed ? Math.min(85, baseDodgePct + 35) : baseDodgePct;
+  const isDodgeCapped = !isStealthed && baseDodgePct >= dodgeCapPct && dodgeCapPct > 0;
+  const resEffPct = Math.round((eff.rageEfficiency || 0) * 100);
+  const costRedPct = Math.max(0, Math.round((1 - (eff.rageCostMult || 1)) * 100));
+  const gainBonusPct = Math.max(0, Math.round(((eff.rageGainMult || 1) - 1) * 100));
+  const cdrPct = Math.round((eff.skillCdrPct || 0) * 100);
+  const speedVal = Number(eff.speed || p.speed || 0).toFixed(1);
+  const shieldVal = Math.round(p.shield || 0);
+  const curHp = Math.ceil(p.hp || 0);
+
+  // Active temporary buffs summary
+  const activeBuffLabels = [];
+  const buffs = p.activeBuffs || {};
+  if (buffs.rally > 0) activeBuffLabels.push('Rally');
+  if (buffs.pace > 0) activeBuffLabels.push('Haste');
+  if (buffs.ironWard > 0) activeBuffLabels.push('Ward');
+  if (buffs.aegis > 0) activeBuffLabels.push('Aegis');
+  if (buffs.bloodlust > 0) activeBuffLabels.push('Bloodlust');
+  if (buffs.divineBlessing > 0) activeBuffLabels.push('Blessing');
+  if (isStealthed) activeBuffLabels.push('Stealth');
+
+  // Active equipped Set Bonuses, Procs, Mythic Immunities
+  const activeSets = Array.isArray(eff.activeSets) ? eff.activeSets : [];
+  const uniqueProcs = [];
+  const seenProcs = new Set();
+  for (const pr of p.procs || []) {
+    const label = pr?.label || pr?.type;
+    if (label && !seenProcs.has(label)) {
+      seenProcs.add(label);
+      uniqueProcs.push(label);
+    }
+  }
+  const mythicPassives = [];
+  for (const slot of EQUIP_SLOTS) {
+    const it = engine.equipment[slot];
+    if (it && it.mythicEffect?.label) {
+      mythicPassives.push(it.mythicEffect.label);
+    }
+  }
+  const immunities = p.immunities
+    ? Array.from(p.immunities)
+    : [];
+
+  const sig = [
+    curHp,
+    p.maxHp,
+    shieldVal,
+    eff.atk,
+    eff.def,
+    eff.agi,
+    eff.int,
+    critPct,
+    critDmgPct,
+    armorMitPct,
+    liveDodgePct,
+    dodgeCapPct,
+    aspd,
+    aps.toFixed(1),
+    speedVal,
+    resEffPct,
+    cdrPct,
+    activeBuffLabels.join(','),
+    activeSets.map((s) => `${s.setId}:${s.count}`).join(','),
+    uniqueProcs.join(','),
+    mythicPassives.join(','),
+    immunities.join(','),
+  ].join('|');
+
+  if (!force && sig === lastGearStatsSig) return;
+  lastGearStatsSig = sig;
+
+  if (els.gearActiveBuffs) {
+    els.gearActiveBuffs.textContent =
+      activeBuffLabels.length > 0 ? `Buffs: ${activeBuffLabels.join(' · ')}` : `Lv. ${lvl} Combat Sheet`;
+    els.gearActiveBuffs.classList.toggle('has-buffs', activeBuffLabels.length > 0);
+  }
+
+  const statGroups = [
+    {
+      key: 'MAX HP',
+      accent: 'is-hp',
+      total: `${p.maxHp}`,
+      attached: [
+        {
+          label: 'Vitality',
+          val: `${curHp} / ${p.maxHp}`,
+          note: shieldVal > 0 ? `+${shieldVal} Shield` : '',
+          tone: shieldVal > 0 ? 'is-accent' : '',
+        },
+      ],
+    },
+    {
+      key: 'ATK',
+      accent: 'is-atk',
+      total: `${eff.atk}`,
+      attached: [
+        {
+          label: 'Crit Chance',
+          val: `${critPct}%`,
+          note: `Crit DMG ${critDmgPct}%`,
+          tone: critPct >= 30 ? 'is-gold' : '',
+        },
+      ],
+    },
+    {
+      key: 'DEF',
+      accent: 'is-def',
+      total: `${eff.def}`,
+      attached: [
+        {
+          label: 'Damage Mitigation',
+          val: `${armorMitPct}%`,
+          note: `vs Lv.${lvl}`,
+          tone: armorMitPct >= 45 ? 'is-green' : '',
+        },
+      ],
+    },
+    {
+      key: 'AGI',
+      accent: 'is-agi',
+      total: `${agiVal}`,
+      attached: [
+        {
+          label: 'Dodge Chance',
+          val: `${liveDodgePct}%`,
+          note: isStealthed
+            ? `Stealth +35% · Cap ${dodgeCapPct}%`
+            : isDodgeCapped
+              ? `Cap ${dodgeCapPct}% · CAPPED`
+              : `Cap ${dodgeCapPct}% · +${agiDodgePct}% AGI`,
+          tone: liveDodgePct > 0 ? 'is-green' : '',
+        },
+        {
+          label: 'Attack Speed',
+          val: `${aspd} ASPD`,
+          note: `${aps.toFixed(1)}/s${agiAspdPct > 0 ? ` · +${agiAspdPct}% AGI` : ''}`,
+          tone: aspd >= 180 ? 'is-gold' : '',
+        },
+        {
+          label: 'Move Speed',
+          val: `${speedVal}`,
+          note: 'u/s',
+          tone: '',
+        },
+      ],
+    },
+    {
+      key: 'INT',
+      accent: 'is-int',
+      total: `${eff.int ?? 0}`,
+      attached: [
+        {
+          label: 'Spell Power',
+          val: `${eff.int ?? 0}`,
+          note: cdrPct > 0 ? `CDR ${cdrPct}%` : 'CDR 0%',
+          tone: cdrPct > 0 ? 'is-purple' : '',
+        },
+        {
+          label: 'Resource Efficiency',
+          val: `${resEffPct}%`,
+          note:
+            costRedPct > 0 || gainBonusPct > 0
+              ? `-${costRedPct}% Cost · +${gainBonusPct}% Gain`
+              : 'Base rate',
+          tone: resEffPct > 0 ? 'is-accent' : '',
+        },
+      ],
+    },
+  ];
+
+  els.gearStatsLedger.innerHTML = statGroups
+    .map(
+      (g) => `
+      <div class="stat-group ${g.accent}">
+        <div class="stat-primary-row">
+          <span class="stat-primary-label">${g.key}</span>
+          <span class="stat-primary-val">${g.total}</span>
+        </div>
+        <div class="stat-attached-list">
+          ${g.attached
+            .map(
+              (sub) => `
+            <div class="stat-attached-row">
+              <span class="stat-attached-name">${sub.label}</span>
+              <span class="stat-attached-right">
+                <span class="stat-attached-val ${sub.tone}">${sub.val}</span>
+                ${sub.note ? `<span class="stat-attached-note">${sub.note}</span>` : ''}
+              </span>
+            </div>
+          `
+            )
+            .join('')}
+        </div>
+      </div>
+    `
+    )
+    .join('');
+
+  if (els.gearActiveEffects) {
+    const effectRows = [];
+    for (const s of activeSets) {
+      effectRows.push(
+        `<div class="active-effect-line is-set"><span class="ae-kind">SET</span><span class="ae-text">${s.name} (${s.count}pc): ${s.label}</span></div>`
+      );
+    }
+    for (const m of mythicPassives) {
+      effectRows.push(
+        `<div class="active-effect-line is-mythic"><span class="ae-kind">MYTHIC</span><span class="ae-text">${m}</span></div>`
+      );
+    }
+    if (uniqueProcs.length > 0) {
+      effectRows.push(
+        `<div class="active-effect-line is-proc"><span class="ae-kind">PROCS</span><span class="ae-text">${uniqueProcs.join(' · ')}</span></div>`
+      );
+    }
+    if (immunities.length > 0) {
+      effectRows.push(
+        `<div class="active-effect-line is-imm"><span class="ae-kind">IMMUNE</span><span class="ae-text">${immunities.join(', ')}</span></div>`
+      );
+    }
+
+    if (effectRows.length > 0) {
+      els.gearActiveEffects.innerHTML = effectRows.join('');
+      els.gearActiveEffects.classList.remove('hidden');
+    } else {
+      els.gearActiveEffects.innerHTML = '';
+      els.gearActiveEffects.classList.add('hidden');
+    }
+  }
 }
 
 function toggleGearDrawer() {
@@ -1484,7 +2130,20 @@ function toggleGearDrawer() {
 function renderGearDrawer() {
   const clsDef = CLASS_DEFS[engine.classId];
   const rule = CLASS_HAND_RULES[engine.classId];
-  els.gearClassRule.textContent = `${clsDef.name} Hand Rules: ${rule?.desc || 'Standard'}`;
+  const lvl = engine.player?.level || 1;
+  const equippedCount = EQUIP_SLOTS.reduce((acc, s) => acc + (engine.equipment[s] ? 1 : 0), 0);
+
+  if (els.gearHeroTitle) {
+    const namePrefix = activeCharacter?.name ? `${activeCharacter.name.toUpperCase()} · ` : '';
+    els.gearHeroTitle.textContent = `${namePrefix}LV. ${lvl} ${clsDef.name.toUpperCase()}`;
+  }
+  if (els.gearSlottedCount) {
+    els.gearSlottedCount.textContent = `${equippedCount} / ${EQUIP_SLOTS.length} SLOTTED`;
+  }
+  els.gearClassRule.textContent = `${clsDef.name} Loadout: ${rule?.desc || 'Standard'}`;
+  if (els.paperdollStage) {
+    els.paperdollStage.style.setProperty('--class-accent', clsDef.color || '#d4a44a');
+  }
   if (els.gearGoldLabel) {
     els.gearGoldLabel.textContent = `${engine.gold ?? 0} G`;
   }
@@ -1495,7 +2154,7 @@ function renderGearDrawer() {
         const count = getBagMaterialCount(track, mat.tier);
         if (count > 0) {
           mats.push(
-            `<span class="meta-pill ${track === 'arcane' ? 'is-arc' : 'is-phys'}" title="${mat.name}">T${mat.tier} ${track === 'arcane' ? 'ARC' : 'PHYS'}: ${count}</span>`
+            `<span class="diablo-mat-chip ${track === 'arcane' ? 'is-arc' : 'is-phys'}" title="${mat.name}">T${mat.tier} ${track === 'arcane' ? 'ARC' : 'PHYS'} <strong>${count}</strong></span>`
           );
         }
       }
@@ -1504,72 +2163,206 @@ function renderGearDrawer() {
       mats.length > 0 ? mats.join('') : '<span class="mono-dim">No salvage mats</span>';
   }
 
-  // 7 Equipped Slots
+  // 7 Anatomical Paper-Doll Equipment Sockets
   els.gearSlotsGrid.innerHTML = '';
   for (const slot of EQUIP_SLOTS) {
     const item = engine.equipment[slot];
-    const card = document.createElement('div');
-    card.className = `gear-slot-card ${item ? '' : 'is-empty'}`;
+    const isTallSlot = slot === 'MainHand' || slot === 'OffHand' || slot === 'Chest';
+    const iconSize = slot === 'Amulet' ? 32 : isTallSlot ? 46 : 38;
+    const slotBtn = document.createElement('button');
+    slotBtn.type = 'button';
+    slotBtn.className = `pd-slot pd-slot-${slot.toLowerCase()} ${item ? 'is-equipped' : 'is-empty'}`;
+    slotBtn.dataset.slot = slot;
+    slotBtn.setAttribute(
+      'aria-label',
+      item ? `${PAPERDOLL_SLOT_LABELS[slot] || slot}: ${item.name}. Click to unequip.` : `${PAPERDOLL_SLOT_LABELS[slot] || slot}: Empty`
+    );
 
-    const thumb = createItemIconCanvas(item, 32, { emptySlot: !item, slot });
+    const thumb = createItemIconCanvas(item, iconSize, { emptySlot: !item, slot, className: 'pd-icon' });
+    slotBtn.appendChild(thumb);
+
+    const labelEl = document.createElement('span');
+    labelEl.className = 'pd-slot-label';
+    labelEl.textContent = PAPERDOLL_SLOT_LABELS[slot] || slot;
+    slotBtn.appendChild(labelEl);
+
     if (item) {
       const rar = RARITIES[item.rarity] || RARITIES.common;
-      card.style.borderColor = rar.color;
-    }
+      slotBtn.style.setProperty('--slot-rarity', rar.color);
 
-    const info = document.createElement('div');
-    info.className = 'entity-info';
-    if (item) {
-      const rar = RARITIES[item.rarity] || RARITIES.common;
-      const eff = getEffectiveItemStats(item);
+      if ((item.upgradeLevel || 0) > 0) {
+        const upg = document.createElement('span');
+        upg.className = 'pd-upg-tag';
+        upg.textContent = `+${item.upgradeLevel}`;
+        slotBtn.appendChild(upg);
+      }
+
+      if (item.rarity === 'mythic' || item.setId) {
+        const mark = document.createElement('span');
+        mark.className = `pd-special-mark ${item.rarity === 'mythic' ? 'is-mythic' : 'is-set'}`;
+        mark.textContent = item.rarity === 'mythic' ? 'M' : 'S';
+        slotBtn.appendChild(mark);
+      }
+
       const isUnbreakable = Boolean(item.unbreakable || item.rarity === 'mythic');
       const dur = isUnbreakable ? null : getDurabilityState(item);
       const durPct = isUnbreakable ? 100 : Math.round(dur.ratio * 100);
       const durColor = isUnbreakable ? '#ff8c66' : dur.color;
-      const durLabel = isUnbreakable ? 'Unbreakable' : dur.label;
-      info.innerHTML = `
-        <div class="gear-slot-tag">${slot} · ${item.subtype} ${formatItemMetaBadges(item)}</div>
-        <div class="entity-title" style="color:${rar.color}">${item.name}</div>
-        <div class="entity-sub">${formatItemStatSummary(eff)}</div>
-        <div class="gear-dur-row">
-          <span class="gear-dur-label" style="color:${durColor}">${durLabel}</span>
-          <span class="gear-dur-track"><span class="gear-dur-fill" style="width:${durPct}%;background:${durColor}"></span></span>
-        </div>
-      `;
-      card.addEventListener('click', () => {
+      const durBar = document.createElement('span');
+      durBar.className = 'pd-dur-bar';
+      durBar.innerHTML = `<span class="pd-dur-fill" style="width:${durPct}%;background:${durColor}"></span>`;
+      slotBtn.appendChild(durBar);
+
+      slotBtn.addEventListener('click', () => {
         dispatchIntent(engine, createEquipItemIntent(null, { slot, action: 'unequip' }));
         els.lootTooltip.classList.add('hidden');
       });
-      card.addEventListener('pointermove', (e) => renderLootTooltip(item, e.clientX, e.clientY, false));
-      card.addEventListener('pointerleave', () => els.lootTooltip.classList.add('hidden'));
-    } else {
-      info.innerHTML = `
-        <div class="gear-slot-tag">${slot}</div>
-        <div class="entity-sub">Empty Slot</div>
-      `;
+      slotBtn.addEventListener('pointermove', (e) => renderLootTooltip(item, e.clientX, e.clientY, false));
+      slotBtn.addEventListener('pointerleave', () => els.lootTooltip.classList.add('hidden'));
     }
 
-    card.append(thumb, info);
-    els.gearSlotsGrid.appendChild(card);
+    els.gearSlotsGrid.appendChild(slotBtn);
   }
 
-  // Bag Items
-  els.bagCountLabel.textContent = `${engine.bag.length} ${engine.bag.length === 1 ? 'ITEM' : 'ITEMS'}`;
+  // Live Character Stat Box with Attached Derived Effects
+  renderGearStatsBox(true);
+
+  // Update Filter Tab counts & active states
+  const filterCounts = {
+    all: engine.bag.length,
+    gear: engine.bag.filter((it) => matchesBagFilter(it, 'gear')).length,
+    consumable: engine.bag.filter((it) => matchesBagFilter(it, 'consumable')).length,
+    material: engine.bag.filter((it) => matchesBagFilter(it, 'material')).length,
+  };
+  if (els.gearBagFilters) {
+    const labelMap = { all: 'All', gear: 'Gear', consumable: 'Potions', material: 'Mats' };
+    els.gearBagFilters.querySelectorAll('.bag-filter-tab').forEach((tab) => {
+      const f = tab.dataset.filter || 'all';
+      const active = f === gearBagFilter;
+      tab.classList.toggle('active', active);
+      tab.setAttribute('aria-selected', active ? 'true' : 'false');
+      tab.textContent = `${labelMap[f] || f} (${filterCounts[f] ?? 0})`;
+    });
+  }
+  if (els.btnBagViewGrid && els.btnBagViewList) {
+    els.btnBagViewGrid.classList.toggle('active', gearBagViewMode === 'grid');
+    els.btnBagViewList.classList.toggle('active', gearBagViewMode === 'list');
+  }
+
+  const filteredItems = engine.bag.filter((it) => matchesBagFilter(it, gearBagFilter));
+  els.bagCountLabel.textContent =
+    gearBagFilter === 'all'
+      ? `${engine.bag.length} ${engine.bag.length === 1 ? 'ITEM' : 'ITEMS'}`
+      : `${filteredItems.length} / ${engine.bag.length}`;
+
   els.gearBagList.innerHTML = '';
-  if (engine.bag.length === 0) {
+  els.gearBagList.className = gearBagViewMode === 'grid' ? 'diablo-bag-grid' : 'diablo-bag-list';
+
+  if (gearBagViewMode === 'grid') {
+    const minCells = 36;
+    const totalCells = Math.max(minCells, Math.ceil(filteredItems.length / 6) * 6);
+
+    for (let i = 0; i < totalCells; i++) {
+      const item = filteredItems[i] || null;
+      if (!item) {
+        const emptyCell = document.createElement('div');
+        emptyCell.className = 'bag-cell is-empty';
+        emptyCell.setAttribute('aria-hidden', 'true');
+        els.gearBagList.appendChild(emptyCell);
+        continue;
+      }
+
+      const rar = RARITIES[item.rarity] || RARITIES.common;
+      const isGear = !item.stackable && EQUIP_SLOTS.includes(item.slot);
+      const isConsumable = Boolean(item.stackable && item.effect);
+      const compat = isGear ? isItemCompatibleWithClass(item, engine.classId) : true;
+
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.className = `bag-cell is-filled ${!compat ? 'is-locked' : ''} ${isConsumable ? 'is-consumable' : ''}`;
+      cell.style.setProperty('--cell-rarity', rar.color);
+      cell.setAttribute('aria-label', `${item.name}${!compat ? ' (Incompatible class)' : ''}`);
+
+      const thumb = createItemIconCanvas(item, 40, { className: 'bag-cell-icon' });
+      cell.appendChild(thumb);
+
+      if (item.stackable && (item.count || 1) > 1) {
+        const qty = document.createElement('span');
+        qty.className = 'bag-cell-qty';
+        qty.textContent = `${item.count}`;
+        cell.appendChild(qty);
+      } else if (isGear && (item.upgradeLevel || 0) > 0) {
+        const upg = document.createElement('span');
+        upg.className = 'bag-cell-upg';
+        upg.textContent = `+${item.upgradeLevel}`;
+        cell.appendChild(upg);
+      }
+
+      if (item.rarity === 'mythic' || item.setId) {
+        const mark = document.createElement('span');
+        mark.className = `bag-cell-mark ${item.rarity === 'mythic' ? 'is-mythic' : 'is-set'}`;
+        mark.textContent = item.rarity === 'mythic' ? 'M' : 'S';
+        cell.appendChild(mark);
+      }
+
+      if (isGear && !compat) {
+        const lock = document.createElement('span');
+        lock.className = 'bag-cell-lock';
+        lock.textContent = 'LOCK';
+        cell.appendChild(lock);
+      }
+
+      if (isGear) {
+        const isUnbreakable = Boolean(item.unbreakable || item.rarity === 'mythic');
+        const dur = isUnbreakable ? null : getDurabilityState(item);
+        const durPct = isUnbreakable ? 100 : Math.round(dur.ratio * 100);
+        const durColor = isUnbreakable ? '#ff8c66' : dur.color;
+        const durBar = document.createElement('span');
+        durBar.className = 'bag-cell-dur';
+        durBar.innerHTML = `<span style="width:${durPct}%;background:${durColor}"></span>`;
+        cell.appendChild(durBar);
+      }
+
+      cell.addEventListener('click', () => {
+        if (isConsumable) {
+          engine.useConsumable(item.id);
+          els.lootTooltip.classList.add('hidden');
+        } else if (isGear) {
+          if (!compat) {
+            showBanner(`${item.subtype || item.slot} cannot be equipped by ${clsDef.name}.`);
+            return;
+          }
+          const res = dispatchIntent(engine, createEquipItemIntent(item.id, { action: 'equip' }));
+          if (res && !res.ok) showBanner(res.reason);
+          els.lootTooltip.classList.add('hidden');
+        }
+      });
+      cell.addEventListener('pointermove', (e) => renderLootTooltip(item, e.clientX, e.clientY, false));
+      cell.addEventListener('pointerleave', () => els.lootTooltip.classList.add('hidden'));
+
+      els.gearBagList.appendChild(cell);
+    }
+    return;
+  }
+
+  // Detailed List View
+  if (filteredItems.length === 0) {
     const empty = document.createElement('div');
-    empty.className = 'mono-dim';
-    empty.textContent = 'Bag is empty. Defeat enemies or click "Drop Test Loot" to inspect & pick up gear.';
+    empty.className = 'diablo-empty-note';
+    empty.textContent =
+      engine.bag.length === 0
+        ? 'Satchel is empty. Defeat enemies or click "Drop Test Loot" to gather gear.'
+        : 'No items match this filter.';
     els.gearBagList.appendChild(empty);
     return;
   }
 
-  for (const item of engine.bag) {
+  for (const item of filteredItems) {
     const rar = RARITIES[item.rarity] || RARITIES.common;
     const compat = isItemCompatibleWithClass(item, engine.classId);
     const row = document.createElement('div');
-    row.className = 'entity-row';
-    row.style.borderColor = rar.color;
+    row.className = 'diablo-bag-row';
+    row.style.setProperty('--cell-rarity', rar.color);
 
     const thumbWrap = document.createElement('div');
     thumbWrap.className = 'thumb-wrap';
@@ -2091,6 +2884,20 @@ els.btnOpenSkills?.addEventListener('click', () => {
 });
 els.btnOpenGear.addEventListener('click', toggleGearDrawer);
 els.btnCloseGear.addEventListener('click', closeGearDrawer);
+els.gearBagFilters?.addEventListener('click', (e) => {
+  const tab = e.target.closest('.bag-filter-tab');
+  if (!tab) return;
+  gearBagFilter = tab.dataset.filter || 'all';
+  renderGearDrawer();
+});
+els.btnBagViewGrid?.addEventListener('click', () => {
+  gearBagViewMode = 'grid';
+  renderGearDrawer();
+});
+els.btnBagViewList?.addEventListener('click', () => {
+  gearBagViewMode = 'list';
+  renderGearDrawer();
+});
 els.btnCloseService.addEventListener('click', closeServiceDrawer);
 els.btnControlMode.addEventListener('click', () => {
   dispatchIntent(engine.intentQueue, createControlModeIntent());
@@ -2111,6 +2918,9 @@ els.inspectKeySelect.addEventListener('change', () => {
 });
 
 window.addEventListener('keydown', (e) => {
+  if (splashScreen.isVisible()) {
+    return;
+  }
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA') {
     return;
   }
@@ -2127,14 +2937,34 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+els.btnOpenSplash?.addEventListener('click', () => {
+  openCharacterSplash();
+  els.btnOpenSplash.blur();
+});
+
 els.btnPause.addEventListener('click', () => {
+  if (splashScreen.isVisible()) return;
   engine.setPaused(!engine.paused);
   els.btnPause.textContent = engine.paused ? 'Resume' : 'Pause';
 });
 
 els.btnRestart.addEventListener('click', () => {
   els.gameoverOverlay.classList.add('hidden');
-  engine.restart();
+  if (activeCharacter && engine.player) {
+    engine.gameOver = false;
+    engine.player.hp = engine.player.maxHp;
+    engine.player.shield = 0;
+    engine.player.invulnTimer = 1.5;
+    engine.returnToHub();
+    saveActiveCharacter(true);
+    showBanner(`REVIVED AT SANCTUARY · ${activeCharacter.name.toUpperCase()}`);
+  } else {
+    engine.restart();
+  }
+});
+
+els.btnGameoverHeroes?.addEventListener('click', () => {
+  openCharacterSplash();
 });
 
 els.btnSpawnCustom.addEventListener('click', () => {
@@ -2148,6 +2978,7 @@ els.btnSpawnCustom.addEventListener('click', () => {
 els.classSelect.addEventListener('change', () => {
   engine.setClass(els.classSelect.value);
   els.classSelect.blur();
+  saveActiveCharacter(false);
 });
 
 if (els.classPresetRow) {

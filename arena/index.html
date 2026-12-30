@@ -85,6 +85,9 @@
         <button type="button" id="btn-open-drawer" class="btn btn-secondary btn-sm">
           Create / Edit Entity
         </button>
+        <button type="button" id="btn-open-splash" class="btn btn-secondary btn-sm" title="Switch Hero or Open Character Select (auto-saves current hero)">
+          Heroes
+        </button>
         <button type="button" id="btn-pause" class="btn btn-ghost btn-sm">Pause</button>
       </div>
     </header>
@@ -183,7 +186,10 @@
           <div class="gameover-card">
             <h2>FALLEN IN THE ARENA</h2>
             <p id="gameover-summary">Reached Wave 1 · Level 1</p>
-            <button type="button" id="btn-restart" class="btn btn-accent">Respawn &amp; Restart</button>
+            <div class="gameover-actions">
+              <button type="button" id="btn-restart" class="btn btn-accent">Respawn at Sanctuary</button>
+              <button type="button" id="btn-gameover-heroes" class="btn btn-secondary">Character Select</button>
+            </div>
           </div>
         </div>
       </div>
@@ -527,55 +533,217 @@
       </div>
     </aside>
 
-    <!-- Slide-Out 7-Slot Character Equipment & Bag Drawer (I / C) -->
-    <aside class="drawer drawer-left hidden" id="gear-drawer" aria-label="7-Slot Character Equipment and Bag">
-      <div class="drawer-header">
-        <div>
-          <h2>CHARACTER EQUIPMENT &amp; BAG</h2>
-          <p class="drawer-sub" id="gear-class-rule">Warrior: 1H + Shield / 1H</p>
-        </div>
-        <button type="button" id="btn-close-gear" class="btn btn-ghost btn-sm">✕</button>
-      </div>
-      <div class="drawer-body">
-        <div class="gear-economy-bar">
-          <span class="hud-pill pill-gold" id="gear-gold-label">250 G</span>
-          <div class="gear-materials-bar" id="gear-materials-bar"></div>
-        </div>
-        <div>
-          <div class="field-label" style="margin-bottom:6px;">7 EQUIPPED SLOTS (CLICK TO UNEQUIP)</div>
-          <div class="gear-slots-grid" id="gear-slots-grid"></div>
-        </div>
-        <div>
-          <div class="field-label-row" style="margin-bottom:6px;">
-            <span class="field-label">INVENTORY BAG</span>
-            <span class="mono-dim" id="bag-count-label">0 ITEMS</span>
+    <!-- Diablo-Style Split-Window Character Sheet & Inventory Satchel (I / C) -->
+    <aside class="drawer drawer-diablo hidden" id="gear-drawer" aria-label="Character Equipment, Stats, and Inventory">
+      <div class="diablo-header">
+        <div class="diablo-title-group">
+          <div class="diablo-title-row">
+            <h2 id="gear-hero-title">CHARACTER SHEET</h2>
+            <span class="diablo-slotted-tag" id="gear-slotted-count">0 / 7 SLOTTED</span>
           </div>
-          <div class="gear-bag-list" id="gear-bag-list"></div>
+          <p class="diablo-sub" id="gear-class-rule">Warrior: 1H + Shield / 1H</p>
         </div>
+        <div class="diablo-header-actions">
+          <span class="diablo-hotkey-hint"><kbd>I</kbd> / <kbd>C</kbd></span>
+          <button type="button" id="btn-close-gear" class="btn btn-ghost btn-sm diablo-close-btn" aria-label="Close Character Sheet">✕</button>
+        </div>
+      </div>
+
+      <div class="diablo-split-body">
+        <!-- LEFT PANE: Paper-Doll Silhouette + Attached Character Stats -->
+        <section class="diablo-char-pane" aria-label="Equipped Gear and Attributes">
+          <div class="paperdoll-stage" id="paperdoll-stage">
+            <!-- Dark-Fantasy Hero Silhouette Backdrop -->
+            <svg class="paperdoll-silhouette" viewBox="0 0 220 310" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <defs>
+                <radialGradient id="pdAura" cx="50%" cy="42%" r="54%">
+                  <stop offset="0%" stop-color="#d4a44a" stop-opacity="0.16"/>
+                  <stop offset="55%" stop-color="#3b4d70" stop-opacity="0.08"/>
+                  <stop offset="100%" stop-color="#090b10" stop-opacity="0"/>
+                </radialGradient>
+                <linearGradient id="pdBody" x1="110" y1="22" x2="110" y2="294" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#2c3547" stop-opacity="0.92"/>
+                  <stop offset="50%" stop-color="#1b2230" stop-opacity="0.95"/>
+                  <stop offset="100%" stop-color="#10141d" stop-opacity="0.96"/>
+                </linearGradient>
+                <linearGradient id="pdCloak" x1="110" y1="74" x2="110" y2="275" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#232a38" stop-opacity="0.65"/>
+                  <stop offset="100%" stop-color="#0d1118" stop-opacity="0.22"/>
+                </linearGradient>
+              </defs>
+              <!-- Ambient pedestal & aura -->
+              <ellipse cx="110" cy="140" rx="92" ry="122" fill="url(#pdAura)"/>
+              <ellipse cx="110" cy="288" rx="68" ry="11" fill="#07090e" stroke="#2c3649" stroke-width="1"/>
+              <ellipse cx="110" cy="288" rx="46" ry="6" fill="none" stroke="#c89d4e" stroke-opacity="0.24" stroke-width="1"/>
+              <!-- Flowing mantle / cloak silhouette behind hero -->
+              <path d="M74 84 L52 248 Q110 264 168 248 L146 84 Z" fill="url(#pdCloak)"/>
+              <!-- Hero anatomical silhouette: Head, Neck, Pauldrons, Arms, Torso, Gauntlets, Legs, Boots -->
+              <path d="
+                M110 22
+                C96 22 88 33 89 47
+                C90 56 96 63 101 66
+                L99 75
+                L66 84
+                C55 88 50 99 48 112
+                L40 162
+                C38 171 42 184 48 188
+                L58 186
+                L66 142
+                L75 118
+                L79 162
+                L74 188
+                L76 238
+                L70 272
+                L64 285
+                L87 286
+                L94 269
+                L103 206
+                L110 198
+                L117 206
+                L126 269
+                L133 286
+                L156 285
+                L150 272
+                L144 238
+                L146 188
+                L141 162
+                L145 118
+                L154 142
+                L162 186
+                L172 188
+                C178 184 182 171 180 162
+                L172 112
+                C170 99 165 88 154 84
+                L121 75
+                L119 66
+                C124 63 130 56 131 47
+                C132 33 124 22 110 22 Z
+              " fill="url(#pdBody)" stroke="#485670" stroke-opacity="0.55" stroke-width="1.35" stroke-linejoin="round"/>
+              <!-- Subtle armor seam & collar detail lines -->
+              <path d="M97 75 Q110 85 123 75" stroke="#c89d4e" stroke-opacity="0.32" stroke-width="1.2"/>
+              <path d="M84 114 L110 124 L136 114" stroke="#5b6d8c" stroke-opacity="0.32" stroke-width="1"/>
+              <path d="M81 162 Q110 171 139 162" stroke="#c89d4e" stroke-opacity="0.28" stroke-width="1.2"/>
+              <line x1="110" y1="84" x2="110" y2="165" stroke="#47556f" stroke-opacity="0.28" stroke-width="1"/>
+            </svg>
+
+            <!-- 7 Anatomically Positioned Equipment Sockets -->
+            <div class="paperdoll-slots" id="gear-slots-grid"></div>
+          </div>
+
+          <!-- Character Stat Box with Attached Derived Effects -->
+          <div class="char-stats-box" aria-label="Character Attributes and Derived Effects">
+            <div class="char-stats-header">
+              <span class="diablo-section-label">ATTRIBUTES &amp; EFFECTS</span>
+              <span class="char-buff-tag" id="gear-active-buffs"></span>
+            </div>
+            <div class="char-stats-ledger" id="gear-stats-ledger"></div>
+            <div class="char-active-effects hidden" id="gear-active-effects"></div>
+          </div>
+        </section>
+
+        <!-- RIGHT PANE: Split-Window Inventory Bag Satchel -->
+        <section class="diablo-bag-pane" aria-label="Inventory Bag">
+          <div class="diablo-economy-strip">
+            <div class="diablo-gold-readout">
+              <span class="gold-coin-dot" aria-hidden="true"></span>
+              <span id="gear-gold-label">250 G</span>
+            </div>
+            <div class="gear-materials-bar" id="gear-materials-bar"></div>
+          </div>
+
+          <div class="diablo-bag-toolbar">
+            <div class="diablo-bag-heading">
+              <span class="diablo-section-label">INVENTORY SATCHEL</span>
+              <span class="diablo-count-meta" id="bag-count-label">0 ITEMS</span>
+            </div>
+            <div class="diablo-view-toggle" role="group" aria-label="Inventory View Mode">
+              <button type="button" id="btn-bag-view-grid" class="diablo-view-btn active" title="Diablo Grid View">Grid</button>
+              <button type="button" id="btn-bag-view-list" class="diablo-view-btn" title="Detailed List View">List</button>
+            </div>
+          </div>
+
+          <div class="diablo-bag-filters" id="gear-bag-filters" role="tablist" aria-label="Bag Filters">
+            <button type="button" class="bag-filter-tab active" data-filter="all" role="tab" aria-selected="true">All</button>
+            <button type="button" class="bag-filter-tab" data-filter="gear" role="tab" aria-selected="false">Gear</button>
+            <button type="button" class="bag-filter-tab" data-filter="consumable" role="tab" aria-selected="false">Potions</button>
+            <button type="button" class="bag-filter-tab" data-filter="material" role="tab" aria-selected="false">Mats</button>
+          </div>
+
+          <div class="diablo-bag-scroll">
+            <div class="diablo-bag-grid" id="gear-bag-list"></div>
+          </div>
+
+          <div class="diablo-bag-hint">
+            Hover item to compare · Click gear to equip · Click equipped piece to unequip
+          </div>
+        </section>
       </div>
     </aside>
 
-    <!-- Service NPC Stub Panel / Drawer (G / Click NPC) -->
-    <aside class="drawer drawer-left hidden" id="service-drawer" aria-label="NPC Service Panel">
-      <div class="drawer-header">
-        <div>
-          <h2 id="service-npc-name">SERVICE NPC</h2>
-          <p class="drawer-sub" id="service-npc-title">Role &amp; Biome Flavor</p>
+    <!-- Diablo-Style Split-Window NPC Service Panel (G / Click Camp NPC) -->
+    <aside class="drawer drawer-diablo drawer-diablo-service hidden" id="service-drawer" aria-label="NPC Service Panel">
+      <div class="diablo-header">
+        <div class="svc-header-identity">
+          <div class="svc-npc-portrait-frame" aria-hidden="true">
+            <img id="service-npc-portrait" class="svc-npc-portrait" alt="" referrerPolicy="no-referrer" />
+          </div>
+          <div class="diablo-title-group">
+            <div class="diablo-title-row">
+              <h2 id="service-npc-name">SERVICE NPC</h2>
+              <span class="diablo-slotted-tag" id="service-tier-tag">TIER 1 CAMP</span>
+            </div>
+            <p class="diablo-sub" id="service-npc-title">Role &amp; Biome Flavor</p>
+          </div>
         </div>
-        <div class="service-header-right">
-          <span class="hud-pill pill-gold" id="service-gold-label">250 G</span>
-          <button type="button" id="btn-close-service" class="btn btn-ghost btn-sm">✕</button>
+        <div class="diablo-header-actions">
+          <span class="diablo-hotkey-hint"><kbd>ESC</kbd></span>
+          <button type="button" id="btn-close-service" class="btn btn-ghost btn-sm diablo-close-btn" aria-label="Close Service Window">✕</button>
         </div>
       </div>
-      <div class="drawer-body">
-        <div id="service-tabs" class="service-tabs"></div>
-        <div id="service-actions-list" class="service-actions-list"></div>
-        <div id="service-status-note" class="service-status-note"></div>
+
+      <div class="diablo-split-body svc-split-body">
+        <!-- LEFT PANE: Blacksmith Forge / Merchant Wares -->
+        <section class="svc-main-pane" aria-label="NPC Services">
+          <div id="service-tabs" class="svc-tabs" role="tablist" aria-label="Service Tabs"></div>
+          <div class="svc-actions-scroll">
+            <div id="service-actions-list" class="svc-actions-list"></div>
+          </div>
+          <div id="service-status-note" class="svc-status-note"></div>
+        </section>
+
+        <!-- RIGHT PANE: Hero Gold, Salvage Materials & Quick Satchel -->
+        <section class="diablo-bag-pane svc-satchel-pane" aria-label="Hero Purse and Satchel">
+          <div class="diablo-economy-strip">
+            <div class="diablo-gold-readout">
+              <span class="gold-coin-dot" aria-hidden="true"></span>
+              <span id="service-gold-label">250 G</span>
+            </div>
+            <div class="gear-materials-bar" id="service-materials-bar"></div>
+          </div>
+
+          <div class="diablo-bag-toolbar">
+            <div class="diablo-bag-heading">
+              <span class="diablo-section-label">YOUR SATCHEL</span>
+              <span class="diablo-count-meta" id="service-bag-count">0 ITEMS</span>
+            </div>
+          </div>
+
+          <div class="diablo-bag-scroll">
+            <div class="diablo-bag-grid" id="service-bag-grid"></div>
+          </div>
+
+          <div class="diablo-bag-hint" id="service-bag-hint">
+            Hover item to inspect · Click satchel item to sell
+          </div>
+        </section>
       </div>
     </aside>
 
     <!-- Modern Skill Tree Modal (K) -->
     <div class="st-modal-backdrop hidden" id="skill-tree-modal"></div>
+
+    <!-- Startup Splash Screen & Character Select Chamber -->
+    <div class="splash-overlay hidden" id="splash-screen" role="dialog" aria-modal="true" aria-label="SiegeForge 16 Character Select"></div>
   </div>
 
   <script type="module" src="./src/main.js"></script>

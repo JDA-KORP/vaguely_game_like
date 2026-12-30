@@ -183,7 +183,7 @@ export const WORLD_ARC = Object.freeze({
       }),
     ]),
     palette: Object.freeze({
-      bg: '#16241b',
+      bg: '#122015',
       tileA: '#6c9c56',
       tileB: '#5e8c49',
       tileStroke: '#4c733a',
@@ -239,7 +239,7 @@ export const WORLD_ARC = Object.freeze({
       }),
     ]),
     palette: Object.freeze({
-      bg: '#121e19',
+      bg: '#0e1712',
       tileA: '#4d734b',
       tileB: '#416340',
       tileStroke: '#324f32',
@@ -295,7 +295,7 @@ export const WORLD_ARC = Object.freeze({
       }),
     ]),
     palette: Object.freeze({
-      bg: '#171521',
+      bg: '#11121b',
       tileA: '#5f5a6e',
       tileB: '#514c5e',
       tileStroke: '#3f3b4a',

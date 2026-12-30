@@ -131,10 +131,11 @@ export function createObstacle(opts = {}) {
   const kind = VALID_OBSTACLE_KINDS.has(opts.kind) ? opts.kind : 'pillar';
   const metrics = PROP_WORLD_METRICS[kind];
   const mood = VALID_MOODS.has(opts.mood) ? opts.mood : 'hub';
+  const isWalkableFoliage = kind === 'wildflower_patch' || kind === 'bush';
   const coverHeight =
     opts.coverHeight !== undefined
       ? Math.max(0, Math.min(1, Number(opts.coverHeight)))
-      : kind === 'lava_pool' || kind === 'wildflower_patch'
+      : kind === 'lava_pool' || isWalkableFoliage
         ? 0
         : 1.0;
 
@@ -154,7 +155,8 @@ export function createObstacle(opts = {}) {
     kind,
     variant: opts.variant ?? null,
     label: String(opts.label ?? kind),
-    blocksMovement: opts.blocksMovement !== undefined ? Boolean(opts.blocksMovement) : true,
+    blocksMovement:
+      opts.blocksMovement !== undefined ? Boolean(opts.blocksMovement) : !isWalkableFoliage,
     blocksProjectiles:
       opts.blocksProjectiles !== undefined
         ? Boolean(opts.blocksProjectiles)

@@ -24,6 +24,12 @@ import {
 import { drawCompositeNpc } from './render/npcs.js';
 import { drawFloorLootDrop } from './render/items.js';
 import { worldRendererMethods } from './render/worldRenderer.js';
+import {
+  ENEMY_SKILL_THEMES,
+  pickEnemySkill,
+  resolveEnemyProjectileSpec,
+  resolveEnemySkillTheme,
+} from './core/enemySkills.js';
 import { createServiceSession } from './core/services.js';
 import {
   validateItemEntry,
@@ -46,6 +52,9 @@ import {
   drawBossShrineVisual,
   drawEdgePortalVisual,
 } from './terrainArt.js';
+import { preloadMap2Assets } from './render/map2Assets.js';
+import { preloadMap3Assets } from './render/map3Assets.js';
+import { preloadMap4Assets } from './render/map4Assets.js';
 import {
   computeWallConnections,
   getObstacleScreenBounds,
@@ -363,6 +372,9 @@ export class ArenaEngine {
 
   init({ enemyDefs, partnerDef, itemDefs, initialZoneId = DEFAULT_ZONE_ID }) {
     initVfxAtlas();
+    preloadMap2Assets();
+    preloadMap3Assets();
+    preloadMap4Assets();
     this.enemyDefs = enemyDefs && enemyDefs.length ? enemyDefs : createAllEnemies();
     this.partnerDef = partnerDef;
     this.itemDefs = itemDefs;
@@ -1036,6 +1048,135 @@ export class ArenaEngine {
     }
     const req = SKILL_UNLOCK_LEVELS[slotIndex] || 1;
     return (this.player?.level || 1) >= req;
+  }
+
+  /**
+   * Serializes the active hero's complete persistent state for localStorage retention.
+   * @param {object} [meta]
+   */
+  exportCharacterSnapshot(meta = {}) {
+    const p = this.player || {};
+    const safeZoneId = this.activeDenContext?.returnZoneId
+      ? resolveZoneId(this.activeDenContext.returnZoneId)
+      : resolveZoneId(this.currentZoneId || DEFAULT_ZONE_ID);
+
+    return {
+      ...meta,
+      classId: this.classId,
+      level: Math.max(1, Number(p.level) || 1),
+      xp: Math.max(0, Math.floor(Number(p.xp) || 0)),
+      xpNext: Math.max(60, Math.floor(Number(p.xpNext) || 160)),
+      hp: Math.max(1, Math.round(Number(p.hp) || Number(p.maxHp) || 120)),
+      maxHp: Math.max(60, Math.round(Number(p.maxHp) || 120)),
+      gold: Math.max(0, Math.floor(Number(this.gold) || 0)),
+      kills: Math.max(0, Math.floor(Number(this.kills) || 0)),
+      wave: Math.max(1, Math.floor(Number(this.wave) || 1)),
+      progressionMode: Boolean(this.progressionMode),
+      progressionState: createProgressionState(this.progressionState || {}),
+      currentZoneId: safeZoneId,
+      controlMode: this.controlMode === 'click_move' ? 'click_move' : 'wasd',
+      rangerPetKey: this.rangerPetKey || 'falcon',
+      equipment: JSON.parse(JSON.stringify(this.equipment || {})),
+      bag: JSON.parse(JSON.stringify(this.bag || [])),
+      clearedDens: Array.from(this.clearedDens || []),
+      loadouts: {
+        warrior: [...(this.warriorLoadout || [])],
+        ranger: [...(this.rangerLoadout || [])],
+        witch: [...(this.witchLoadout || [])],
+        cleric: [...(this.clericLoadout || [])],
+        assassin: [...(this.assassinLoadout || [])],
+        necromancer: [...(this.necromancerLoadout || [])],
+        paladin: [...(this.paladinLoadout || [])],
+      },
+      skillTreeRanks: JSON.parse(JSON.stringify(this.skillTreeRanks || {})),
+    };
+  }
+
+  /**
+   * Hydrates the engine from a saved character record without losing gear, skills, gold, or zone progress.
+   * @param {object} saveRecord
+   */
+  loadCharacterSnapshot(saveRecord) {
+    if (!saveRecord || !CLASS_DEFS[saveRecord.classId]) return false;
+
+    const cid = saveRecord.classId;
+    const isLive = Boolean(saveRecord.progressionMode);
+    this.classId = cid;
+    this.progressionMode = isLive;
+    this.progressionState = createProgressionState({
+      ...(saveRecord.progressionState || {}),
+      mode: isLive ? 'live' : 'sandbox',
+    });
+    this.controlMode = saveRecord.controlMode === 'click_move' ? 'click_move' : 'wasd';
+    if (['falcon', 'wolf', 'bear'].includes(saveRecord.rangerPetKey)) {
+      this.rangerPetKey = saveRecord.rangerPetKey;
+    }
+
+    // Restore class skill loadouts if present
+    if (saveRecord.loadouts && typeof saveRecord.loadouts === 'object') {
+      for (const classKey of Object.keys(CLASS_DEFS)) {
+        const savedSkills = saveRecord.loadouts[classKey];
+        if (Array.isArray(savedSkills) && savedSkills.length > 0) {
+          this.setClassLoadout(classKey, savedSkills);
+        }
+      }
+    }
+
+    const safeZoneId = resolveZoneId(saveRecord.currentZoneId || DEFAULT_ZONE_ID);
+    this.restart(safeZoneId);
+
+    // Restore persistent economy, progression, gear & bag after restart() initializes arena structures
+    this.gold = Math.max(0, Math.floor(Number(saveRecord.gold) || 0));
+    this.kills = Math.max(0, Math.floor(Number(saveRecord.kills) || 0));
+    this.wave = Math.max(1, Math.floor(Number(saveRecord.wave) || 1));
+    this.clearedDens = new Set(Array.isArray(saveRecord.clearedDens) ? saveRecord.clearedDens : []);
+
+    if (saveRecord.equipment && typeof saveRecord.equipment === 'object') {
+      const clonedEq = JSON.parse(JSON.stringify(saveRecord.equipment));
+      this.equipment = this._sanitizeEquipment(clonedEq);
+      for (const slot of ['MainHand', 'OffHand']) {
+        if (this.equipment[slot] && !isItemCompatibleWithClass(this.equipment[slot], cid)) {
+          this.equipment[slot] = createClassStarterHandItem(cid, slot, Math.max(1, Number(saveRecord.level) || 1));
+        }
+      }
+    }
+    if (Array.isArray(saveRecord.bag)) {
+      const clonedBag = JSON.parse(JSON.stringify(saveRecord.bag));
+      this.bag = sanitizeItemList(clonedBag).items;
+    }
+
+    // Restore hero level, XP & skill tree ranks
+    const lvl = Math.max(1, Math.floor(Number(saveRecord.level) || 1));
+    this.player.level = lvl;
+    this.player.xp = Math.max(0, Math.floor(Number(saveRecord.xp) || 0));
+    this.player.xpNext = Math.max(60, Math.floor(Number(saveRecord.xpNext) || 160));
+
+    if (saveRecord.skillTreeRanks && typeof saveRecord.skillTreeRanks === 'object') {
+      this.skillTreeRanks = JSON.parse(JSON.stringify(saveRecord.skillTreeRanks));
+    } else {
+      const budget = getTotalSkillPoints({ level: lvl, progressionMode: this.progressionMode });
+      for (const classKey of Object.keys(CLASS_DEFS)) {
+        this.skillTreeRanks[classKey] = buildPresetRanks(
+          classKey,
+          'hybrid',
+          this.progressionMode ? Math.min(1, budget) : budget
+        );
+      }
+    }
+
+    this.recomputePlayerStats(false);
+    const savedHp = Number(saveRecord.hp);
+    if (Number.isFinite(savedHp) && savedHp > 0) {
+      const minSafeHp = Math.max(1, Math.round(this.player.maxHp * 0.25));
+      this.player.hp = Math.min(this.player.maxHp, Math.max(minSafeHp, Math.round(savedHp)));
+    } else {
+      this.player.hp = this.player.maxHp;
+    }
+    this.player.resourceState = createResourceState(cid);
+    this._syncPlayerResourceFields();
+    this._syncClassCompanion(true);
+    this._requestHudUpdate();
+    return true;
   }
 
   restart(zoneId = this.currentZoneId || DEFAULT_ZONE_ID) {
@@ -3011,6 +3152,7 @@ export class ArenaEngine {
     this._updateWaves(dt);
     this._updateZoneSystems(dt);
     this._updateEnemies(dt);
+    this._updateFoliageRustle(dt);
     if (this.mouseScreen.active) {
       this.hoveredEnemy = this.hoveredNpc ? null : this._hitTestEnemy(this.mouseScreen.x, this.mouseScreen.y);
     } else {
@@ -3030,6 +3172,86 @@ export class ArenaEngine {
     this.cam.y += (this.player.y - this.cam.y) * Math.min(1, dt * 8);
 
     this.callbacks.onHudTick?.();
+  }
+
+  _updateFoliageRustle(dt) {
+    const obstacles = this.obstacles;
+    const p = this.player;
+    if (!obstacles || !obstacles.length || !p) return;
+
+    const pSpeed = Math.hypot(p.vx || 0, p.vy || 0);
+    const enemies = this.enemies || [];
+    const canSpawnParticles = this.particles.length < 260;
+
+    for (let i = 0; i < obstacles.length; i++) {
+      const obs = obstacles[i];
+      if (!obs || obs.destroyed) continue;
+      if (obs.kind !== 'bush' && obs.kind !== 'wildflower_patch') continue;
+
+      obs._rustle = Math.max(0, (obs._rustle || 0) - dt * 2.4);
+      obs._rustlePhase = (obs._rustlePhase || 0) + dt * (obs._rustle > 0.05 ? 18 : 6);
+      obs._rustleBurstCd = Math.max(0, (obs._rustleBurstCd || 0) - dt);
+
+      const obsR = Math.max(obs.w || 1.2, obs.h || 1.2) * 0.58 + 0.25;
+      const dx = p.x - obs.x;
+      const dy = p.y - obs.y;
+      const distSq = dx * dx + dy * dy;
+      const inside = distSq < obsR * obsR;
+
+      if (inside) {
+        const moveStrength = Math.min(1, 0.38 + pSpeed * 0.14);
+        obs._rustle = Math.max(obs._rustle, moveStrength);
+
+        if ((!obs._playerInside || (pSpeed > 1.2 && obs._rustleBurstCd <= 0)) && canSpawnParticles) {
+          const isBush = obs.kind === 'bush';
+          const colors = isBush
+            ? (obs.mood === 'wilds'
+                ? ['#15803d', '#2dd4bf', '#3f6212', '#d97706']
+                : obs.mood === 'ruins'
+                  ? ['#4d7c4f', '#93c5fd', '#94a3b8', '#e2e8f0']
+                  : ['#65a30d', '#86efac', '#4d7c0f', '#ef4444'])
+            : ['#facc15', '#f8fafc', '#60a5fa', '#f472b6'];
+          const count = isBush ? 4 : 3;
+          for (let k = 0; k < count; k++) {
+            const ang = Math.random() * Math.PI * 2;
+            const spd = 0.7 + Math.random() * 1.4;
+            this.particles.push({
+              x: obs.x + (Math.random() - 0.5) * 0.55,
+              y: obs.y + (Math.random() - 0.5) * 0.45,
+              z: isBush ? 0.38 + Math.random() * 0.32 : 0.14 + Math.random() * 0.18,
+              vx: Math.cos(ang) * spd + (p.vx || 0) * 0.15,
+              vy: Math.sin(ang) * spd + (p.vy || 0) * 0.15,
+              vz: 1.5 + Math.random() * 1.6,
+              color: colors[(i + k) % colors.length],
+              life: 0.38 + Math.random() * 0.24,
+            });
+          }
+          obs._rustleBurstCd = 0.42;
+        }
+      }
+      obs._playerInside = inside;
+
+      // Smoothly soften bush opacity slightly while player walks through it so hero stays crisp
+      if (obs.kind === 'bush') {
+        const curA = obs._overlapAlpha != null ? obs._overlapAlpha : 1;
+        const targetA = inside ? 0.72 : 1;
+        obs._overlapAlpha = curA + (targetA - curA) * Math.min(1, dt * 11);
+      }
+
+      // Nearby moving enemies also brush through bushes with a gentle rustle
+      if (!inside && obs.kind === 'bush' && distSq < 256) {
+        for (let eIdx = 0; eIdx < enemies.length; eIdx++) {
+          const e = enemies[eIdx];
+          if (!e || e.dead) continue;
+          const edx = e.x - obs.x;
+          const edy = e.y - obs.y;
+          if (edx * edx + edy * edy < obsR * obsR) {
+            obs._rustle = Math.max(obs._rustle, 0.58);
+            break;
+          }
+        }
+      }
+    }
   }
 
   _updatePlayer(dt) {
@@ -4096,12 +4318,19 @@ export class ArenaEngine {
     const activeSafeDisc = playerInArrival && this.arrivalSafeBuffer ? this.arrivalSafeBuffer : safeZone;
     this._inSafeZone = playerInSafeZone;
 
+    let activeNonBossTelegraphs = 0;
+    for (let i = 0; i < this.enemies.length; i++) {
+      const en = this.enemies[i];
+      if (en && !en.isBoss && en.activeTelegraph) activeNonBossTelegraphs++;
+    }
+
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
       e.attackCd = Math.max(0, e.attackCd - dt);
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       e.lungeTimer = Math.max(0, e.lungeTimer - dt);
       e.soulMarkedTimer = Math.max(0, (e.soulMarkedTimer || 0) - dt);
+      e.atkBoostTimer = Math.max(0, (e.atkBoostTimer || 0) - dt);
 
       const dotBasePower = Math.max(p.atk || 10, p.int || 0);
       const statusRes = tickStatuses(e, dt, dotBasePower);
@@ -4196,50 +4425,74 @@ export class ArenaEngine {
       const dSafe = dist || 0.01;
       let speedMult = statusRes.speedMult * (e.auraBuffs?.speedMult || 1);
 
-      // Boss ARPG Telegraphs (cleave / charge / slam / summon_pressure)
-      if (e.isBoss) {
-        if (e.activeTelegraph) {
-          const tel = e.activeTelegraph;
-          tel.timer -= dt;
-          if (tel.kind !== 'charge') {
-            tel.x = e.x;
-            tel.y = e.y;
-          }
-          speedMult = tel.kind === 'charge' ? 0.05 : 0.12;
-          if (tel.timer <= 0) {
-            this._executeBossTelegraph(e, tel, target);
-            e.activeTelegraph = null;
-            e.telegraphCd = 2.8 + Math.random() * 1.4;
-          }
+      // Generalized ARPG Enemy & Boss Telegraphs (cleave / charge / slam / summon / nova / volley / rites / pounce / howl)
+      if (e.activeTelegraph) {
+        const tel = e.activeTelegraph;
+        tel.timer -= dt;
+        if (tel.followCaster) {
+          tel.x = e.x;
+          tel.y = e.y;
+        }
+        // Subtle lightweight RO-style cast windup sparkles
+        if (Math.random() < (e.isBoss ? 0.36 : 0.22) && this.particles.length < 220) {
+          const tPal = ENEMY_SKILL_THEMES[tel.theme] || ENEMY_SKILL_THEMES.crimson;
+          const a = Math.random() * Math.PI * 2;
+          const r = 0.45 + Math.random() * 0.45;
+          this.particles.push({
+            x: e.x + Math.cos(a) * r,
+            y: e.y + Math.sin(a) * r,
+            z: 0.15,
+            vx: -Math.cos(a) * 0.5,
+            vy: -Math.sin(a) * 0.5,
+            vz: 2.2 + Math.random() * 1.1,
+            color: Math.random() < 0.45 ? tPal.accent : tPal.primary,
+            life: 0.34,
+            maxLife: 0.34,
+            isSparkle: true,
+          });
+        }
+        speedMult = tel.shape === 'line' ? 0.04 : 0.1;
+        if (tel.timer <= 0) {
+          this._executeEnemyTelegraph(e, tel, target);
+          e.activeTelegraph = null;
+          if (!e.isBoss) activeNonBossTelegraphs = Math.max(0, activeNonBossTelegraphs - 1);
+          e.telegraphCd = e.isBoss
+            ? 2.6 + Math.random() * 1.4
+            : 4.4 + Math.random() * 2.8;
+          e.attackCd = Math.max(e.attackCd, 0.55);
+        }
+      } else {
+        if (e.telegraphCd == null) {
+          e.telegraphCd = e.isBoss ? 2.1 : 1.8 + Math.random() * 3.0;
         } else {
-          e.telegraphCd = Math.max(0, (e.telegraphCd ?? 2.4) - dt);
-          if (e.telegraphCd <= 0 && dist <= 6.8) {
-            const choices = [];
-            if (dist <= 3.6) choices.push('cleave', 'slam');
-            if (dist >= 2.2) choices.push('charge');
-            if (this.enemies.length < 18) choices.push('summon_pressure');
-            const kind = choices.length ? choices[Math.floor(Math.random() * choices.length)] : 'slam';
-            const windup = kind === 'charge' ? 0.85 : kind === 'slam' ? 1.05 : kind === 'cleave' ? 0.8 : 0.95;
-            e.activeTelegraph = {
-              kind,
-              timer: windup,
-              maxTimer: windup,
-              x: e.x,
-              y: e.y,
-              dirX: dx / dSafe,
-              dirY: dy / dSafe,
-              angle: Math.atan2(dy, dx),
-              radius: kind === 'slam' ? 3.5 : kind === 'cleave' ? 3.3 : 2.5,
-              length: 6.0,
-              width: 1.35,
-            };
-            const labelMap = {
-              cleave: 'CLEAVE!',
-              charge: 'CHARGE!',
-              slam: 'EARTH SLAM!',
-              summon_pressure: 'PACK PRESSURE!',
-            };
-            this._addFloatText(e.x, e.y - 1.1, labelMap[kind] || 'TELEGRAPH!', '#f87171');
+          e.telegraphCd = Math.max(0, e.telegraphCd - dt);
+        }
+        const canStartTelegraph = e.telegraphCd <= 0 && (e.isBoss || activeNonBossTelegraphs < 3);
+        if (canStartTelegraph && dist <= (e.isBoss ? 7.6 : 6.8)) {
+          let nearbyAlliesCount = 0;
+          let woundedAlliesCount = 0;
+          if (!e.isBoss && (e.behavior === 'support' || String(e.lineageKey || '').includes('priest') || String(e.lineageKey || '').includes('pack_leader') || String(e.lineageKey || '').includes('warlord'))) {
+            for (let k = 0; k < this.enemies.length; k++) {
+              const ally = this.enemies[k];
+              if (!ally || ally === e || ally.hp <= 0) continue;
+              if (Math.hypot(ally.x - e.x, ally.y - e.y) <= 4.2) {
+                nearbyAlliesCount++;
+                if (ally.hp < ally.maxHp * 0.85) woundedAlliesCount++;
+              }
+            }
+          }
+          const picked = pickEnemySkill(e, target, dist, dx, dy, {
+            enemyCount: this.enemies.length,
+            nearbyAlliesCount,
+            woundedAlliesCount,
+          });
+          if (picked) {
+            e.activeTelegraph = picked;
+            if (!e.isBoss) activeNonBossTelegraphs++;
+            const tPal = ENEMY_SKILL_THEMES[picked.theme] || ENEMY_SKILL_THEMES.crimson;
+            this._addFloatText(e.x, e.y - (e.isBoss ? 1.25 : 0.95), picked.label || 'SKILL!', tPal.accent);
+          } else {
+            e.telegraphCd = 0.85 + Math.random() * 0.8;
           }
         }
       }
@@ -4247,8 +4500,9 @@ export class ArenaEngine {
       let nx = e.x;
       let ny = e.y;
       const enemyR = getEnemyHitRadius(e);
-      const desiredRange = e.behavior === 'caster'
-        ? 3.2
+      const isRangedBehavior = e.behavior === 'caster' || e.behavior === 'ranged' || e.behavior === 'support';
+      const desiredRange = isRangedBehavior
+        ? (e.behavior === 'support' ? 3.8 : 3.4)
         : e.isBoss
           ? Math.max(1.45, enemyR * 0.92)
           : Math.max(1.05, enemyR * 0.85);
@@ -4284,28 +4538,30 @@ export class ArenaEngine {
       e.x = safe.x;
       e.y = safe.y;
 
-      if (e.attackCd <= 0 && dist <= desiredRange + 0.45) {
-        e.attackCd = e.behavior === 'caster' ? 1.65 : 1.1;
+      if (!e.activeTelegraph && e.attackCd <= 0 && dist <= desiredRange + 0.5) {
+        e.attackCd = isRangedBehavior ? 1.65 : 1.1;
         e.lungeTimer = 0.14;
         e.lungeX = (dx / dSafe) * 0.25;
         e.lungeY = (dy / dSafe) * 0.25;
-        const effAtk = Math.round(e.atk * (e.weakenTimer > 0 ? 0.7 : 1.0));
+        const boostMult = (e.atkBoostTimer || 0) > 0 ? 1.22 : 1.0;
+        const effAtk = Math.round(e.atk * boostMult * (e.weakenTimer > 0 ? 0.7 : 1.0));
 
-        if (e.behavior === 'caster') {
-          const col = e.variant === 'cryo' ? '#6ce3ff' : e.variant === 'pyro' ? '#ff7b29' : '#c084fc';
+        if (isRangedBehavior) {
+          const projSpec = resolveEnemyProjectileSpec(e);
           this._spawnProjectile({
             owner: 'enemy',
             x: e.x + (dx / dSafe) * 0.48,
             y: e.y + (dy / dSafe) * 0.48,
             originX: e.x,
             originY: e.y,
-            zPx: Math.round(36 * (e.scale || 1)),
-            vx: (dx / dSafe) * 6.5,
-            vy: (dy / dSafe) * 6.5,
+            zPx: Math.round(34 * (e.scale || 1)),
+            vx: (dx / dSafe) * projSpec.speed,
+            vy: (dy / dSafe) * projSpec.speed,
             dmg: effAtk,
-            icon: 'bolt',
-            color: col,
-            life: 1.4,
+            icon: projSpec.icon,
+            color: projSpec.color,
+            trailColor: projSpec.trailColor,
+            life: 1.55,
           });
         } else {
           this._damageAlly(target, effAtk, dx / dSafe, dy / dSafe, null, e);
@@ -4454,83 +4710,195 @@ export class ArenaEngine {
   }
 
   _executeBossTelegraph(boss, tel, primaryTarget) {
+    this._executeEnemyTelegraph(boss, tel, primaryTarget);
+  }
+
+  _spawnEnemyHazardZone(x, y, radius, themeKey, dmgPerTick, duration = 3.4) {
+    // Keep enemy hazard count bounded so arenas stay clean and readable
+    let enemyZones = 0;
+    let oldestIdx = -1;
+    for (let i = 0; i < this.groundZones.length; i++) {
+      if (this.groundZones[i]?.owner === 'enemy') {
+        enemyZones++;
+        if (oldestIdx === -1) oldestIdx = i;
+      }
+    }
+    if (enemyZones >= 5 && oldestIdx >= 0) {
+      this.groundZones.splice(oldestIdx, 1);
+    }
+    const pal = ENEMY_SKILL_THEMES[themeKey] || ENEMY_SKILL_THEMES.occult;
+    this.groundZones.push({
+      owner: 'enemy',
+      zoneType: pal.hazardType || 'enemy_occult',
+      theme: pal.key,
+      x,
+      y,
+      radius,
+      dmg: Math.max(2, Math.round(dmgPerTick)),
+      duration,
+      maxDuration: duration,
+      tickRate: 0.72,
+      tickTimer: 0.42,
+      color: pal.primary,
+    });
+  }
+
+  _executeEnemyTelegraph(caster, tel, primaryTarget) {
     const allies = [this.player];
     if (this.partnerUnlocked && this.partner && this.partner.reviveTimer <= 0) {
       allies.push(this.partner);
     }
     for (const sk of this.minions) allies.push(sk);
 
-    const effAtk = Math.round(boss.atk * (boss.weakenTimer > 0 ? 0.7 : 1.0));
+    const boostMult = (caster.atkBoostTimer || 0) > 0 ? 1.22 : 1.0;
+    const effAtk = Math.round(caster.atk * boostMult * (caster.weakenTimer > 0 ? 0.7 : 1.0));
+    const pal = ENEMY_SKILL_THEMES[tel.theme] || resolveEnemySkillTheme(caster, 'crimson');
 
-    if (tel.kind === 'cleave') {
-      this.cam.shake = Math.max(this.cam.shake, 7);
-      this._spawnRing(boss.x, boss.y, tel.radius, 'rgba(248, 113, 113, 0.85)', 0.35);
-      for (let i = 0; i < 14; i++) {
-        const a = tel.angle - 0.75 + (i / 13) * 1.5;
-        this._spawnParticles(boss.x + Math.cos(a) * (tel.radius * 0.65), boss.y + Math.sin(a) * (tel.radius * 0.65), '#fb7185', 2);
+    if (tel.kind === 'cleave' || tel.kind === 'wicked_cleave') {
+      const isBossSkill = tel.kind === 'cleave';
+      const arcHalf = tel.arcHalf || 0.78;
+      this.cam.shake = Math.max(this.cam.shake, isBossSkill ? 7.5 : 4.2);
+      caster.lungeTimer = 0.22;
+      caster.lungeX = Math.cos(tel.angle) * 0.35;
+      caster.lungeY = Math.sin(tel.angle) * 0.35;
+      this._spawnRing(caster.x, caster.y, tel.radius * 0.92, pal.primary, 0.32);
+      this.slashes.push({
+        x: caster.x,
+        y: caster.y,
+        angle: tel.angle,
+        radius: tel.radius * 0.92,
+        span: arcHalf * 2.1,
+        slashStyle: isBossSkill ? 'savage_execute' : 'steel_cleave',
+        life: 0.28,
+        maxLife: 0.28,
+      });
+      const fanCount = isBossSkill ? 12 : 7;
+      for (let i = 0; i < fanCount; i++) {
+        const a = tel.angle - arcHalf + (i / Math.max(1, fanCount - 1)) * (arcHalf * 2);
+        this._spawnParticles(
+          caster.x + Math.cos(a) * (tel.radius * 0.68),
+          caster.y + Math.sin(a) * (tel.radius * 0.68),
+          i % 2 === 0 ? pal.primary : pal.accent,
+          2
+        );
       }
+      const mult = isBossSkill ? 1.55 : 1.32;
       for (const ally of allies) {
-        const dx = ally.x - boss.x;
-        const dy = ally.y - boss.y;
+        const dx = ally.x - caster.x;
+        const dy = ally.y - caster.y;
         const d = Math.hypot(dx, dy);
-        if (d <= tel.radius) {
+        if (d <= tel.radius + 0.15) {
           let diff = Math.atan2(dy, dx) - tel.angle;
           while (diff > Math.PI) diff -= Math.PI * 2;
           while (diff < -Math.PI) diff += Math.PI * 2;
-          if (Math.abs(diff) <= 0.8) {
-            this._damageAlly(ally, Math.round(effAtk * 1.55), dx / (d || 1), dy / (d || 1), 'CLEAVE!', boss);
+          if (Math.abs(diff) <= arcHalf + 0.08) {
+            this._damageAlly(ally, Math.round(effAtk * mult), dx / (d || 1), dy / (d || 1), 'CLEAVE!', caster);
           }
         }
       }
-    } else if (tel.kind === 'charge') {
-      this.cam.shake = Math.max(this.cam.shake, 6.5);
-      boss.vx += tel.dirX * 15;
-      boss.vy += tel.dirY * 15;
-      boss.lungeTimer = 0.28;
-      boss.lungeX = tel.dirX * 0.45;
-      boss.lungeY = tel.dirY * 0.45;
-      const endX = boss.x + tel.dirX * tel.length;
-      const endY = boss.y + tel.dirY * tel.length;
+    } else if (tel.kind === 'charge' || tel.kind === 'gore_rush' || tel.kind === 'pounce') {
+      const isBossSkill = tel.kind === 'charge';
+      const isPounce = tel.kind === 'pounce';
+      this.cam.shake = Math.max(this.cam.shake, isBossSkill ? 6.5 : 3.5);
+      const impulse = isBossSkill ? 14 : isPounce ? 11 : 12;
+      caster.vx += tel.dirX * impulse;
+      caster.vy += tel.dirY * impulse;
+      caster.lungeTimer = 0.28;
+      caster.lungeX = tel.dirX * 0.48;
+      caster.lungeY = tel.dirY * 0.48;
+      const startX = tel.x;
+      const startY = tel.y;
+      const endX = startX + tel.dirX * tel.length;
+      const endY = startY + tel.dirY * tel.length;
+      const travelDist = Math.min(tel.length * 0.72, isBossSkill ? 4.4 : 3.4);
       const stepDest = this._resolveObstacles(
-        boss.x + tel.dirX * Math.min(tel.length * 0.65, 4.0),
-        boss.y + tel.dirY * Math.min(tel.length * 0.65, 4.0),
-        0.44
+        caster.x + tel.dirX * travelDist,
+        caster.y + tel.dirY * travelDist,
+        0.42
       );
-      boss.x = stepDest.x;
-      boss.y = stepDest.y;
-      this._spawnParticles(boss.x, boss.y, '#fb923c', 12);
+      caster.x = stepDest.x;
+      caster.y = stepDest.y;
+      // Trail bursts along dash path
+      for (let s = 0; s < 4; s++) {
+        const frac = (s + 1) / 4;
+        const px = startX + (caster.x - startX) * frac;
+        const py = startY + (caster.y - startY) * frac;
+        this._spawnParticles(px, py, s % 2 === 0 ? pal.primary : pal.accent, 3);
+      }
+      this._spawnRing(caster.x, caster.y, isBossSkill ? 1.9 : 1.35, pal.primary, 0.28);
+      if (isPounce) {
+        this.slashes.push({
+          x: caster.x,
+          y: caster.y,
+          angle: tel.angle,
+          radius: 1.9,
+          span: 1.4,
+          slashStyle: 'steel_cleave',
+          life: 0.22,
+          maxLife: 0.22,
+        });
+      }
+      const mult = isBossSkill ? 1.42 : isPounce ? 1.2 : 1.28;
       for (const ally of allies) {
-        // Distance from ally to charge segment
-        const vx = endX - tel.x;
-        const vy = endY - tel.y;
+        const vx = endX - startX;
+        const vy = endY - startY;
         const lenSq = vx * vx + vy * vy || 1;
-        const t = Math.max(0, Math.min(1, ((ally.x - tel.x) * vx + (ally.y - tel.y) * vy) / lenSq));
-        const px = tel.x + t * vx;
-        const py = tel.y + t * vy;
-        if (Math.hypot(ally.x - px, ally.y - py) <= tel.width * 0.75) {
-          this._damageAlly(ally, Math.round(effAtk * 1.4), tel.dirX, tel.dirY, 'CRUSH!', boss);
+        const t = Math.max(0, Math.min(1, ((ally.x - startX) * vx + (ally.y - startY) * vy) / lenSq));
+        const px = startX + t * vx;
+        const py = startY + t * vy;
+        if (Math.hypot(ally.x - px, ally.y - py) <= tel.width * 0.75 + 0.15) {
+          this._damageAlly(ally, Math.round(effAtk * mult), tel.dirX, tel.dirY, isPounce ? 'POUNCE!' : 'CRUSH!', caster);
         }
       }
-    } else if (tel.kind === 'slam') {
-      this.cam.shake = Math.max(this.cam.shake, 9.5);
-      this._spawnRing(boss.x, boss.y, tel.radius, 'rgba(251, 146, 60, 0.9)', 0.48);
-      this._spawnParticles(boss.x, boss.y, '#f59e0b', 18);
+    } else if (tel.kind === 'slam' || tel.kind === 'heavy_slam') {
+      const isBossSkill = tel.kind === 'slam';
+      this.cam.shake = Math.max(this.cam.shake, isBossSkill ? 9.5 : 5.5);
+      this._spawnRing(caster.x, caster.y, tel.radius, pal.primary, 0.44);
+      this._spawnRing(caster.x, caster.y, tel.radius * 0.56, pal.accent, 0.28);
+      this._spawnParticles(caster.x, caster.y, pal.primary, isBossSkill ? 16 : 10);
+      this._spawnParticles(caster.x, caster.y, pal.accent, isBossSkill ? 8 : 5);
+      this.slashes.push({
+        x: caster.x,
+        y: caster.y,
+        angle: tel.angle,
+        radius: tel.radius * 0.88,
+        span: Math.PI * 1.6,
+        slashStyle: 'earthshatter',
+        life: 0.30,
+        maxLife: 0.30,
+      });
+      const spikeCount = isBossSkill ? 6 : 4;
+      for (let k = 0; k < spikeCount; k++) {
+        const a = (k / spikeCount) * Math.PI * 2 + tel.angle;
+        const r = tel.radius * 0.62;
+        this.earthSpikes.push({
+          x: caster.x + Math.cos(a) * r,
+          y: caster.y + Math.sin(a) * r,
+          scale: isBossSkill ? 0.92 : 0.72,
+          life: 0.42,
+          maxLife: 0.42,
+          spriteKey: 'earth_spike_spire',
+          glowColor: `rgba(${pal.rgb}, 0.42)`,
+        });
+      }
+      const mult = isBossSkill ? 1.72 : 1.38;
       for (const ally of allies) {
-        const dx = ally.x - boss.x;
-        const dy = ally.y - boss.y;
+        const dx = ally.x - caster.x;
+        const dy = ally.y - caster.y;
         const d = Math.hypot(dx, dy);
         if (d <= tel.radius) {
-          this._damageAlly(ally, Math.round(effAtk * 1.75), (dx / (d || 1)) * 1.4, (dy / (d || 1)) * 1.4, 'SLAM!', boss);
+          this._damageAlly(ally, Math.round(effAtk * mult), (dx / (d || 1)) * 1.35, (dy / (d || 1)) * 1.35, 'SLAM!', caster);
         }
       }
     } else if (tel.kind === 'summon_pressure') {
-      this._spawnRing(boss.x, boss.y, tel.radius, 'rgba(192, 132, 252, 0.85)', 0.5);
+      this._spawnRing(caster.x, caster.y, tel.radius, '#c084fc', 0.5);
+      this._spawnRing(caster.x, caster.y, tel.radius * 0.58, '#f5d0fe', 0.32);
       const zoneArc = getWorldArcDef(this.currentZoneId);
       const pack = instantiateEnemyPack({
         zoneArc,
         spawner: {
-          x: boss.x,
-          y: boss.y,
+          x: caster.x,
+          y: caster.y,
           radius: 2.0,
           count: 2,
           lineagePool: zoneArc.corruptedPool?.length ? zoneArc.corruptedPool : zoneArc.archetypePool,
@@ -4544,7 +4912,162 @@ export class ArenaEngine {
         minion.y = safe.y;
         minion.instantAggro = true;
         this.enemies.push(minion);
-        this._spawnRing(minion.x, minion.y, 0.8, 'rgba(192, 132, 252, 0.7)', 0.35);
+        this._spawnRing(minion.x, minion.y, 1.05, '#c084fc', 0.36);
+        this._spawnParticles(minion.x, minion.y, '#f5d0fe', 8);
+        this.tethers.push({
+          x1: caster.x,
+          y1: caster.y,
+          x2: minion.x,
+          y2: minion.y,
+          color: '#c084fc',
+          style: 'arcane_pact',
+          life: 0.42,
+          maxLife: 0.42,
+        });
+      }
+    } else if (tel.kind === 'elemental_nova') {
+      this.cam.shake = Math.max(this.cam.shake, 7.5);
+      const projSpec = resolveEnemyProjectileSpec(caster);
+      this._spawnRing(caster.x, caster.y, tel.radius, pal.primary, 0.48);
+      this._spawnRing(caster.x, caster.y, tel.radius * 0.55, pal.accent, 0.30);
+      this._spawnParticles(caster.x, caster.y, pal.primary, 16);
+      const bolts = 8;
+      for (let k = 0; k < bolts; k++) {
+        const a = tel.angle + (k / bolts) * Math.PI * 2;
+        this._spawnProjectile({
+          owner: 'enemy',
+          x: caster.x + Math.cos(a) * 0.65,
+          y: caster.y + Math.sin(a) * 0.65,
+          originX: caster.x,
+          originY: caster.y,
+          zPx: Math.round(36 * (caster.scale || 1)),
+          vx: Math.cos(a) * (projSpec.speed * 0.88),
+          vy: Math.sin(a) * (projSpec.speed * 0.88),
+          dmg: Math.round(effAtk * 0.95),
+          icon: projSpec.icon,
+          color: pal.primary,
+          trailColor: pal.accent,
+          life: 1.65,
+        });
+      }
+      for (const ally of allies) {
+        const dx = ally.x - caster.x;
+        const dy = ally.y - caster.y;
+        const d = Math.hypot(dx, dy);
+        if (d <= tel.radius) {
+          this._damageAlly(ally, Math.round(effAtk * 1.25), dx / (d || 1), dy / (d || 1), 'NOVA!', caster);
+        }
+      }
+    } else if (tel.kind === 'elemental_barrage') {
+      const projSpec = resolveEnemyProjectileSpec(caster);
+      const count = tel.boltCount || 3;
+      const spread = tel.arcHalf ? tel.arcHalf * 1.55 : 0.72;
+      this._spawnRing(caster.x, caster.y, 1.15, pal.primary, 0.24);
+      this._spawnParticles(caster.x, caster.y, pal.accent, 7);
+      for (let k = 0; k < count; k++) {
+        const frac = count === 1 ? 0 : k / (count - 1) - 0.5;
+        const a = tel.angle + frac * spread;
+        this._spawnProjectile({
+          owner: 'enemy',
+          x: caster.x + Math.cos(a) * 0.52,
+          y: caster.y + Math.sin(a) * 0.52,
+          originX: caster.x,
+          originY: caster.y,
+          zPx: Math.round(34 * (caster.scale || 1)),
+          vx: Math.cos(a) * projSpec.speed,
+          vy: Math.sin(a) * projSpec.speed,
+          dmg: Math.round(effAtk * 0.82),
+          icon: projSpec.icon,
+          color: projSpec.color,
+          trailColor: projSpec.trailColor,
+          life: 1.45,
+        });
+      }
+    } else if (tel.kind === 'hazard_nova' || tel.kind === 'dark_rite' || tel.kind === 'acid_glob' || tel.kind === 'meteor_volley') {
+      const spots = tel.subTargets && tel.subTargets.length ? tel.subTargets : [{ x: tel.x, y: tel.y }];
+      const isBossVolley = tel.kind === 'meteor_volley';
+      this.cam.shake = Math.max(this.cam.shake, isBossVolley ? 7.0 : 3.8);
+      for (const spot of spots) {
+        this._spawnRing(spot.x, spot.y, tel.radius, pal.primary, 0.40);
+        this._spawnRing(spot.x, spot.y, tel.radius * 0.5, pal.accent, 0.24);
+        this._spawnParticles(spot.x, spot.y, pal.primary, 10);
+        this._spawnParticles(spot.x, spot.y, pal.accent, 5);
+        if (tel.kind === 'meteor_volley' || tel.kind === 'dark_rite') {
+          this.lightnings.push({ x1: spot.x, y1: spot.y, x2: spot.x, y2: spot.y, skyBolt: true, life: 0.20 });
+        }
+        if (pal.key === 'cryo') {
+          this.earthSpikes.push({
+            x: spot.x,
+            y: spot.y,
+            scale: 0.86,
+            life: 0.36,
+            maxLife: 0.36,
+            spriteKey: 'frost_crystal_crown',
+            floatCrest: true,
+            glowColor: 'rgba(56, 189, 248, 0.45)',
+          });
+        } else if (pal.key === 'blight') {
+          this.earthSpikes.push({
+            x: spot.x,
+            y: spot.y,
+            scale: 0.82,
+            life: 0.34,
+            maxLife: 0.34,
+            spriteKey: 'venom_burst_sigil',
+            floatCrest: true,
+            glowColor: 'rgba(132, 204, 22, 0.45)',
+          });
+        }
+        for (const ally of allies) {
+          const dx = ally.x - spot.x;
+          const dy = ally.y - spot.y;
+          const d = Math.hypot(dx, dy);
+          if (d <= tel.radius) {
+            const mult = isBossVolley ? 1.25 : 1.12;
+            this._damageAlly(ally, Math.round(effAtk * mult), dx / (d || 1), dy / (d || 1), tel.label || 'BLAST!', caster);
+          }
+        }
+        // Leave a brief, clearly bordered elemental hazard pool
+        this._spawnEnemyHazardZone(
+          spot.x,
+          spot.y,
+          tel.radius * 0.9,
+          pal.key,
+          Math.max(2, effAtk * 0.34),
+          isBossVolley ? 3.2 : 3.5
+        );
+      }
+    } else if (tel.kind === 'blood_benediction' || tel.kind === 'war_howl') {
+      const isHeal = tel.kind === 'blood_benediction';
+      this._spawnRing(caster.x, caster.y, tel.radius, pal.primary, 0.44);
+      this._spawnRing(caster.x, caster.y, tel.radius * 0.56, pal.accent, 0.28);
+      this._spawnParticles(caster.x, caster.y, pal.accent, 10);
+      for (let k = 0; k < this.enemies.length; k++) {
+        const ally = this.enemies[k];
+        if (!ally || ally.hp <= 0) continue;
+        if (Math.hypot(ally.x - caster.x, ally.y - caster.y) <= tel.radius + 0.5) {
+          ally.atkBoostTimer = Math.max(ally.atkBoostTimer || 0, 5.5);
+          if (isHeal && ally.hp < ally.maxHp) {
+            const healAmt = Math.max(6, Math.round(ally.maxHp * 0.14));
+            ally.hp = Math.min(ally.maxHp, ally.hp + healAmt);
+            this._addFloatText(ally.x, ally.y - 0.85, `+${healAmt}`, '#86efac');
+          } else if (!isHeal && ally !== caster) {
+            this._addFloatText(ally.x, ally.y - 0.85, 'RALLIED!', '#fde047');
+          }
+          this._spawnParticles(ally.x, ally.y, pal.accent, 4);
+          if (ally !== caster && isHeal) {
+            this.tethers.push({
+              x1: caster.x,
+              y1: caster.y,
+              x2: ally.x,
+              y2: ally.y,
+              color: pal.primary,
+              style: 'arcane_pact',
+              life: 0.36,
+              maxLife: 0.36,
+            });
+          }
+        }
       }
     }
   }
@@ -4555,6 +5078,47 @@ export class ArenaEngine {
       const z = this.groundZones[i];
       z.duration -= dt;
       z.tickTimer -= dt;
+
+      if (z.owner === 'enemy') {
+        if (Math.random() < 0.28 && this.particles.length < 230) {
+          const ang = Math.random() * Math.PI * 2;
+          const r = Math.random() * z.radius * 0.85;
+          this.particles.push({
+            x: z.x + Math.cos(ang) * r,
+            y: z.y + Math.sin(ang) * r,
+            z: 0.1,
+            vx: (Math.random() - 0.5) * 0.35,
+            vy: (Math.random() - 0.5) * 0.35,
+            vz: 1.85,
+            color: z.color || '#ef4444',
+            life: 0.42,
+            maxLife: 0.42,
+            isSparkle: true,
+          });
+        }
+        if (z.tickTimer <= 0) {
+          z.tickTimer = z.tickRate || 0.72;
+          const hazardTag = z.zoneType === 'enemy_pyro' ? 'BURN!'
+            : z.zoneType === 'enemy_cryo' ? 'CHILL!'
+            : z.zoneType === 'enemy_blight' ? 'ACID!'
+            : 'HEX!';
+          const targets = [p];
+          if (this.partnerUnlocked && this.partner && this.partner.reviveTimer <= 0) {
+            targets.push(this.partner);
+          }
+          for (const sk of this.minions) targets.push(sk);
+          for (const ally of targets) {
+            if (Math.hypot(ally.x - z.x, ally.y - z.y) <= z.radius) {
+              this._damageAlly(ally, z.dmg, 0, 0, hazardTag);
+              this._spawnParticles(ally.x, ally.y, z.color || '#ef4444', 4);
+            }
+          }
+        }
+        if (z.duration <= 0) {
+          this.groundZones.splice(i, 1);
+        }
+        continue;
+      }
 
       if (z.stealthDodge && Math.hypot(p.x - z.x, p.y - z.y) <= z.radius) {
         p.stealthTimer = Math.max(p.stealthTimer, z.stealthLinger || 0.35);
@@ -5779,11 +6343,30 @@ export class ArenaEngine {
         }
         if (redirected) continue;
       } else {
-        const playerHitR = HERO_RADIUS_M + 0.18;
-        const segP = closestPointOnSegment(p.x, p.y, prevX, prevY, pr.x, pr.y);
-        if (segP.distSq <= playerHitR * playerHitR && segP.t <= obsT) {
+        const allyTargets = [
+          { unit: p, hitR: HERO_RADIUS_M + 0.18 },
+        ];
+        if (this.partnerUnlocked && this.partner && this.partner.reviveTimer <= 0) {
+          allyTargets.push({ unit: this.partner, hitR: 0.5 });
+        }
+        for (const sk of this.minions) {
+          if (sk && sk.hp > 0) allyTargets.push({ unit: sk, hitR: 0.44 });
+        }
+        let hitAlly = null;
+        let bestT = obsT;
+        for (const entry of allyTargets) {
+          const seg = closestPointOnSegment(entry.unit.x, entry.unit.y, prevX, prevY, pr.x, pr.y);
+          if (seg.distSq <= entry.hitR * entry.hitR && seg.t <= bestT) {
+            bestT = seg.t;
+            hitAlly = entry.unit;
+          }
+        }
+        if (hitAlly) {
           const len = Math.hypot(pr.vx, pr.vy) || 1;
-          this._damageAlly(p, pr.dmg, pr.vx / len, pr.vy / len);
+          this._damageAlly(hitAlly, pr.dmg, pr.vx / len, pr.vy / len);
+          this._spawnRing(pr.x, pr.y, 0.72, pr.color || '#c084fc', 0.20);
+          this._spawnParticles(pr.x, pr.y, pr.color || '#c084fc', 6);
+          this._spawnParticles(pr.x, pr.y, pr.trailColor || '#ffffff', 3);
           this.projectiles.splice(i, 1);
           continue;
         }

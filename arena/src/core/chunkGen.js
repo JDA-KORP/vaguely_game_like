@@ -68,18 +68,18 @@ function getBiomePropTable(mood, secondaryMood = null, primaryMood = null) {
       };
     case 'meadow':
       return {
-        solid: ['meadow_tree', 'bush'],
-        destructible: ['crate', 'bush', 'wildflower_patch'],
+        solid: ['meadow_tree', 'meadow_tree', 'bush'],
+        destructible: ['bush', 'wildflower_patch', 'crate'],
       };
     case 'wilds':
       return {
-        solid: ['thicket_tree', 'mossy_log', 'timber_barricade'],
-        destructible: ['bee_hive', 'urn', 'bush'],
+        solid: ['thicket_tree', 'thicket_tree', 'mossy_log', 'bush', 'timber_barricade'],
+        destructible: ['bush', 'bee_hive', 'urn'],
       };
     case 'ruins':
       return {
-        solid: ['cracked_pillar', 'sunken_obelisk', 'brazier'],
-        destructible: ['urn', 'crate'],
+        solid: ['cracked_pillar', 'sunken_obelisk', 'brazier', 'bush'],
+        destructible: ['urn', 'crate', 'bush'],
       };
     case 'cavern':
       return {
@@ -119,10 +119,11 @@ function makeChunkObstacle(opts) {
   const kind = String(opts.kind || 'pillar');
   const metrics = PROP_WORLD_METRICS[kind];
   const destructibleHp = Math.max(0, Number(opts.destructibleHp ?? 0));
+  const isWalkableFoliage = kind === 'wildflower_patch' || kind === 'bush';
   const coverHeight =
     opts.coverHeight !== undefined
       ? Math.max(0, Math.min(1, Number(opts.coverHeight)))
-      : kind === 'lava_pool' || kind === 'wildflower_patch'
+      : kind === 'lava_pool' || isWalkableFoliage
         ? 0
         : 1.0;
 
@@ -141,7 +142,8 @@ function makeChunkObstacle(opts) {
           : null,
     kind,
     label: String(opts.label || opts.kind || 'Obstacle'),
-    blocksMovement: opts.blocksMovement !== undefined ? Boolean(opts.blocksMovement) : true,
+    blocksMovement:
+      opts.blocksMovement !== undefined ? Boolean(opts.blocksMovement) : !isWalkableFoliage,
     blocksProjectiles:
       opts.blocksProjectiles !== undefined ? Boolean(opts.blocksProjectiles) : coverHeight > 0,
     coverHeight,
@@ -418,7 +420,7 @@ export function generateChunkContent(zone, cx, cy) {
       kind = 'corrupted_growth';
     }
 
-    const isHazard = kind === 'lava_pool';
+    const isNonBlocking = kind === 'lava_pool' || kind === 'bush';
     const finalMetrics = PROP_WORLD_METRICS[kind] || metrics;
     const finalClearR = Math.max(finalMetrics.w, finalMetrics.h) * 0.5 + HERO_RADIUS_M * 1.4;
     obstacles.push(
@@ -428,9 +430,9 @@ export function generateChunkContent(zone, cx, cy) {
         y: pt.y,
         kind,
         label: kind === 'corrupted_growth' ? 'Blighted Growth' : kind.replace(/_/g, ' '),
-        blocksMovement: !isHazard,
-        blocksProjectiles: !isHazard,
-        coverHeight: isHazard ? 0 : 1.0,
+        blocksMovement: !isNonBlocking,
+        blocksProjectiles: !isNonBlocking,
+        coverHeight: isNonBlocking ? 0 : 1.0,
         tint: inHubOuterRing && kind !== 'corrupted_growth' && rng.chance(0.25) ? 'blight' : null,
         mood,
       })
@@ -454,7 +456,7 @@ export function generateChunkContent(zone, cx, cy) {
     });
     if (!pt) continue;
 
-    const isWalkablePatch = kind === 'wildflower_patch';
+    const isWalkablePatch = kind === 'wildflower_patch' || kind === 'bush';
     obstacles.push(
       makeChunkObstacle({
         id: `chunk-${cx}_${cy}-dest-${i}`,

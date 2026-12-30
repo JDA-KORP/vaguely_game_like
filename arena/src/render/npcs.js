@@ -9,8 +9,100 @@
 
 import { HERO_HEIGHT_M, RENDER_PX_PER_METER } from './renderScale.js';
 
+import pronteraEquipUrl from '../../assets/sprites/npcs/prontera_hub_equipment_merchant.png';
+import pronteraSmithUrl from '../../assets/sprites/npcs/prontera_hub_blacksmith.png';
+import pronteraConsUrl from '../../assets/sprites/npcs/prontera_hub_consumable_merchant.png';
+import meadowsEquipUrl from '../../assets/sprites/npcs/sunlit_meadows_equipment_merchant.png';
+import meadowsSmithUrl from '../../assets/sprites/npcs/sunlit_meadows_blacksmith.png';
+import meadowsConsUrl from '../../assets/sprites/npcs/sunlit_meadows_consumable_merchant.png';
+import wildsEquipUrl from '../../assets/sprites/npcs/whispering_wilds_equipment_merchant.png';
+import wildsSmithUrl from '../../assets/sprites/npcs/whispering_wilds_blacksmith.png';
+import wildsConsUrl from '../../assets/sprites/npcs/whispering_wilds_consumable_merchant.png';
+import ruinsEquipUrl from '../../assets/sprites/npcs/sunken_ruins_equipment_merchant.png';
+import ruinsSmithUrl from '../../assets/sprites/npcs/sunken_ruins_blacksmith.png';
+import ruinsConsUrl from '../../assets/sprites/npcs/sunken_ruins_consumable_merchant.png';
+import cavernsEquipUrl from '../../assets/sprites/npcs/hollow_caverns_equipment_merchant.png';
+import cavernsSmithUrl from '../../assets/sprites/npcs/hollow_caverns_blacksmith.png';
+import cavernsConsUrl from '../../assets/sprites/npcs/hollow_caverns_consumable_merchant.png';
+import mireEquipUrl from '../../assets/sprites/npcs/festering_mire_equipment_merchant.png';
+import mireSmithUrl from '../../assets/sprites/npcs/festering_mire_blacksmith.png';
+import mireConsUrl from '../../assets/sprites/npcs/festering_mire_consumable_merchant.png';
+import hellforgeEquipUrl from '../../assets/sprites/npcs/hellforge_depths_equipment_merchant.png';
+import hellforgeSmithUrl from '../../assets/sprites/npcs/hellforge_depths_blacksmith.png';
+import hellforgeConsUrl from '../../assets/sprites/npcs/hellforge_depths_consumable_merchant.png';
+
 const OUTLINE = '#1b141a';
 const NPC_RENDER_HEIGHT_PX = Math.round(HERO_HEIGHT_M * RENDER_PX_PER_METER); // 101px (1.625x)
+
+const NPC_SPRITE_URLS = {
+  prontera_hub_equipment_merchant: pronteraEquipUrl,
+  prontera_hub_blacksmith: pronteraSmithUrl,
+  prontera_hub_consumable_merchant: pronteraConsUrl,
+  sunlit_meadows_equipment_merchant: meadowsEquipUrl,
+  sunlit_meadows_blacksmith: meadowsSmithUrl,
+  sunlit_meadows_consumable_merchant: meadowsConsUrl,
+  whispering_wilds_equipment_merchant: wildsEquipUrl,
+  whispering_wilds_blacksmith: wildsSmithUrl,
+  whispering_wilds_consumable_merchant: wildsConsUrl,
+  sunken_ruins_equipment_merchant: ruinsEquipUrl,
+  sunken_ruins_blacksmith: ruinsSmithUrl,
+  sunken_ruins_consumable_merchant: ruinsConsUrl,
+  hollow_caverns_equipment_merchant: cavernsEquipUrl,
+  hollow_caverns_blacksmith: cavernsSmithUrl,
+  hollow_caverns_consumable_merchant: cavernsConsUrl,
+  festering_mire_equipment_merchant: mireEquipUrl,
+  festering_mire_blacksmith: mireSmithUrl,
+  festering_mire_consumable_merchant: mireConsUrl,
+  hellforge_depths_equipment_merchant: hellforgeEquipUrl,
+  hellforge_depths_blacksmith: hellforgeSmithUrl,
+  hellforge_depths_consumable_merchant: hellforgeConsUrl,
+};
+
+export function getNpcPortraitUrl(zoneId = 'prontera_hub', roleId = 'equipment_merchant') {
+  const key = `${zoneId}_${roleId}`;
+  return NPC_SPRITE_URLS[key] || NPC_SPRITE_URLS[`prontera_hub_${roleId}`] || pronteraEquipUrl;
+}
+
+const npcSpriteCache = new Map();
+
+function buildHighlightCanvas(img) {
+  if (typeof document === 'undefined' || !img?.naturalWidth || !img?.naturalHeight) return null;
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth;
+  c.height = img.naturalHeight;
+  const cctx = c.getContext('2d');
+  if (!cctx) return null;
+  cctx.imageSmoothingEnabled = false;
+  cctx.drawImage(img, 0, 0);
+  cctx.globalCompositeOperation = 'source-in';
+  cctx.fillStyle = '#fbbf24';
+  cctx.fillRect(0, 0, c.width, c.height);
+  return c;
+}
+
+function getLoadedNpcSprite(npc) {
+  if (typeof Image === 'undefined') return null;
+  const zoneId = npc?.zoneId || 'prontera_hub';
+  const roleId = npc?.roleId || 'equipment_merchant';
+  const key = NPC_SPRITE_URLS[`${zoneId}_${roleId}`]
+    ? `${zoneId}_${roleId}`
+    : `prontera_hub_${roleId}`;
+  const url = NPC_SPRITE_URLS[key];
+  if (!url) return null;
+
+  let entry = npcSpriteCache.get(key);
+  if (!entry) {
+    const img = new Image();
+    entry = { img, loaded: false, highlightCanvas: null };
+    img.onload = () => {
+      entry.loaded = img.naturalWidth > 0 && img.naturalHeight > 0;
+      if (entry.loaded) entry.highlightCanvas = buildHighlightCanvas(img);
+    };
+    img.src = url;
+    npcSpriteCache.set(key, entry);
+  }
+  return entry.loaded ? entry : null;
+}
 
 function clampByte(n) {
   return Math.max(0, Math.min(255, Math.round(n)));
@@ -299,7 +391,41 @@ export function drawCompositeNpc(ctx, npc, sx, sy, time = 0, isNearby = false, i
   // 1. Grounded elliptical contact shadow
   drawContactShadow(ctx, groundX, groundY, NPC_RENDER_HEIGHT_PX, highlighted);
 
-  // 2. Character rig in local pixel space anchored at (groundX, groundY)
+  // 2. Unique Camp Pixel-Art Sprite (fallback to procedural rig only while image loads)
+  const spriteEntry = getLoadedNpcSprite(npc);
+  if (spriteEntry) {
+    const { img, highlightCanvas } = spriteEntry;
+    const drawH = Math.round(NPC_RENDER_HEIGHT_PX * 1.06);
+    const drawW = Math.max(24, Math.round(drawH * (img.naturalWidth / Math.max(1, img.naturalHeight))));
+    const drawX = Math.round(-drawW / 2);
+    const drawY = Math.round(-drawH + 4 + breathY);
+
+    ctx.save();
+    ctx.translate(groundX, groundY);
+    ctx.scale(facing, 1);
+    ctx.imageSmoothingEnabled = false;
+
+    // Crisp 1px golden interact silhouette outline when nearby or hovered
+    if (highlighted && highlightCanvas) {
+      ctx.save();
+      ctx.globalAlpha = 0.85;
+      ctx.drawImage(highlightCanvas, drawX - 1, drawY, drawW, drawH);
+      ctx.drawImage(highlightCanvas, drawX + 1, drawY, drawW, drawH);
+      ctx.drawImage(highlightCanvas, drawX, drawY - 1, drawW, drawH);
+      ctx.drawImage(highlightCanvas, drawX, drawY + 1, drawW, drawH);
+      ctx.restore();
+    }
+
+    ctx.drawImage(img, drawX, drawY, drawW, drawH);
+    ctx.restore();
+
+    const npcTopY = groundY - drawH + 4 + breathY;
+    drawNpcLabel(ctx, npc, groundX, npcTopY, isNearby, isHovered, options);
+    ctx.restore();
+    return;
+  }
+
+  // 2b. Procedural fallback rig (only shown briefly before PNG finishes loading)
   ctx.save();
   ctx.translate(groundX, groundY);
   ctx.scale(facing, 1);
