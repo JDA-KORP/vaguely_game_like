@@ -8,6 +8,11 @@
 import { createRng } from './core/prng.js';
 import { CHUNK_SIZE } from './core/chunkGen.js';
 import { getDistanceToPath } from './core/mapGen.js';
+import { sampleCaveSignedDist } from './core/caveLayout.js';
+import {
+  sampleTerrainSignedDist,
+  filterTerrainLayoutForBounds,
+} from './core/worldTerrainLayout.js';
 import { PROP_WORLD_METRICS } from './data/worldScale.js';
 import {
   RENDER_PX_PER_METER,
@@ -36,6 +41,11 @@ import {
   onRuinsGroundReady,
   getMap4Sprite,
 } from './render/map4Assets.js';
+import {
+  getCavernGroundBuffer,
+  onCavernGroundReady,
+  getMap5Sprite,
+} from './render/map5Assets.js';
 
 export { CHUNK_SIZE, STRUCTURE_KINDS, isStructureKind, drawCompositeStructure };
 
@@ -66,9 +76,18 @@ function invalidateRuinsGroundCache() {
   }
 }
 
+function invalidateCavernGroundCache() {
+  for (const key of Array.from(groundCache.keys())) {
+    if (key.includes('hollow_caverns') || key.includes(':cavern') || key.includes('endless_') || key.includes('den_instance:')) {
+      groundCache.delete(key);
+    }
+  }
+}
+
 onMeadowGroundReady(invalidateMeadowGroundCache);
 onWildsGroundReady(invalidateWildsGroundCache);
 onRuinsGroundReady(invalidateRuinsGroundCache);
+onCavernGroundReady(invalidateCavernGroundCache);
 
 // 4x4 Bayer ordered dither matrix normalized to [-0.5, 0.5]
 const BAYER_4X4 = [
@@ -232,6 +251,38 @@ function sampleRuinsGroundTexel(wx, wy, n1, n2, dither, seed, pal) {
     mossColor: pal.mossLight,
     mossDark: pal.mossDark,
   });
+}
+
+function sampleCavernGroundTexel(wx, wy, n1, n2, dither, seed, pal) {
+  const buf = getCavernGroundBuffer();
+  if (buf && buf.pixels) {
+    const size = buf.size;
+    // Slight macro domain warp breaks up tiling across wide cavern chambers while keeping fractures sharp
+    const warpX = (n1 - 0.5) * 0.36;
+    const warpY = (n2 - 0.5) * 0.36;
+    const tileMeters = 7.4;
+    const u = ((wx + warpX) / tileMeters) * size;
+    const v = ((wy + warpY) / tileMeters) * size;
+    const tx = ((Math.floor(u) % size) + size) % size;
+    const ty = ((Math.floor(v) % size) + size) % size;
+    let col = buf.pixels[ty * size + tx];
+
+    // Macro subterranean depth variation: cool crystal-lit shelves vs deep chasm shadows
+    const depthMask = fbm2D(wx * 0.14 - 7.4, wy * 0.14 + 6.9, seed + 709) + dither * 0.08;
+    if (depthMask > 0.69) {
+      col = tintAbgr(col, 1.10, 1.12, 1.18);
+    } else if (depthMask < 0.30) {
+      col = tintAbgr(col, 0.78, 0.80, 0.86);
+    }
+    return col;
+  }
+
+  const val = n1 * 0.55 + n2 * 0.45 + dither * 0.24;
+  if (val > 0.74) return pal.ash;
+  if (val > 0.56) return pal.slateLight;
+  if (val > 0.38) return pal.slateA;
+  if (val > 0.2) return pal.slateB;
+  return pal.slateDark;
 }
 
 const BIOME_COLORS = {
@@ -536,9 +587,9 @@ function sampleBiomePixel(mood, wx, wy, halfW, halfH, safeRadius, seed, dither, 
     const pMood = primaryMood && primaryMood !== 'endless' ? primaryMood : 'hell';
     const sMood = secondaryMood && secondaryMood !== 'endless' ? secondaryMood : 'mire';
     if (safeZone && safeZone.radius > 0) {
-      const campDist = Math.hypot(wx - (safeZone.x ?? 0), wy - (safeZone.y ?? 0));
-      if (campDist <= safeZone.radius * 1.08) {
-        return sampleBiomePixel(pMood, wx, wy, halfW, halfH, safeRadius, seed, dither, safeZone, null, null, windingPaths);
+      const campBox = Math.max(Math.abs(wx - (safeZone.x ?? 0)), Math.abs(wy - (safeZone.y ?? 0)));
+      if (campBox <= Math.max(13.2, safeZone.radius * 1.18)) {
+        return sampleBiomePixel('hell', wx, wy, halfW, halfH, safeRadius, seed, dither, safeZone, null, null, windingPaths);
       }
     }
     const mixN = fbm2D(wx * 0.14 + 31.7, wy * 0.14 - 19.3, seed + 907) + dither * 0.22;
@@ -721,106 +772,199 @@ function sampleBiomePixel(mood, wx, wy, halfW, halfH, safeRadius, seed, dither, 
     return plazaCol;
   }
 
-  // Biome-Specific Forward Camp clearing on Maps 2-7 (suppresses fissures, pools, lava, blight)
+  // Biome-Specific Forward Base Courtyards on Maps 2-7 & Endless (suppresses fissures, pools, lava, blight)
   if (safeZone && safeZone.radius > 0) {
     const campX = safeZone.x ?? 0;
     const campY = safeZone.y ?? 0;
     const campR = safeZone.radius;
-    const campDist = Math.hypot(wx - campX, wy - campY);
-    const campRatio = campDist / Math.max(1, campR);
+    const rdx = wx - campX;
+    const rdy = wy - campY;
+    const campDist = Math.hypot(rdx, rdy);
+    const campBox = Math.max(Math.abs(rdx), Math.abs(rdy));
+    const hubPal = BIOME_COLORS.hub;
+    const meadowPal = BIOME_COLORS.meadow;
+    const wildsPal = BIOME_COLORS.wilds;
+    const ruinsPal = BIOME_COLORS.ruins;
+    const cavPal = BIOME_COLORS.cavern;
+    const mirePal = BIOME_COLORS.mire;
+    const hellPal = BIOME_COLORS.hell;
 
-    if (campRatio <= 1.03 + (n2 - 0.5) * 0.04) {
-      const hubPal = BIOME_COLORS.hub;
-      const meadowPal = BIOME_COLORS.meadow;
-      const wildsPal = BIOME_COLORS.wilds;
-      const ruinsPal = BIOME_COLORS.ruins;
-      const cavPal = BIOME_COLORS.cavern;
-      const mirePal = BIOME_COLORS.mire;
-      const hellPal = BIOME_COLORS.hell;
+    // 1. Fortified Walled Courtyards (wilds stockade, ruins stone keep, cavern ironhold, mire boardwalk redoubt, hell war-citadel)
+    const isFortressBase =
+      mood === 'wilds' || mood === 'ruins' || mood === 'cavern' || mood === 'mire' || mood === 'hell';
+    const fortHalf =
+      mood === 'hell' ? 9.4 :
+      mood === 'ruins' || mood === 'cavern' ? 9.0 :
+      mood === 'mire' ? 8.6 :
+      8.4; // wilds stockade
 
-      // Perimeter ring marking the protected camp boundary
-      if (campRatio >= 0.91 + (n2 - 0.5) * 0.04) {
-        const angle = Math.atan2(wy - campY, wx - campX);
-        const seg = Math.floor(((angle + Math.PI) / (Math.PI * 2)) * 28);
-        const segFrac = (((angle + Math.PI) / (Math.PI * 2)) * 28) - seg;
-        if (mood === 'hell') {
-          if (segFrac < 0.08) return hellPal.runeGlow;
-          return (n2 + dither * 0.16 > 0.52) ? hellPal.basaltLight : hellPal.basaltDark;
-        }
-        if (mood === 'cavern') {
-          if (segFrac < 0.08) return cavPal.emberMid;
-          return (n2 + dither * 0.16 > 0.52) ? cavPal.slateLight : cavPal.slateDark;
-        }
-        if (mood === 'mire') {
-          if (segFrac < 0.08) return mirePal.mudDark;
-          return (n2 + dither * 0.16 > 0.5) ? mirePal.scab : mirePal.mudA;
-        }
-        if (segFrac < 0.08) {
-          return mood === 'ruins' ? ruinsPal.mortar : hubPal.mortar;
-        }
-        const stoneVal = hash2i(seg, Math.floor(campDist * 2), seed + 53) + dither * 0.16;
-        if (mood === 'meadow' || mood === 'wilds') {
-          return stoneVal > 0.52 ? hubPal.trimWoodHi : hubPal.trimWood;
-        }
-        if (stoneVal > 0.68) return ruinsPal.stoneA;
-        if (stoneVal > 0.36) return ruinsPal.stoneB;
-        return ruinsPal.stoneDark;
-      }
+    // Paved gate causeway aprons extending cleanly out each fortress's primary gateway(s)
+    const isSouthEntry = campY > 35 && Math.abs(campX) < 12;
+    const isWestEntry = campX < -35 && Math.abs(campY) < 12;
+    const isSwEntry = campX < -18 && campY > 18;
+    const isSeEntry = campX > 18 && campY > 18;
+    const inGateApron =
+      (isSouthEntry && (
+        (rdy < -fortHalf + 0.5 && rdy > -fortHalf - 3.6 && Math.abs(rdx) < 2.55) ||
+        (mood === 'hell' && Math.abs(rdy) < 2.2 && Math.abs(rdx) > fortHalf - 0.5 && Math.abs(rdx) < fortHalf + 2.6)
+      )) ||
+      (isWestEntry && (
+        (rdx > fortHalf - 0.5 && rdx < fortHalf + 3.6 && Math.abs(rdy) < 2.55) ||
+        (rdy < -fortHalf + 0.5 && rdy > -fortHalf - 2.6 && Math.abs(rdx) < 2.2)
+      )) ||
+      (isSwEntry && (
+        (rdy < -fortHalf + 0.5 && rdy > -fortHalf - 3.2 && Math.abs(rdx) < 2.45) ||
+        (rdx > fortHalf - 0.5 && rdx < fortHalf + 3.2 && Math.abs(rdy) < 2.45)
+      )) ||
+      (isSeEntry && (
+        (rdy < -fortHalf + 0.5 && rdy > -fortHalf - 3.2 && Math.abs(rdx) < 2.45) ||
+        (rdx < -fortHalf + 0.5 && rdx > -fortHalf - 3.2 && Math.abs(rdy) < 2.45)
+      ));
 
-      // Inner hearth pad near camp center / campfire
-      if (campDist < 1.65 + (n2 - 0.5) * 0.2) {
-        const hVal = n2 + dither * 0.22;
-        if (mood === 'hell') {
-          if (campDist < 0.72 && hVal > 0.72) return hellPal.runeGlow;
-          return hVal > 0.5 ? hellPal.ruinTile : hellPal.basaltB;
-        }
-        if (mood === 'cavern') {
-          return hVal > 0.55 ? cavPal.slateLight : cavPal.slateB;
-        }
-        if (campDist < 0.75) {
-          if (hVal < 0.32) return hubPal.mortar;
-          return hVal > 0.64 ? hubPal.stoneB : hubPal.stoneDark;
-        }
-        return hVal > 0.55 ? hubPal.stoneB : hubPal.stoneDark;
-      }
-
-      // Biome-specific camp clearing surface
+    if (isFortressBase && (campBox <= fortHalf + 0.35 || inGateApron)) {
+      const gx = Math.floor(wx * 1.15);
+      const gy = Math.floor(wy * 1.15);
+      const fx = ((wx * 1.15) % 1 + 1) % 1;
+      const fy = ((wy * 1.15) % 1 + 1) % 1;
+      const isBorderBand = !inGateApron && campBox >= fortHalf - 0.72;
       const dVal = n1 * 0.42 + n2 * 0.58 + dither * 0.22;
+
       if (mood === 'ruins') {
-        const campStone = sampleRuinsGroundTexel(wx, wy, n1, n2, dither, seed, ruinsPal);
-        return tintAbgr(campStone, 1.08, 1.07, 1.05);
-      }
-      if (mood === 'cavern') {
-        if (dVal > 0.66) return cavPal.slateLight;
-        if (dVal > 0.36) return cavPal.slateA;
-        return cavPal.slateB;
-      }
-      if (mood === 'mire') {
-        if (dVal > 0.64) return mirePal.scab;
-        if (dVal > 0.34) return mirePal.mudLight;
-        return mirePal.mudA;
-      }
-      if (mood === 'hell') {
-        if (dVal > 0.64) return hellPal.ruinTile;
-        if (dVal > 0.34) return hellPal.basaltA;
-        return hellPal.basaltB;
-      }
-      if (mood === 'wilds') {
-        if (campRatio > 0.80 && n2 + dither * 0.22 > 0.64) {
-          return n1 > 0.5 ? wildsPal.moss : wildsPal.grassMid;
+        // Vanguard Stone Keep: mortared ashlar flagstones + octagonal central war-court mosaic
+        if (isBorderBand) {
+          return (fx < 0.1 || fy < 0.1) ? ruinsPal.mortar : (dVal > 0.5 ? ruinsPal.stoneDark : ruinsPal.stoneB);
         }
-        if (fine > 0.965 && dVal < 0.52) return fine > 0.985 ? wildsPal.leafBright : wildsPal.leaf;
-        if (fine > 0.945 && dVal >= 0.52) return wildsPal.stepStone;
-        if (dVal > 0.72) return wildsPal.dirtBright;
-        if (dVal > 0.48) return wildsPal.dirtLight;
-        if (dVal > 0.26) return wildsPal.dirt;
-        return wildsPal.dirtDark;
+        if (campDist < 2.45 && campDist > 2.05) {
+          return (Math.abs(rdx) < 0.35 || Math.abs(rdy) < 0.35) ? hubPal.trimGold : ruinsPal.stoneA;
+        }
+        if (campDist <= 2.05) {
+          const checker = (Math.floor(rdx * 1.4) + Math.floor(rdy * 1.4)) & 1;
+          return checker ? tintAbgr(ruinsPal.stoneA, 1.12, 1.10, 1.04) : tintAbgr(ruinsPal.stoneB, 1.04, 1.03, 1.01);
+        }
+        if (fx < 0.08 || fy < 0.08) return ruinsPal.mortar;
+        const tileTone = hash2i(gx, gy, seed + 19) + dither * 0.18;
+        if (Math.abs(rdy) < 1.9 && rdx > 0) {
+          return tileTone > 0.5 ? tintAbgr(ruinsPal.stoneA, 1.14, 1.12, 1.08) : tintAbgr(ruinsPal.stoneB, 1.08, 1.06, 1.04);
+        }
+        return tileTone > 0.62 ? ruinsPal.stoneA : tileTone > 0.28 ? ruinsPal.stoneB : ruinsPal.stoneDark;
       }
-      // meadow forward camp: sunlit packed earth with scattered stepping pebbles & clover fringe
-      if (campRatio > 0.80 && n2 + dither * 0.22 > 0.68) {
+
+      if (mood === 'cavern') {
+        // Delver's Ironhold: dark fitted dwarven slate blocks + glowing ember/azure grout seams
+        if (isBorderBand) {
+          if ((fx < 0.09 || fy < 0.09) && hash2i(gx, gy, seed + 31) > 0.55) return cavPal.emberMid;
+          return dVal > 0.5 ? cavPal.slateDark : cavPal.slateB;
+        }
+        if (campDist < 2.35 && campDist > 2.0) {
+          return dVal > 0.45 ? cavPal.emberMid : cavPal.slateLight;
+        }
+        if (fx < 0.08 || fy < 0.08) {
+          if ((Math.abs(rdx) < 1.9 && rdy < 0) || (Math.abs(rdy) < 1.9 && rdx < 0)) {
+            return cavPal.slateLight;
+          }
+          return cavPal.slateDark;
+        }
+        const tileTone = hash2i(gx, gy, seed + 47) + dither * 0.16;
+        return tileTone > 0.64
+          ? tintAbgr(cavPal.slateLight, 1.08, 1.10, 1.15)
+          : tileTone > 0.26
+            ? tintAbgr(cavPal.slateB, 1.08, 1.08, 1.12)
+            : cavPal.slateDark;
+      }
+
+      if (mood === 'mire') {
+        // Plagueward Redoubt: raised dry timber-plank boardwalk deck + ward-stone curbing keeping muck out
+        if (isBorderBand) {
+          const wardTick = (Math.floor((wx + wy) * 1.4) & 3) === 0;
+          if (wardTick && dVal > 0.55) return mirePal.scab;
+          return dVal > 0.5 ? hubPal.trimWood : mirePal.mudDark;
+        }
+        // Horizontal wooden planks with crisp nail-seams & staggered end joints
+        const plankRow = Math.floor(wy * 2.4);
+        const plankFy = ((wy * 2.4) % 1 + 1) % 1;
+        const plankShift = (plankRow & 1) * 1.25;
+        const plankFx = (((wx + plankShift) * 0.42) % 1 + 1) % 1;
+        if (plankFy < 0.11 || plankFx < 0.03) return mirePal.mudDark;
+        const woodGrain = hash2i(Math.floor(wx * 0.42 + plankShift), plankRow, seed + 71) + dither * 0.18;
+        if (campDist < 2.2) {
+          // Central ward stone hearth ring on the boardwalk
+          if (campDist > 1.85) return ruinsPal.stoneB;
+          return woodGrain > 0.5 ? ruinsPal.stoneA : ruinsPal.stoneDark;
+        }
+        if (woodGrain > 0.65) return tintAbgr(hubPal.trimWoodHi, 0.88, 0.86, 0.78);
+        if (woodGrain > 0.30) return tintAbgr(hubPal.trimWood, 0.85, 0.84, 0.76);
+        return darkenAbgr(hubPal.trimWood, 0.74);
+      }
+
+      if (mood === 'hell') {
+        // Obsidian War-Citadel: carved dark basalt flagstones + glowing molten-gold ward lines
+        if (isBorderBand) {
+          if (fx < 0.09 || fy < 0.09) return hellPal.runeGlow;
+          return dVal > 0.5 ? hellPal.basaltLight : hellPal.basaltDark;
+        }
+        if (campDist < 2.6 && campDist > 2.25) {
+          return hellPal.runeGlow;
+        }
+        if (campDist <= 2.25) {
+          const checker = (Math.floor(rdx * 1.4) + Math.floor(rdy * 1.4)) & 1;
+          return checker ? hellPal.ruinTile : hellPal.basaltLight;
+        }
+        // Ceremonial North war-avenue runner
+        if (Math.abs(rdx) < 1.85 && rdy < 0) {
+          if (Math.abs(Math.abs(rdx) - 1.72) < 0.14) return hellPal.runeGlow;
+          if (fx < 0.08 || fy < 0.08) return hellPal.basaltDark;
+          return dVal > 0.48 ? hellPal.ruinTile : hellPal.basaltA;
+        }
+        if (fx < 0.08 || fy < 0.08) return hellPal.basaltDark;
+        const bVal = hash2i(gx, gy, seed + 93) + dither * 0.18;
+        return bVal > 0.62 ? hellPal.ruinTile : bVal > 0.28 ? hellPal.basaltA : hellPal.basaltB;
+      }
+
+      // wilds (Thicket Stockade): packed ranger courtyard earth + timber boardwalk cross-lanes & hearth ring
+      if (isBorderBand) {
+        return dVal > 0.52 ? hubPal.trimWoodHi : hubPal.trimWood;
+      }
+      const onCrossWalk = (Math.abs(rdx) < 1.45 && rdy < 0.6) || (Math.abs(rdy) < 1.45 && rdx > -0.6);
+      if (onCrossWalk && campDist > 1.7) {
+        const pRow = Math.abs(rdx) < 1.45 ? ((wy * 2.5) % 1 + 1) % 1 : ((wx * 2.5) % 1 + 1) % 1;
+        if (pRow < 0.14) return wildsPal.dirtDark;
+        return dVal > 0.5 ? hubPal.trimWoodHi : hubPal.trimWood;
+      }
+      if (campDist < 1.85) {
+        return dVal > 0.55 ? hubPal.stoneB : hubPal.stoneDark;
+      }
+      if (fine > 0.955) return wildsPal.stepStone;
+      if (dVal > 0.72) return wildsPal.dirtBright;
+      if (dVal > 0.46) return wildsPal.dirtLight;
+      if (dVal > 0.24) return wildsPal.dirt;
+      return wildsPal.dirtDark;
+    }
+
+    // 2. Meadow Waystation (Map 2): inviting sunlit cobblestone & packed-earth trade courtyard
+    const campRatio = campDist / Math.max(1, campR);
+    if (campRatio <= 1.0 + (n2 - 0.5) * 0.04) {
+      // Cobblestone hearth square + north gate apron
+      const onNorthLane = Math.abs(rdx) < 2.1 && rdy < 1.2 && rdy > -campR;
+      const inHearthPad = Math.hypot(rdx, rdy - 0.4) < 2.25;
+      const dVal = n1 * 0.42 + n2 * 0.58 + dither * 0.22;
+
+      if (campRatio >= 0.90 + (n2 - 0.5) * 0.04 && !onNorthLane) {
+        const stoneVal = n2 + dither * 0.18;
+        return stoneVal > 0.54 ? hubPal.stoneB : hubPal.trimWood;
+      }
+      if (inHearthPad || onNorthLane) {
+        const gx = Math.floor(wx * 1.4);
+        const gy = Math.floor(wy * 1.4);
+        const fx = ((wx * 1.4) % 1 + 1) % 1;
+        const fy = ((wy * 1.4) % 1 + 1) % 1;
+        if (fx < 0.11 || fy < 0.11) return hubPal.mortar;
+        const cVal = hash2i(gx, gy, seed + 61) + dither * 0.18;
+        return cVal > 0.58 ? hubPal.stoneA : cVal > 0.26 ? hubPal.stoneB : hubPal.stoneDark;
+      }
+      if (campRatio > 0.78 && n2 + dither * 0.22 > 0.68) {
         return n1 > 0.5 ? meadowPal.grassLight : meadowPal.grassMid;
       }
-      if (fine > 0.965) return meadowPal.stepStone;
+      if (fine > 0.96) return meadowPal.stepStone;
       if (dVal > 0.72) return meadowPal.dirtBright;
       if (dVal > 0.48) return meadowPal.dirtLight;
       if (dVal > 0.26) return meadowPal.dirt;
@@ -1086,41 +1230,54 @@ function sampleBiomePixel(mood, wx, wy, halfW, halfH, safeRadius, seed, dither, 
 
   if (mood === 'cavern') {
     const pal = BIOME_COLORS.cavern;
+    const baseSlate = sampleCavernGroundTexel(wx, wy, n1, n2, dither, seed, pal);
+
+    // 1. Worn delver ash & packed-gravel trails along windingPaths
     const pathHit = windingPaths && windingPaths.length > 0
       ? getDistanceToPath(windingPaths, wx, wy)
       : null;
-    if (pathHit && pathHit.dist < pathHit.halfWidth + 0.65) {
-      const trailMask = pathHit.normalizedDist + (n2 - 0.5) * 0.38;
-      if (trailMask < 0.82 || (trailMask < 1.05 && dither + (1.05 - trailMask) * 2.2 > 0.34)) {
-        const tVal = n1 * 0.4 + n2 * 0.6 + dither * 0.22;
-        if (tVal > 0.64) return pal.ash;
-        if (tVal > 0.32) return pal.slateLight;
-        return pal.slateA;
+    if (pathHit && pathHit.dist < pathHit.halfWidth + 0.72) {
+      const trailMask = pathHit.normalizedDist + (n2 - 0.5) * 0.34;
+      if (trailMask < 0.80) {
+        if (fine > 0.955 && trailMask > 0.34) {
+          return fine > 0.98 ? pal.ash : pal.slateLight;
+        }
+        const ashCol = tintAbgr(baseSlate, 1.18, 1.17, 1.14);
+        return blendAbgr(ashCol, n2 + dither * 0.2 > 0.52 ? pal.ash : pal.slateLight, 0.32);
+      }
+      if (trailMask < 1.08) {
+        const edgeBlend = Math.max(0, Math.min(1, (1.08 - trailMask) / 0.28));
+        if (edgeBlend + dither * 0.22 > 0.52) {
+          return blendAbgr(baseSlate, pal.slateLight, 0.36);
+        }
+        return darkenAbgr(baseSlate, 0.88);
       }
     }
-    // Jagged cavern floor fissures with glowing ember seams
+
+    // 2. Jagged cavern floor fissures with glowing ember seams & faint scorched stone rim
     const ridge = Math.abs(n1 - 0.5) * 2 + (n2 - 0.5) * 0.18;
-    if (ridge < 0.038 && safeRatio > 0.65) {
+    if (ridge < 0.036 && safeRatio > 0.65) {
       return pal.emberHot;
     }
-    if (ridge < 0.068 && safeRatio > 0.65) {
+    if (ridge < 0.066 && safeRatio > 0.65) {
       return pal.emberMid;
     }
     if (ridge < 0.092) {
       return pal.crack;
     }
-    if (fine > 0.984 && n2 > 0.6) {
-      return n1 > 0.5 ? pal.crystal : pal.crystalDark;
+    if (ridge < 0.128 && safeRatio > 0.65) {
+      return blendAbgr(baseSlate, pal.emberMid, 0.22);
     }
-    if (edgeRatio > 0.78 && n1 + (edgeRatio - 0.78) * 1.7 > 0.88) {
+
+    // 3. Rare subterranean crystal mineral flecks & outer twilight blight hints
+    if (fine > 0.989 && n2 > 0.62) {
+      return n1 > 0.52 ? pal.crystal : pal.crystalDark;
+    }
+    if (edgeRatio > 0.78 && n1 + (edgeRatio - 0.78) * 1.7 + dither * 0.2 > 0.88) {
       return pal.blight;
     }
-    const val = n1 * 0.55 + n2 * 0.45 + dither * 0.24;
-    if (val > 0.74) return pal.ash;
-    if (val > 0.56) return pal.slateLight;
-    if (val > 0.38) return pal.slateA;
-    if (val > 0.2) return pal.slateB;
-    return pal.slateDark;
+
+    return baseSlate;
   }
 
   if (mood === 'mire') {
@@ -1208,6 +1365,655 @@ function sampleBiomePixel(mood, wx, wy, halfW, halfH, safeRadius, seed, dither, 
   return pal.basaltDark;
 }
 
+// --- Biome-Relative Subterranean Cave Den Palettes & 3D Isometric Rock Renderer ---
+
+const CAVE_DEN_PALETTES = Object.freeze({
+  meadow: Object.freeze({
+    floorLight: hexToAbgr('#585046'),
+    floorA: hexToAbgr('#474038'),
+    floorB: hexToAbgr('#39332d'),
+    floorDark: hexToAbgr('#2b2622'),
+    trail: hexToAbgr('#5e5243'),
+    accentA: hexToAbgr('#2f5738'),
+    accentB: hexToAbgr('#44754b'),
+    wallRidge: hexToAbgr('#786f62'),
+    wallLight: hexToAbgr('#5c5449'),
+    wallMid: hexToAbgr('#423c34'),
+    wallDark: hexToAbgr('#28241f'),
+    wallCrevice: hexToAbgr('#151310'),
+    wallVein: hexToAbgr('#3e7346'),
+    wallRoot: hexToAbgr('#66482f'),
+    cutawayRim: hexToAbgr('#4c453c'),
+    bedrockNear: hexToAbgr('#131412'),
+    bedrockVoid: hexToAbgr('#05060a'),
+  }),
+  wilds: Object.freeze({
+    floorLight: hexToAbgr('#454c41'),
+    floorA: hexToAbgr('#363d33'),
+    floorB: hexToAbgr('#2a3028'),
+    floorDark: hexToAbgr('#1f241d'),
+    trail: hexToAbgr('#473f33'),
+    accentA: hexToAbgr('#24543c'),
+    accentB: hexToAbgr('#2dd4bf'),
+    wallRidge: hexToAbgr('#5e6858'),
+    wallLight: hexToAbgr('#454d40'),
+    wallMid: hexToAbgr('#2f362c'),
+    wallDark: hexToAbgr('#1c211a'),
+    wallCrevice: hexToAbgr('#0f130f'),
+    wallVein: hexToAbgr('#317852'),
+    wallRoot: hexToAbgr('#634329'),
+    cutawayRim: hexToAbgr('#3d4739'),
+    bedrockNear: hexToAbgr('#0e1410'),
+    bedrockVoid: hexToAbgr('#05060a'),
+  }),
+  ruins: Object.freeze({
+    floorLight: hexToAbgr('#5c554e'),
+    floorA: hexToAbgr('#49433e'),
+    floorB: hexToAbgr('#3a3533'),
+    floorDark: hexToAbgr('#292526'),
+    trail: hexToAbgr('#574f45'),
+    accentA: hexToAbgr('#6e558c'),
+    accentB: hexToAbgr('#a78bfa'),
+    wallRidge: hexToAbgr('#807568'),
+    wallLight: hexToAbgr('#61584f'),
+    wallMid: hexToAbgr('#443e3a'),
+    wallDark: hexToAbgr('#292526'),
+    wallCrevice: hexToAbgr('#141216'),
+    wallVein: hexToAbgr('#8b6bb8'),
+    wallRoot: hexToAbgr('#947448'),
+    cutawayRim: hexToAbgr('#544c44'),
+    bedrockNear: hexToAbgr('#121017'),
+    bedrockVoid: hexToAbgr('#05060a'),
+  }),
+  cavern: Object.freeze({
+    floorLight: hexToAbgr('#4c576b'),
+    floorA: hexToAbgr('#3b4456'),
+    floorB: hexToAbgr('#2d3545'),
+    floorDark: hexToAbgr('#1f2533'),
+    trail: hexToAbgr('#455166'),
+    accentA: hexToAbgr('#1d6fa3'),
+    accentB: hexToAbgr('#7dd3fc'),
+    wallRidge: hexToAbgr('#697c99'),
+    wallLight: hexToAbgr('#4b5c78'),
+    wallMid: hexToAbgr('#323f57'),
+    wallDark: hexToAbgr('#1e2638'),
+    wallCrevice: hexToAbgr('#0f1420'),
+    wallVein: hexToAbgr('#38bdf8'),
+    wallRoot: hexToAbgr('#93c5fd'),
+    cutawayRim: hexToAbgr('#415069'),
+    bedrockNear: hexToAbgr('#0d121f'),
+    bedrockVoid: hexToAbgr('#05060a'),
+  }),
+  mire: Object.freeze({
+    floorLight: hexToAbgr('#444e39'),
+    floorA: hexToAbgr('#343d2c'),
+    floorB: hexToAbgr('#272e21'),
+    floorDark: hexToAbgr('#1b2117'),
+    trail: hexToAbgr('#3d4230'),
+    accentA: hexToAbgr('#4d7c0f'),
+    accentB: hexToAbgr('#a3e635'),
+    wallRidge: hexToAbgr('#5f6d4d'),
+    wallLight: hexToAbgr('#455237'),
+    wallMid: hexToAbgr('#2f3825'),
+    wallDark: hexToAbgr('#1c2216'),
+    wallCrevice: hexToAbgr('#0e120b'),
+    wallVein: hexToAbgr('#84cc16'),
+    wallRoot: hexToAbgr('#4c5c2a'),
+    cutawayRim: hexToAbgr('#3c4730'),
+    bedrockNear: hexToAbgr('#0e140b'),
+    bedrockVoid: hexToAbgr('#05060a'),
+  }),
+  hell: Object.freeze({
+    floorLight: hexToAbgr('#4a3736'),
+    floorA: hexToAbgr('#382829'),
+    floorB: hexToAbgr('#291d1f'),
+    floorDark: hexToAbgr('#1c1315'),
+    trail: hexToAbgr('#422e2b'),
+    accentA: hexToAbgr('#dc2626'),
+    accentB: hexToAbgr('#fb923c'),
+    wallRidge: hexToAbgr('#6e4a44'),
+    wallLight: hexToAbgr('#523532'),
+    wallMid: hexToAbgr('#382322'),
+    wallDark: hexToAbgr('#211415'),
+    wallCrevice: hexToAbgr('#11090a'),
+    wallVein: hexToAbgr('#f97316'),
+    wallRoot: hexToAbgr('#ef4444'),
+    cutawayRim: hexToAbgr('#472c2a'),
+    bedrockNear: hexToAbgr('#170b0c'),
+    bedrockVoid: hexToAbgr('#05060a'),
+  }),
+});
+
+function sampleCaveDenPixel(caveLayout, caveTheme, wx, wy, seed, dither) {
+  const theme = CAVE_DEN_PALETTES[caveTheme] ? caveTheme : 'meadow';
+  const cp = CAVE_DEN_PALETTES[theme];
+  const sd = sampleCaveSignedDist(caveLayout, wx, wy);
+
+  // Fast skip for deep subterranean void far outside any carved cavern
+  if (sd > 4.2) {
+    return cp.bedrockVoid;
+  }
+
+  const n1 = fbm2D(wx * 0.24, wy * 0.24, seed + 19);
+  const n2 = valueNoise2D(wx * 0.78, wy * 0.78, seed + 131);
+
+  // --- WALKABLE SUBTERRANEAN CAVE FLOOR (sd <= 0) ---
+  if (sd <= 0) {
+    let col;
+    if (theme === 'cavern') {
+      const cavPal = BIOME_COLORS.cavern;
+      col = darkenAbgr(sampleCavernGroundTexel(wx, wy, n1, n2, dither, seed, cavPal), 0.88);
+      if (n2 > 0.84 && n1 > 0.52) {
+        col = blendAbgr(col, cp.accentB, 0.55);
+      }
+    } else if (theme === 'ruins') {
+      // Subterranean catacomb flagstones with hairline cracks and faint arcane veins
+      col = sampleOrganicFlagstone(wx, wy, 1.08, 1.12, seed + 41, n2, dither, cp, {
+        stoneLight: cp.floorLight,
+        stoneA: cp.floorA,
+        stoneB: cp.floorB,
+        stoneDark: cp.floorDark,
+        mortar: cp.wallCrevice,
+        seamWidth: 0.068,
+        emberColor: n1 > 0.64 ? cp.accentA : null,
+      });
+    } else if (theme === 'hell') {
+      // Scorched volcanic cave floor with hairline molten fissures
+      const crackN = Math.abs(fbm2D(wx * 0.52, wy * 0.52, seed + 211) - 0.5);
+      if (crackN < 0.022 && sd < -0.55) {
+        col = crackN < 0.009 ? cp.accentB : cp.accentA;
+      } else {
+        const v = n1 * 0.58 + n2 * 0.42 + dither * 0.22;
+        col = v > 0.68 ? cp.floorLight : v > 0.46 ? cp.floorA : v > 0.24 ? cp.floorB : cp.floorDark;
+      }
+    } else {
+      // Organic underground stone/earth floor (meadow grotto, wilds burrow, mire sinkhole)
+      const v = n1 * 0.56 + n2 * 0.44 + dither * 0.22;
+      col = v > 0.68 ? cp.floorLight : v > 0.45 ? cp.floorA : v > 0.23 ? cp.floorB : cp.floorDark;
+
+      // Worn trodden tunnel centerline path deep inside the cavern
+      if (sd < -2.35 && n1 + dither * 0.16 > 0.46) {
+        col = blendAbgr(col, cp.trail, 0.42);
+      }
+
+      // Biome subterranean floor patches (damp moss / spore beds / mire puddles)
+      const patchN = fbm2D(wx * 0.34, wy * 0.34, seed + 317);
+      if (patchN + dither * 0.14 > 0.64) {
+        col = blendAbgr(col, cp.accentA, theme === 'mire' ? 0.62 : 0.48);
+        if ((theme === 'wilds' || theme === 'mire') && n2 > 0.82) {
+          col = blendAbgr(col, cp.accentB, 0.55);
+        }
+      }
+    }
+
+    // Crisp wall-base contact ambient occlusion & shadow crevice
+    if (sd > -1.45) {
+      if (sd > -0.18) {
+        return cp.wallCrevice;
+      }
+      const aoT = (sd + 1.45) / 1.27; // 0 at -1.45m, 1 at -0.18m
+      const aoFactor = 1 - aoT * aoT * 0.46;
+      col = darkenAbgr(col, aoFactor);
+    }
+    return col;
+  }
+
+  // --- SOLID SUBTERRANEAN ROCK WALLS & 3D ISOMETRIC CLIFF FACES (sd > 0) ---
+  // In isometric projection, (+1, +1) in world space moves straight DOWN on screen.
+  // If walkable floor lies below us on screen, we are looking at a tall 3D north-facing cavern cliff wall!
+  const sdBelowFar = sampleCaveSignedDist(caveLayout, wx + 1.75, wy + 1.75);
+  const sdBelowMid = sampleCaveSignedDist(caveLayout, wx + 0.88, wy + 0.88);
+  const isNorthCliffFace = sd <= 2.35 && (sdBelowFar <= 0.05 || sdBelowMid <= 0.05);
+
+  if (isNorthCliffFace) {
+    // Normalized height up the cliff wall (0 = base meeting floor, 1 = rocky top crest)
+    const wallSpan = Math.max(0.65, sd - Math.min(sdBelowFar, 0));
+    const elevRaw = Math.max(0, Math.min(1, sd / Math.min(2.2, wallSpan * 1.15)));
+    // Vertical cliff striations aligned along isometric screen-X (wx - wy)
+    const scrU = wx - wy;
+    const scrV = wx + wy;
+    const vertCrack = valueNoise2D(scrU * 1.85, scrV * 0.45, seed + 409);
+    const strata = Math.sin(elevRaw * 11.5 + n1 * 4.2) * 0.5 + 0.5;
+
+    // Dark floor-contact seam at base of cliff
+    if (elevRaw < 0.10) {
+      if (theme === 'hell' && vertCrack > 0.62) return cp.wallVein;
+      return cp.wallCrevice;
+    }
+
+    // Crisp chiseled top cliff rim / cutaway crest
+    if (elevRaw > 0.82 + (n2 - 0.5) * 0.10) {
+      if (elevRaw > 0.94) return cp.wallCrevice;
+      return dither + n2 * 0.5 > 0.25 ? cp.wallRidge : cp.wallLight;
+    }
+
+    // Stratified rocky cliff body
+    let wallCol;
+    if (theme === 'ruins') {
+      // Ancient hewn stone courses along the catacomb cliff face
+      const brickRow = Math.floor(elevRaw * 5.0);
+      const brickCol = Math.floor(scrU * 0.95 + (brickRow & 1) * 0.5);
+      const rowFrac = (elevRaw * 5.0) - brickRow;
+      const colFrac = (scrU * 0.95 + (brickRow & 1) * 0.5) - brickCol;
+      if (rowFrac < 0.12 || colFrac < 0.08) {
+        wallCol = cp.wallCrevice;
+      } else {
+        const bh = hash2i(brickCol, brickRow, seed + 521);
+        wallCol = bh > 0.66 ? cp.wallLight : bh > 0.30 ? cp.wallMid : cp.wallDark;
+      }
+      if (vertCrack > 0.82 && elevRaw > 0.28 && elevRaw < 0.72) {
+        wallCol = blendAbgr(wallCol, cp.wallVein, 0.52);
+      }
+    } else {
+      const shade = strata * 0.45 + vertCrack * 0.38 + elevRaw * 0.32 + dither * 0.18;
+      if (vertCrack < 0.16) wallCol = cp.wallCrevice;
+      else if (shade > 0.78) wallCol = cp.wallLight;
+      else if (shade > 0.48) wallCol = cp.wallMid;
+      else wallCol = cp.wallDark;
+
+      // Biome cliff veins / hanging moss / roots / glacial crystal / molten lava
+      const veinN = valueNoise2D(scrU * 1.15, scrV * 0.95, seed + 613);
+      if ((theme === 'meadow' || theme === 'wilds') && elevRaw > 0.42 && veinN > 0.62) {
+        wallCol = blendAbgr(wallCol, veinN > 0.77 ? cp.wallRoot : cp.wallVein, 0.72);
+      } else if (theme === 'cavern' && veinN > 0.74) {
+        wallCol = blendAbgr(wallCol, veinN > 0.86 ? cp.wallRoot : cp.wallVein, 0.78);
+      } else if (theme === 'mire' && veinN > 0.68) {
+        wallCol = blendAbgr(wallCol, cp.wallVein, 0.65);
+      } else if (theme === 'hell' && elevRaw < 0.52 && veinN > 0.72) {
+        wallCol = blendAbgr(wallCol, veinN > 0.84 ? cp.wallVein : cp.wallRoot, 0.82);
+      }
+    }
+    return wallCol;
+  }
+
+  // --- FOREGROUND / SOUTH CUTAWAY RIM (sd <= 0.95) ---
+  if (sd <= 0.95) {
+    if (sd <= 0.16) return cp.wallCrevice;
+    if (sd <= 0.58) {
+      const v = n2 + dither * 0.25;
+      return v > 0.52 ? cp.cutawayRim : cp.wallDark;
+    }
+    const fade = (sd - 0.58) / 0.37;
+    return blendAbgr(cp.wallDark, cp.bedrockNear, fade);
+  }
+
+  // --- DEEP SOLID SUBTERRANEAN BEDROCK CUTAWAY (sd > 0.95) ---
+  const tVoid = Math.max(0, Math.min(1, (sd - 0.95) / 2.6));
+  const subtleStrata = n1 * 0.5 + n2 * 0.5 + dither * 0.2;
+  const nearCol = subtleStrata > 0.58 ? cp.bedrockNear : cp.wallCrevice;
+  return blendAbgr(nearCol, cp.bedrockVoid, tVoid);
+}
+
+// ---------------------------------------------------------------------------
+// Organic Overworld Terrain Boundary Palettes & 3D Isometric Cliff/Chasm Art
+// ---------------------------------------------------------------------------
+
+const OVERWORLD_EDGE_PALETTES = Object.freeze({
+  hub: Object.freeze({
+    curbLight: hexToAbgr('#ede3cc'),
+    curbMid: hexToAbgr('#cfc0a3'),
+    wallLight: hexToAbgr('#b8a88e'),
+    wallMid: hexToAbgr('#918068'),
+    wallDark: hexToAbgr('#685a47'),
+    crevice: hexToAbgr('#3b3227'),
+    accentA: hexToAbgr('#4e7d42'),
+    accentB: hexToAbgr('#385e32'),
+    abyssNear: hexToAbgr('#223828'),
+    abyssMid: hexToAbgr('#172622'),
+    abyssDeep: hexToAbgr('#101920'),
+  }),
+  meadow: Object.freeze({
+    crestLight: hexToAbgr('#6da34e'),
+    crestMid: hexToAbgr('#4e823c'),
+    wallLight: hexToAbgr('#9e8e75'),
+    wallMid: hexToAbgr('#7d6e58'),
+    wallDark: hexToAbgr('#594d3d'),
+    crevice: hexToAbgr('#2d271e'),
+    vein: hexToAbgr('#4b7d39'),
+    root: hexToAbgr('#6b5239'),
+    cutawayRim: hexToAbgr('#3c5c2f'),
+    canopyLight: hexToAbgr('#2d5229'),
+    canopyMid: hexToAbgr('#1e3b1e'),
+    canopyDeep: hexToAbgr('#122015'),
+  }),
+  wilds: Object.freeze({
+    crestLight: hexToAbgr('#3c6e3b'),
+    crestMid: hexToAbgr('#294f2b'),
+    wallLight: hexToAbgr('#6e624e'),
+    wallMid: hexToAbgr('#504738'),
+    wallDark: hexToAbgr('#352f25'),
+    crevice: hexToAbgr('#171410'),
+    vein: hexToAbgr('#3b7340'),
+    root: hexToAbgr('#63442a'),
+    cutawayRim: hexToAbgr('#263f26'),
+    canopyLight: hexToAbgr('#214024'),
+    canopyMid: hexToAbgr('#162c19'),
+    canopyDeep: hexToAbgr('#0d1711'),
+  }),
+  ruins: Object.freeze({
+    curbLight: hexToAbgr('#9a92ab'),
+    curbMid: hexToAbgr('#777087'),
+    wallLight: hexToAbgr('#7f7891'),
+    wallMid: hexToAbgr('#5c566b'),
+    wallDark: hexToAbgr('#3d384a'),
+    crevice: hexToAbgr('#1f1c29'),
+    accentA: hexToAbgr('#48735d'),
+    accentB: hexToAbgr('#7c5cd6'),
+    abyssNear: hexToAbgr('#1c1e2e'),
+    abyssMid: hexToAbgr('#131524'),
+    abyssDeep: hexToAbgr('#0c0e18'),
+  }),
+  cavern: Object.freeze({
+    crestLight: hexToAbgr('#767b94'),
+    crestMid: hexToAbgr('#585c73'),
+    wallLight: hexToAbgr('#616680'),
+    wallMid: hexToAbgr('#42465c'),
+    wallDark: hexToAbgr('#282b3b'),
+    crevice: hexToAbgr('#11131d'),
+    vein: hexToAbgr('#38bdf8'),
+    root: hexToAbgr('#7dd3fc'),
+    cutawayRim: hexToAbgr('#35384a'),
+    canopyLight: hexToAbgr('#1d202e'),
+    canopyMid: hexToAbgr('#131521'),
+    canopyDeep: hexToAbgr('#0b0d14'),
+  }),
+  mire: Object.freeze({
+    curbLight: hexToAbgr('#543f39'),
+    curbMid: hexToAbgr('#3d2c28'),
+    wallLight: hexToAbgr('#4a3731'),
+    wallMid: hexToAbgr('#342622'),
+    wallDark: hexToAbgr('#221816'),
+    crevice: hexToAbgr('#120c0c'),
+    accentA: hexToAbgr('#65a30d'),
+    accentB: hexToAbgr('#a3e635'),
+    abyssNear: hexToAbgr('#27471d'),
+    abyssMid: hexToAbgr('#1a3016'),
+    abyssDeep: hexToAbgr('#101d0e'),
+  }),
+  hell: Object.freeze({
+    curbLight: hexToAbgr('#7a3732'),
+    curbMid: hexToAbgr('#522224'),
+    wallLight: hexToAbgr('#592929'),
+    wallMid: hexToAbgr('#3b191c'),
+    wallDark: hexToAbgr('#230e11'),
+    crevice: hexToAbgr('#120608'),
+    accentA: hexToAbgr('#f97316'),
+    accentB: hexToAbgr('#facc15'),
+    abyssNear: hexToAbgr('#dc2626'),
+    abyssMid: hexToAbgr('#991b1b'),
+    abyssDeep: hexToAbgr('#450a0a'),
+  }),
+});
+
+/**
+ * Renders the impassable chasm/liquid/canopy/bedrock expanse far outside walkable overworld land.
+ */
+function sampleOverworldExpansePixel(theme, ep, wx, wy, sd, n1, n2, seed, dither) {
+  if (theme === 'hell') {
+    // Glowing molten volcanic lava lake with swirling convection magma veins & cooled basalt crust
+    const flow = fbm2D(wx * 0.16, wy * 0.16, seed + 701);
+    const vein = Math.abs(fbm2D(wx * 0.34, wy * 0.34, seed + 733) - 0.5);
+    const shoreHeat = sd < 3.6 ? (1 - sd / 3.6) * 0.22 : 0;
+    if (vein < 0.036 + shoreHeat * 0.04) {
+      return vein < 0.014 ? ep.accentB : ep.accentA;
+    }
+    const v = flow * 0.62 + n2 * 0.38 + shoreHeat + dither * 0.20;
+    if (v > 0.78) return ep.accentA;
+    if (v > 0.56) return ep.abyssNear;
+    if (v > 0.34) return ep.abyssMid;
+    return ep.abyssDeep;
+  }
+
+  if (theme === 'mire') {
+    // Deep bubbling toxic bog sludge pools with sickly lime spore ripples
+    const swirl = fbm2D(wx * 0.22, wy * 0.22, seed + 809);
+    const ripple = Math.abs(fbm2D(wx * 0.48, wy * 0.48, seed + 827) - 0.5);
+    if (ripple < 0.024 && swirl > 0.46) {
+      return ripple < 0.009 && n2 > 0.68 ? ep.accentB : ep.accentA;
+    }
+    const v = swirl * 0.65 + n2 * 0.35 + dither * 0.18;
+    if (v > 0.72) return ep.abyssNear;
+    if (v > 0.42) return ep.abyssMid;
+    return ep.abyssDeep;
+  }
+
+  if (theme === 'ruins') {
+    // Deep sunken flooded temple chasm with subtle water sheen and submerged stones
+    const waterN = fbm2D(wx * 0.24, wy * 0.24, seed + 863);
+    const ripple = Math.sin((wx - wy) * 1.4 + waterN * 5.0);
+    const v = waterN * 0.65 + n2 * 0.35 + dither * 0.18;
+    if (ripple > 0.86 && waterN > 0.52) return blendAbgr(ep.abyssNear, ep.wallDark, 0.35);
+    if (v > 0.64) return ep.abyssNear;
+    if (v > 0.35) return ep.abyssMid;
+    return ep.abyssDeep;
+  }
+
+  if (theme === 'hub') {
+    // Shadowed grassy valley moat & ravine forest below Prontera Citadel
+    const canopy = fbm2D(wx * 0.26, wy * 0.26, seed + 907);
+    const crown = valueNoise2D(wx * 0.62, wy * 0.62, seed + 919);
+    const v = canopy * 0.55 + crown * 0.45 + dither * 0.20;
+    if (sd < 5.5 && v > 0.62) return ep.accentB;
+    if (v > 0.60) return ep.abyssNear;
+    if (v > 0.35) return ep.abyssMid;
+    return ep.abyssDeep;
+  }
+
+  if (theme === 'meadow' || theme === 'wilds') {
+    // Dense impenetrable pine/woodland ridge canopy above the valley/ravine cliffs
+    const crownA = fbm2D(wx * 0.28, wy * 0.28, seed + 941);
+    const crownB = valueNoise2D(wx * 0.72, wy * 0.72, seed + 953);
+    const v = crownA * 0.58 + crownB * 0.42 + dither * 0.22;
+    const tDepth = Math.min(1, Math.max(0, (sd - 1.2) / 5.5));
+    const base = v > 0.64 ? ep.canopyLight : v > 0.38 ? ep.canopyMid : ep.canopyDeep;
+    return blendAbgr(base, ep.canopyDeep, tDepth * 0.45);
+  }
+
+  // Cavern deep subterranean bedrock
+  const tDepth = Math.min(1, Math.max(0, (sd - 1.0) / 3.8));
+  const v = n1 * 0.5 + n2 * 0.5 + dither * 0.2;
+  const base = v > 0.58 ? ep.canopyLight : ep.canopyMid;
+  return blendAbgr(base, ep.canopyDeep, tDepth);
+}
+
+/**
+ * Samples a single pixel of an organic overworld map, combining full biome ground
+ * rendering inside walkable space (sd <= 0) with biome-specific 3D isometric cliffs,
+ * fortress ramparts, ravine walls, sunken temple drop-offs, toxic bogs, and lava lakes.
+ */
+function sampleOverworldTerrainPixel(
+  chunkTerrain,
+  theme,
+  mood,
+  wx,
+  wy,
+  halfW,
+  halfH,
+  safeRadius,
+  seed,
+  dither,
+  safeZone,
+  primaryMood,
+  secondaryMood,
+  windingPaths
+) {
+  const ep = OVERWORLD_EDGE_PALETTES[theme] || OVERWORLD_EDGE_PALETTES.meadow;
+  const sd = sampleTerrainSignedDist(chunkTerrain, wx, wy);
+
+  // Fast path: deep outside any walkable landmass (skip cliff ray-checks)
+  if (sd > 5.0) {
+    const n1 = fbm2D(wx * 0.20, wy * 0.20, seed + 19);
+    const n2 = valueNoise2D(wx * 0.68, wy * 0.68, seed + 131);
+    return sampleOverworldExpansePixel(theme, ep, wx, wy, sd, n1, n2, seed, dither);
+  }
+
+  // --- WALKABLE OVERWORLD GROUND (sd <= 0) ---
+  if (sd <= 0) {
+    let col = sampleBiomePixel(
+      mood,
+      wx,
+      wy,
+      halfW,
+      halfH,
+      safeRadius,
+      seed,
+      dither,
+      safeZone,
+      primaryMood,
+      secondaryMood,
+      windingPaths
+    );
+
+    if (sd > -1.85) {
+      if (chunkTerrain.edgeStyle === 'cliff') {
+        // Raised cliff wall contact shadow & dark rock seam
+        if (sd > -0.20) return ep.crevice;
+        const aoT = (sd + 1.85) / 1.65;
+        col = darkenAbgr(col, 1 - aoT * aoT * 0.42);
+      } else if (theme === 'hub' || theme === 'ruins') {
+        // Chiseled stone citadel / temple parapet curb right along the drop-off edge
+        if (sd > -0.18) return ep.crevice;
+        if (sd > -0.68) {
+          const nEdge = valueNoise2D(wx * 1.1, wy * 1.1, seed + 223);
+          return nEdge + dither * 0.25 > 0.48 ? ep.curbLight : ep.curbMid;
+        }
+        const bevelT = (sd + 1.35) / 0.67;
+        if (bevelT > 0) col = blendAbgr(col, ep.curbMid, bevelT * 0.35);
+      } else if (theme === 'mire') {
+        // Wet darkened peat shoreline dipping into the toxic bog
+        if (sd > -0.22) return ep.crevice;
+        const wetT = (sd + 1.65) / 1.43;
+        if (wetT > 0) col = blendAbgr(col, ep.curbMid, wetT * 0.58);
+      } else if (theme === 'hell') {
+        // Scorched obsidian caldera rim catching warm lava underglow
+        if (sd > -0.22) return ep.crevice;
+        if (sd > -0.78) {
+          const heatN = valueNoise2D(wx * 1.2, wy * 1.2, seed + 257);
+          return heatN + dither * 0.24 > 0.62 ? ep.curbLight : ep.curbMid;
+        }
+      }
+    }
+    return col;
+  }
+
+  // --- IMPASSABLE BOUNDARY WALLS & 3D ISOMETRIC CLIFF / DROP-OFF FACES (sd > 0) ---
+  const n1 = fbm2D(wx * 0.22, wy * 0.22, seed + 19);
+  const n2 = valueNoise2D(wx * 0.72, wy * 0.72, seed + 131);
+  const scrU = wx - wy;
+  const scrV = wx + wy;
+
+  if (chunkTerrain.edgeStyle === 'cliff') {
+    // Raised cliffs/walls rising UP around walkable basins (meadow, wilds, cavern)
+    const sdBelowFar = sampleTerrainSignedDist(chunkTerrain, wx + 2.0, wy + 2.0);
+    const sdBelowMid = sampleTerrainSignedDist(chunkTerrain, wx + 1.0, wy + 1.0);
+    const isNorthCliffFace = sd <= 2.65 && (sdBelowFar <= 0.08 || sdBelowMid <= 0.08);
+
+    if (isNorthCliffFace) {
+      const wallSpan = Math.max(0.75, sd - Math.min(sdBelowFar, 0));
+      const elevRaw = Math.max(0, Math.min(1, sd / Math.min(2.5, wallSpan * 1.15)));
+      const vertCrack = valueNoise2D(scrU * 1.55, scrV * 0.42, seed + 409);
+      const strata = Math.sin(elevRaw * 10.5 + n1 * 4.0) * 0.5 + 0.5;
+
+      if (elevRaw < 0.09) return ep.crevice;
+
+      // Lush grassy / canopy / chiseled upper ridge crest
+      if (elevRaw > 0.76 + (n2 - 0.5) * 0.12) {
+        if (elevRaw > 0.94) return ep.crevice;
+        return dither + n2 * 0.5 > 0.35 ? ep.crestLight : ep.crestMid;
+      }
+
+      const shade = strata * 0.44 + vertCrack * 0.38 + elevRaw * 0.30 + dither * 0.18;
+      let wallCol;
+      if (vertCrack < 0.15) wallCol = ep.crevice;
+      else if (shade > 0.78) wallCol = ep.wallLight;
+      else if (shade > 0.47) wallCol = ep.wallMid;
+      else wallCol = ep.wallDark;
+
+      const veinN = valueNoise2D(scrU * 1.05, scrV * 0.85, seed + 613);
+      if ((theme === 'meadow' || theme === 'wilds') && elevRaw > 0.38 && veinN > 0.60) {
+        wallCol = blendAbgr(wallCol, veinN > 0.76 ? ep.root : ep.vein, 0.74);
+      } else if (theme === 'cavern' && veinN > 0.73) {
+        wallCol = blendAbgr(wallCol, veinN > 0.86 ? ep.root : ep.vein, 0.80);
+      }
+      return wallCol;
+    }
+
+    // Foreground cutaway cliff lip (south side of walkable basin)
+    if (sd <= 1.05) {
+      if (sd <= 0.18) return ep.crevice;
+      if (sd <= 0.62) return n2 + dither * 0.25 > 0.48 ? ep.cutawayRim : ep.wallDark;
+      const fade = (sd - 0.62) / 0.43;
+      return blendAbgr(ep.wallDark, ep.canopyMid, fade);
+    }
+
+    return sampleOverworldExpansePixel(theme, ep, wx, wy, sd, n1, n2, seed, dither);
+  }
+
+  // --- DROP-OFF PLATEAU SKIRTS (hub, ruins, mire, hell) ---
+  // Walkable land sits ABOVE us on screen -> render 3D south-facing masonry/cliff drop-off skirt!
+  const sdAboveFar = sampleTerrainSignedDist(chunkTerrain, wx - 1.9, wy - 1.9);
+  const sdAboveMid = sampleTerrainSignedDist(chunkTerrain, wx - 0.95, wy - 0.95);
+  const isSouthDropoff = sd <= 2.55 && (sdAboveFar <= 0.08 || sdAboveMid <= 0.08);
+
+  if (isSouthDropoff) {
+    const skirtSpan = Math.max(0.7, sd - Math.min(sdAboveFar, 0));
+    // dropT = 0 right at the walkable top lip, 1 at the bottom meeting chasm/lava/bog
+    const dropT = Math.max(0, Math.min(1, sd / Math.min(2.4, skirtSpan * 1.15)));
+    const vertCrack = valueNoise2D(scrU * 1.5, scrV * 0.45, seed + 433);
+
+    if (dropT < 0.09) return ep.crevice;
+
+    if (theme === 'hub' || theme === 'ruins') {
+      // Hewn ashlar fortress battlements / ancient temple retaining wall blocks
+      const brickRow = Math.floor(dropT * 4.5);
+      const brickCol = Math.floor(scrU * 0.72 + (brickRow & 1) * 0.5);
+      const rowFrac = dropT * 4.5 - brickRow;
+      const colFrac = scrU * 0.72 + (brickRow & 1) * 0.5 - brickCol;
+      if (rowFrac < 0.13 || colFrac < 0.08) {
+        return ep.crevice;
+      }
+      const bh = hash2i(brickCol, brickRow, seed + 547);
+      let wallCol = bh > 0.66 ? ep.wallLight : bh > 0.30 ? ep.wallMid : ep.wallDark;
+      if (dropT > 0.75) wallCol = darkenAbgr(wallCol, 0.78);
+      if (theme === 'ruins' && vertCrack > 0.76) {
+        wallCol = blendAbgr(wallCol, ep.accentA, 0.55);
+      } else if (theme === 'hub' && dropT > 0.72 && n2 > 0.55) {
+        wallCol = blendAbgr(wallCol, ep.accentA, 0.48);
+      }
+      return wallCol;
+    }
+
+    if (theme === 'hell') {
+      // Jagged basalt cliff face illuminated from below by molten lava reflection
+      const strata = Math.sin(dropT * 9.5 + n1 * 4.0) * 0.5 + 0.5;
+      const shade = strata * 0.45 + vertCrack * 0.40 + (1 - dropT) * 0.25 + dither * 0.18;
+      let wallCol = vertCrack < 0.16 ? ep.crevice : shade > 0.72 ? ep.wallLight : shade > 0.42 ? ep.wallMid : ep.wallDark;
+      if (dropT > 0.68) {
+        const glowT = (dropT - 0.68) / 0.32;
+        wallCol = blendAbgr(wallCol, ep.abyssNear, glowT * 0.52);
+      }
+      return wallCol;
+    }
+
+    // Mire steep wet peat & root embankment plunging into toxic bog
+    const shade = n1 * 0.45 + vertCrack * 0.38 + (1 - dropT) * 0.25 + dither * 0.18;
+    let bankCol = vertCrack < 0.16 ? ep.crevice : shade > 0.68 ? ep.wallLight : shade > 0.40 ? ep.wallMid : ep.wallDark;
+    if (dropT > 0.72) {
+      bankCol = blendAbgr(bankCol, ep.abyssNear, ((dropT - 0.72) / 0.28) * 0.55);
+    }
+    return bankCol;
+  }
+
+  // Crisp shadowed rim along north/side edges of elevated plateaus
+  if (sd <= 0.62) {
+    if (sd <= 0.18) return ep.crevice;
+    const baseExpanse = sampleOverworldExpansePixel(theme, ep, wx, wy, sd, n1, n2, seed, dither);
+    return blendAbgr(ep.wallDark, baseExpanse, (sd - 0.18) / 0.44);
+  }
+
+  return sampleOverworldExpansePixel(theme, ep, wx, wy, sd, n1, n2, seed, dither);
+}
+
 
 
 /**
@@ -1269,7 +2075,11 @@ export function getBakedChunkGround(zone, cx, cy, tileW = TILE_W, tileH = TILE_H
   const pMood = zone?.primaryMood || '';
   const sMood = zone?.secondaryMood || '';
   const wpCount = zone?.windingPaths?.length ?? 0;
-  const cacheKey = `${zoneId}:${seedNum}:${cx},${cy}:${halfW}:${halfH}:${tileW}:${tileH}:${szKey}:${pMood}:${sMood}:wp:${wpCount}`;
+  const caveTag = zone?.caveLayout ? `:cave:${zone?.caveTheme || zone?.mood || 'meadow'}` : '';
+  const terrainTag = !zone?.caveLayout && zone?.terrainLayout
+    ? `:terr:${zone.terrainLayout.archetype || ''}:${zone.terrainTheme || zone.terrainLayout.theme || mood || ''}`
+    : '';
+  const cacheKey = `${zoneId}:${seedNum}:${cx},${cy}:${halfW}:${halfH}:${tileW}:${tileH}:${szKey}:${pMood}:${sMood}:wp:${wpCount}${caveTag}${terrainTag}`;
 
   if (groundCache.has(cacheKey)) {
     const cached = groundCache.get(cacheKey);
@@ -1326,6 +2136,17 @@ export function getBakedChunkGround(zone, cx, cy, tileW = TILE_W, tileH = TILE_H
       clampedMinY,
       clampedMaxY
     );
+    const chunkTerrain = !zone?.caveLayout && zone?.terrainLayout
+      ? filterTerrainLayoutForBounds(
+          zone.terrainLayout,
+          clampedMinX,
+          clampedMaxX,
+          clampedMinY,
+          clampedMaxY,
+          14
+        )
+      : null;
+    const terrainTheme = zone?.terrainTheme || chunkTerrain?.theme || (mood === 'endless' ? (zone?.primaryMood || 'hell') : mood);
 
     const imgData = ctx.createImageData(width, height);
     const buf32 = new Uint32Array(imgData.data.buffer);
@@ -1349,20 +2170,46 @@ export function getBakedChunkGround(zone, cx, cy, tileW = TILE_W, tileH = TILE_H
 
         const bx = (px >> 1) & 3;
         const dither = BAYER_4X4[(by << 2) | bx];
-        const abgr = sampleBiomePixel(
-          mood,
-          wx,
-          wy,
-          halfW,
-          halfH,
-          safeRadius,
-          noiseSeed,
-          dither,
-          safeZone,
-          zone?.primaryMood || null,
-          zone?.secondaryMood || null,
-          chunkWindingPaths
-        );
+        const abgr = zone?.caveLayout
+          ? sampleCaveDenPixel(
+              zone.caveLayout,
+              zone.caveTheme || mood,
+              wx,
+              wy,
+              noiseSeed,
+              dither
+            )
+          : chunkTerrain
+            ? sampleOverworldTerrainPixel(
+                chunkTerrain,
+                terrainTheme,
+                mood,
+                wx,
+                wy,
+                halfW,
+                halfH,
+                safeRadius,
+                noiseSeed,
+                dither,
+                safeZone,
+                zone?.primaryMood || null,
+                zone?.secondaryMood || null,
+                chunkWindingPaths
+              )
+            : sampleBiomePixel(
+                mood,
+                wx,
+                wy,
+                halfW,
+                halfH,
+                safeRadius,
+                noiseSeed,
+                dither,
+                safeZone,
+                zone?.primaryMood || null,
+                zone?.secondaryMood || null,
+                chunkWindingPaths
+              );
 
         const row0 = py * width + px;
         const row1 = row0 + width;
@@ -1380,6 +2227,8 @@ export function getBakedChunkGround(zone, cx, cy, tileW = TILE_W, tileH = TILE_H
       y: Math.round(originY + ((wx - centerWx) + (wy - centerWy)) * halfTH),
     });
 
+    // Skip rectangular arena outer cliff bevels for organic cave dens & organic overworld terrains
+    if (!zone?.caveLayout && !zone?.terrainLayout) {
     // Left-front cliff bevel (wy === halfH)
     if (chunkMinY <= halfH && chunkMaxY >= halfH) {
       const p0 = toScr(clampedMinX, halfH);
@@ -1483,6 +2332,7 @@ export function getBakedChunkGround(zone, cx, cy, tileW = TILE_W, tileH = TILE_H
       ctx.lineWidth = 1;
       ctx.stroke();
     }
+    } // end !zone?.caveLayout outer cliff bevels
   }
 
   if (groundCache.size >= MAX_CHUNK_GROUND_CACHE) {
@@ -1898,11 +2748,13 @@ export function drawPixelProp(ctx, obs, sx, sy, time = 0, options = {}) {
 
     case 'bush': {
       const bSeed = Math.round((obs.x || 0) * 13 + (obs.y || 0) * 7);
-      const bushSpr = mood === 'wilds'
-        ? (getMap3Sprite('fern_bush') || getMap2Sprite('berry_bush'))
-        : mood === 'ruins'
-          ? (getMap4Sprite('ruin_bush') || getMap3Sprite('fern_bush') || getMap2Sprite('berry_bush'))
-          : getMap2Sprite('berry_bush');
+      const bushSpr = mood === 'cavern'
+        ? (getMap5Sprite('glow_fungus') || getMap4Sprite('ruin_bush'))
+        : mood === 'wilds'
+          ? (getMap3Sprite('fern_bush') || getMap2Sprite('berry_bush'))
+          : mood === 'ruins'
+            ? (getMap4Sprite('ruin_bush') || getMap3Sprite('fern_bush') || getMap2Sprite('berry_bush'))
+            : getMap2Sprite('berry_bush');
       if (bushSpr) {
         const flipX = hash2i(Math.round((obs.x || 0) * 3), Math.round((obs.y || 0) * 3), 211) > 0.5 ? -1 : 1;
         const sizeVar = 0.90 + hash2i(Math.round((obs.x || 0) * 5), Math.round((obs.y || 0) * 5), 227) * 0.22;
@@ -1913,9 +2765,21 @@ export function drawPixelProp(ctx, obs, sx, sy, time = 0, options = {}) {
         const squash = 1 - Math.abs(Math.sin(rustlePhase)) * rustle * 0.08;
         const overlapAlpha = obs._overlapAlpha != null ? obs._overlapAlpha : 1;
 
-        const drawH = Math.round(targetH * (mood === 'wilds' || mood === 'ruins' ? 1.24 : 1.18) * sizeVar);
+        const drawH = Math.round(targetH * (mood === 'wilds' || mood === 'ruins' || mood === 'cavern' ? 1.24 : 1.18) * sizeVar);
         const drawW = Math.round(drawH * bushSpr.aspect);
         const imgSrc = flash ? bushSpr.flashCanvas : bushSpr.canvas;
+
+        // Soft bioluminescent cyan ground pool beneath Map 5 cave fungus clusters
+        if (mood === 'cavern' && !flash) {
+          const glowPulse = 0.62 + 0.38 * Math.sin(time * 2.7 + bSeed * 0.35);
+          const prevA = ctx.globalAlpha;
+          ctx.globalAlpha = prevA * overlapAlpha * 0.16 * glowPulse;
+          ctx.fillStyle = '#22d3ee';
+          ctx.beginPath();
+          ctx.ellipse(x, y - Math.round(drawH * 0.16), Math.round(drawW * 0.52), Math.round(drawH * 0.28), 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = prevA;
+        }
 
         ctx.save();
         ctx.globalAlpha *= overlapAlpha;
@@ -1975,6 +2839,17 @@ export function drawPixelProp(ctx, obs, sx, sy, time = 0, options = {}) {
         drawDamageCracks(ctx, x - uw / 2, y - uh - 2, uw, uh, dmgRatio);
         break;
       }
+      if (mood === 'cavern') {
+        // Dark basalt-glazed cavern urn with iron rim & icy-cyan mineral band
+        drawOutlinedRect(ctx, x - Math.round(uw * 0.36), y - 4, Math.round(uw * 0.72), 4, dark('#1e222e'));
+        drawOutlinedRect(ctx, x - uw / 2, y - uh - 2, uw, uh - 1, mid('#383e4f'));
+        pxRect(ctx, x - uw / 2 + 1, y - uh - 1, Math.max(3, Math.round(uw * 0.34)), uh - 4, hi('#5b647a'));
+        pxRect(ctx, x - uw / 2 + 1, y - Math.round(uh * 0.60), uw - 2, 3, hi('#22d3ee'));
+        pxRect(ctx, x - uw / 2 + 1, y - Math.round(uh * 0.44), uw - 2, 2, dark('#1b1f2b'));
+        drawOutlinedRect(ctx, x - sc(4), y - uh - 6, sc(8), 4, hi('#64748b'));
+        drawDamageCracks(ctx, x - uw / 2, y - uh - 2, uw, uh, dmgRatio);
+        break;
+      }
       drawOutlinedRect(ctx, x - uw / 2, y - uh - 1, uw, uh, mid('#a16244'));
       pxRect(ctx, x - uw / 2 + 1, y - uh, Math.max(3, Math.round(uw * 0.35)), uh - 3, hi('#c98361'));
       drawOutlinedRect(ctx, x - sc(4), y - uh - 5, sc(8), 4, hi('#c98361'));
@@ -1999,10 +2874,12 @@ export function drawPixelProp(ctx, obs, sx, sy, time = 0, options = {}) {
     }
 
     case 'brazier': {
-      if (mood === 'ruins') {
-        const brazSpr = getMap4Sprite('stone_brazier');
+      if (mood === 'ruins' || mood === 'cavern') {
+        const brazSpr = mood === 'cavern'
+          ? getMap5Sprite('iron_brazier')
+          : getMap4Sprite('stone_brazier');
         if (brazSpr) {
-          const drawH = Math.round(Math.max(54, targetH * 1.24));
+          const drawH = Math.round(Math.max(54, targetH * (mood === 'cavern' ? 1.28 : 1.24)));
           const drawW = Math.round(drawH * brazSpr.aspect);
           const imgSrc = flash ? brazSpr.flashCanvas : brazSpr.canvas;
           const flicker = 0.78 + 0.22 * Math.sin(time * 9.5 + (obs.x || 0) * 2.1);
@@ -2018,21 +2895,21 @@ export function drawPixelProp(ctx, obs, sx, sy, time = 0, options = {}) {
           if (!flash) {
             // Warm flickering firelight halo + rising ember spark
             const fx = x;
-            const fy = Math.round(y + 5 - drawH * 0.74);
+            const fy = Math.round(y + 5 - drawH * (mood === 'cavern' ? 0.70 : 0.74));
             const prevA = ctx.globalAlpha;
-            ctx.globalAlpha = prevA * 0.20 * flicker;
+            ctx.globalAlpha = prevA * (mood === 'cavern' ? 0.24 : 0.20) * flicker;
             ctx.fillStyle = '#f97316';
             ctx.beginPath();
-            ctx.arc(fx, fy, Math.round(drawW * 0.42), 0, Math.PI * 2);
+            ctx.arc(fx, fy, Math.round(drawW * 0.44), 0, Math.PI * 2);
             ctx.fill();
-            ctx.globalAlpha = prevA * 0.34 * flicker;
+            ctx.globalAlpha = prevA * 0.36 * flicker;
             ctx.fillStyle = '#fde047';
             ctx.beginPath();
-            ctx.arc(fx, fy, Math.round(drawW * 0.18), 0, Math.PI * 2);
+            ctx.arc(fx, fy, Math.round(drawW * 0.19), 0, Math.PI * 2);
             ctx.fill();
             ctx.globalAlpha = prevA;
 
-            const sparkPhase = (time * 2.4 + (obs.x || 0) * 0.7) % 1;
+            const sparkPhase = (((time * 2.4 + (obs.x || 0) * 0.7) % 1) + 1) % 1;
             const sx2 = Math.round(fx + Math.sin(time * 7 + (obs.y || 0)) * 5);
             const sy2 = Math.round(fy - 4 - sparkPhase * 16);
             pxRect(ctx, sx2, sy2, 2, 2, sparkPhase < 0.5 ? '#fef08a' : '#f97316');

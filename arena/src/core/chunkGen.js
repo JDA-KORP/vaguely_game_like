@@ -5,6 +5,7 @@
 
 import { createRng, hashSeed } from './prng.js';
 import { getDistanceToPath } from './mapGen.js';
+import { sampleTerrainSignedDist } from './worldTerrainLayout.js';
 import { getWorldArcDef } from '../data/worldArc.js';
 import { PROP_WORLD_METRICS, HERO_RADIUS_M } from '../data/worldScale.js';
 
@@ -83,8 +84,8 @@ function getBiomePropTable(mood, secondaryMood = null, primaryMood = null) {
       };
     case 'cavern':
       return {
-        solid: ['jagged_crag', 'ash_pillar', 'brazier'],
-        destructible: ['urn', 'bone_cage'],
+        solid: ['jagged_crag', 'ash_pillar', 'brazier', 'bush'],
+        destructible: ['urn', 'bone_cage', 'bush'],
       };
     case 'mire':
       return {
@@ -172,11 +173,16 @@ function pickChunkPoint(rng, spanMinX, spanMaxX, spanMinY, spanMaxY, radius, anc
     : null;
   const minPathOffset = opts.minPathOffset ?? null;
   const maxPathOffset = opts.maxPathOffset ?? null;
+  const terrainLayout = opts.terrainLayout || null;
+  const minTerrainClearance = opts.minTerrainClearance ?? (radius + 1.5);
 
   for (let i = 0; i < attempts; i++) {
     const x = rng.range(spanMinX, spanMaxX);
     const y = rng.range(spanMinY, spanMaxY);
 
+    if (terrainLayout && sampleTerrainSignedDist(terrainLayout, x, y) > -minTerrainClearance) {
+      continue;
+    }
     if (isHub && Math.abs(x) <= 16.5 && Math.abs(y) <= 16.5) {
       continue;
     }
@@ -242,6 +248,21 @@ export function generateChunkContent(zone, cx, cy) {
     return { key, cx, cy, minX, maxX, minY, maxY, obstacles: [], dens: [], spawnPoints: [] };
   }
 
+  const terrainLayout = zone?.terrainLayout || null;
+  if (terrainLayout) {
+    const midX = (minX + maxX) * 0.5;
+    const midY = (minY + maxY) * 0.5;
+    if (
+      sampleTerrainSignedDist(terrainLayout, midX, midY) > 12 &&
+      sampleTerrainSignedDist(terrainLayout, minX, minY) > 12 &&
+      sampleTerrainSignedDist(terrainLayout, maxX, minY) > 12 &&
+      sampleTerrainSignedDist(terrainLayout, minX, maxY) > 12 &&
+      sampleTerrainSignedDist(terrainLayout, maxX, maxY) > 12
+    ) {
+      return { key, cx, cy, minX, maxX, minY, maxY, obstacles: [], dens: [], spawnPoints: [] };
+    }
+  }
+
   const arc = getWorldArcDef(zone?.id, zone?.seed);
   const mood = zone?.mood || arc.mood || 'meadow';
   const powerBudget = Number(zone?.powerBudget ?? arc.powerBudget ?? 1.0);
@@ -305,7 +326,9 @@ export function generateChunkContent(zone, cx, cy) {
           minPathOffset: 1.6,
           maxPathOffset: 9.5,
           minMargin: 0.9,
-          attempts: 18,
+          terrainLayout,
+          minTerrainClearance: 3.4,
+          attempts: 20,
           isHub,
         }) ||
         pickChunkPoint(rng, spanMinX, spanMaxX, spanMinY, spanMaxY, 1.9, anchors, {
@@ -316,7 +339,9 @@ export function generateChunkContent(zone, cx, cy) {
           windingPaths,
           minPathOffset: 1.6,
           minMargin: 0.9,
-          attempts: 12,
+          terrainLayout,
+          minTerrainClearance: 3.4,
+          attempts: 16,
           isHub,
         })
       : pickChunkPoint(rng, spanMinX, spanMaxX, spanMinY, spanMaxY, 1.9, anchors, {
@@ -325,6 +350,8 @@ export function generateChunkContent(zone, cx, cy) {
           corridorHalfWidth,
           avoidCorridors: true,
           minMargin: 0.9,
+          terrainLayout,
+          minTerrainClearance: 3.4,
           attempts: 24,
           isHub,
         });
@@ -410,7 +437,9 @@ export function generateChunkContent(zone, cx, cy) {
       avoidCorridors: true,
       windingPaths,
       minMargin: 1.2,
-      attempts: 18,
+      terrainLayout,
+      minTerrainClearance: clearR + 1.4,
+      attempts: 20,
       isHub,
     });
     if (!pt) continue;
@@ -451,7 +480,9 @@ export function generateChunkContent(zone, cx, cy) {
       avoidCorridors: true,
       windingPaths,
       minMargin: 0.8,
-      attempts: 16,
+      terrainLayout,
+      minTerrainClearance: clearR + 1.3,
+      attempts: 18,
       isHub,
     });
     if (!pt) continue;

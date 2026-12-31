@@ -162,7 +162,7 @@ const GEAR_SPRITE_META = Object.freeze({
   dagger_crimson: { gx: 0.20, gy: 0.80, scale: 0.92 },
   dagger_venom: { gx: 0.20, gy: 0.80, scale: 0.92 },
   sword_broadsword: { gx: 0.22, gy: 0.78, scale: 1.00 },
-  axe_handaxe: { gx: 0.24, gy: 0.78, scale: 0.98 },
+  axe_handaxe: { gx: 0.24, gy: 0.78, scale: 0.98, mirrorBladeWhenBaseFlip: true },
   bow_longbow: { gx: 0.56, gy: 0.56, scale: 1.00, isBow: true },
   wand_oakwood: { gx: 0.20, gy: 0.80, scale: 0.88 },
   staff_eldritch: { gx: 0.35, gy: 0.65, scale: 1.08 },
@@ -174,7 +174,7 @@ const GEAR_SPRITE_META = Object.freeze({
   focus_orb: { gx: 0.50, gy: 0.50, scale: 0.74, isFloating: true, isUpright: true },
   grimoire_tome: { gx: 0.50, gy: 0.52, scale: 0.76, isUpright: true, facing: 'right' },
   relic_holy: { gx: 0.50, gy: 0.62, scale: 0.76, isUpright: true },
-  helm_iron: { gx: 0.48, gy: 0.52, scale: 1.05, isHelm: true, headMask: 'full', facing: 'left' },
+  helm_iron: { gx: 0.48, gy: 0.52, scale: 1.05, isHelm: true, headMask: 'crown', facing: 'left' },
   helm_beret: { gx: 0.45, gy: 0.90, scale: 0.92, isHelm: true, headMask: 'crown', facing: 'right' },
   helm_crown: { gx: 0.50, gy: 0.98, scale: 0.80, isHelm: true, headMask: 'none', facing: 'right' },
   helm_bone: { gx: 0.50, gy: 0.62, scale: 0.98, isHelm: true, headMask: 'crown', facing: 'right' },
@@ -195,14 +195,14 @@ const GEAR_SPRITE_META = Object.freeze({
   set_astral_amulet: { gx: 0.50, gy: 0.30, scale: 0.31, isAmulet: true, noTint: true },
   // Bespoke 64x64 Helmets (crowns/circlets perched at brow; full helms/hoods centered)
   mythic_crown_frostward: { gx: 0.50, gy: 0.82, scale: 0.54, isHelm: true, headMask: 'none', noTint: true },
-  mythic_stormcaller_crest: { gx: 0.50, gy: 0.55, scale: 0.62, isHelm: true, headMask: 'full', noTint: true },
+  mythic_stormcaller_crest: { gx: 0.50, gy: 0.55, scale: 0.62, isHelm: true, headMask: 'crown', noTint: true },
   set_astral_helm: { gx: 0.50, gy: 0.82, scale: 0.54, isHelm: true, headMask: 'none', noTint: true },
   set_ossuary_helm: { gx: 0.50, gy: 0.84, scale: 0.56, isHelm: true, headMask: 'none', noTint: true },
-  set_marrow_helm: { gx: 0.50, gy: 0.54, scale: 0.62, isHelm: true, headMask: 'full', noTint: true },
-  set_titan_helm: { gx: 0.50, gy: 0.52, scale: 0.64, isHelm: true, headMask: 'full', noTint: true },
-  set_bloodreaver_helm: { gx: 0.50, gy: 0.55, scale: 0.62, isHelm: true, headMask: 'full', noTint: true },
-  set_alphas_helm: { gx: 0.50, gy: 0.54, scale: 0.62, isHelm: true, headMask: 'full', noTint: true },
-  set_tempest_helm: { gx: 0.50, gy: 0.54, scale: 0.62, isHelm: true, headMask: 'full', noTint: true },
+  set_marrow_helm: { gx: 0.50, gy: 0.54, scale: 0.62, isHelm: true, headMask: 'full', facing: 'right', noTint: true },
+  set_titan_helm: { gx: 0.50, gy: 0.52, scale: 0.64, isHelm: true, headMask: 'crown', noTint: true },
+  set_bloodreaver_helm: { gx: 0.50, gy: 0.55, scale: 0.62, isHelm: true, headMask: 'crown', noTint: true },
+  set_alphas_helm: { gx: 0.50, gy: 0.54, scale: 0.62, isHelm: true, headMask: 'crown', facing: 'right', noTint: true },
+  set_tempest_helm: { gx: 0.50, gy: 0.54, scale: 0.62, isHelm: true, headMask: 'crown', facing: 'right', noTint: true },
   set_coven_helm: { gx: 0.50, gy: 0.80, scale: 0.64, isHelm: true, headMask: 'crown', noTint: true },
   set_stormweaver_helm: { gx: 0.50, gy: 0.82, scale: 0.54, isHelm: true, headMask: 'none', noTint: true },
   // Bespoke 64x64 Chests (calibrated to match 46x50 @ 0.88 reference torso overlay)
@@ -1916,7 +1916,11 @@ function drawAnchoredGearSprite(
   if (meta.facing === 'right' && baseFlip) flipX = !flipX;
   else if (meta.facing === 'left' && !baseFlip) flipX = !flipX;
 
-  const rot = (anchor.rot || 0) + (opts?.rotOffset || 0);
+  let rot = (anchor.rot || 0) + (opts?.rotOffset || 0);
+  if (meta.mirrorBladeWhenBaseFlip && baseFlip && !opts?.isOffHand) {
+    flipX = !flipX;
+    rot += Math.PI * 0.5;
+  }
 
   ctx.save();
   ctx.imageSmoothingEnabled = false;
@@ -2106,6 +2110,7 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
     } else if (showOffWeapon && !offInFront && handAnchor?.off) {
       drawAnchoredGearSprite(ctx, offKey, handAnchor.off, drawX, drawTopY, drawW, drawH, useFlash, offItem, {
         baseFlip: spec.baseFlip,
+        isOffHand: true,
         rotOffset: offRotOffset + (spec.baseFlip ? -stanceTf.offRot : stanceTf.offRot),
         dxPx: spec.baseFlip ? -stanceTf.offDx : stanceTf.offDx,
         dyPx: offFloatDy + stanceTf.offDy,
@@ -2166,6 +2171,7 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
     if (showOffWeapon && offInFront && handAnchor?.off) {
       drawAnchoredGearSprite(ctx, offKey, handAnchor.off, drawX, drawTopY, drawW, drawH, useFlash, offItem, {
         baseFlip: spec.baseFlip,
+        isOffHand: true,
         rotOffset: offRotOffset + (spec.baseFlip ? -stanceTf.offRot : stanceTf.offRot),
         dxPx: spec.baseFlip ? -stanceTf.offDx : stanceTf.offDx,
         dyPx: offFloatDy + stanceTf.offDy,

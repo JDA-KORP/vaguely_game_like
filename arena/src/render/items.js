@@ -1979,34 +1979,34 @@ export function drawFloorLootDrop(ctx, drop, sx, sy, time = 0, hovered = false, 
 
   // 1. Grounded Contact Shadow
   const shadowScale = Math.max(0.55, 1 - z * 0.25);
-  const rx = Math.max(4, Math.round(9 * RENDER_SCALE * shadowScale));
-  const ry = Math.max(2, Math.round(4.5 * RENDER_SCALE * shadowScale));
+  const rx = Math.max(5, Math.round(12 * RENDER_SCALE * shadowScale));
+  const ry = Math.max(3, Math.round(6 * RENDER_SCALE * shadowScale));
 
   ctx.save();
   ctx.beginPath();
   ctx.ellipse(sx, sy + 2, rx, ry, 0, 0, Math.PI * 2);
-  ctx.fillStyle = 'rgba(7, 9, 14, 0.55)';
+  ctx.fillStyle = 'rgba(7, 9, 14, 0.58)';
   ctx.fill();
 
   // 2. Ground Rarity Ring / Glow
   ctx.beginPath();
-  ctx.ellipse(sx, sy + 1, Math.round(rx * 1.15), Math.round(ry * 1.15), 0, 0, Math.PI * 2);
+  ctx.ellipse(sx, sy + 1, Math.round(rx * 1.18), Math.round(ry * 1.18), 0, 0, Math.PI * 2);
   ctx.fillStyle = rar.glow;
   ctx.fill();
   if (hovered) {
     const pulse = 0.72 + 0.28 * Math.sin(time * 7);
     ctx.strokeStyle = rar.color;
     ctx.globalAlpha = pulse;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 1.75;
     ctx.stroke();
   }
   ctx.restore();
 
   // 3. Subtle Vertical Rarity Beam (magic, rare, scanned)
   if (drop.item.rarity === 'magic' || drop.item.rarity === 'rare' || drop.item.rarity === 'scanned') {
-    const beamH = Math.round((drop.item.rarity === 'common' ? 16 : 30) * RENDER_SCALE);
-    const haloW = Math.max(4, Math.round(4 * RENDER_SCALE));
-    const coreW = Math.max(1, Math.round(1.5 * RENDER_SCALE));
+    const beamH = Math.round((drop.item.rarity === 'common' ? 20 : 38) * RENDER_SCALE);
+    const haloW = Math.max(5, Math.round(5.5 * RENDER_SCALE));
+    const coreW = Math.max(2, Math.round(2 * RENDER_SCALE));
 
     ctx.save();
     const haloGrad = ctx.createLinearGradient(sx, sy, sx, sy - beamH);
@@ -2018,14 +2018,14 @@ export function drawFloorLootDrop(ctx, drop, sx, sy, time = 0, hovered = false, 
     const coreGrad = ctx.createLinearGradient(sx, sy, sx, sy - beamH * 0.85);
     coreGrad.addColorStop(0, rar.color);
     coreGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.globalAlpha = hovered ? 0.65 : 0.38;
+    ctx.globalAlpha = hovered ? 0.68 : 0.42;
     ctx.fillStyle = coreGrad;
     ctx.fillRect(Math.round(sx - coreW / 2), sy - Math.round(beamH * 0.85), coreW, Math.round(beamH * 0.85));
     ctx.restore();
   }
 
   // 4. Crisp Pixel Item Sprite
-  const iconSize = Math.round(18 * RENDER_SCALE);
+  const iconSize = Math.round(25 * RENDER_SCALE);
   drawItemIcon(ctx, drop.item, iconSize, {
     x: Math.round(sx - iconSize / 2),
     y: Math.round(sy - iconSize - 2 - bounceY),
@@ -2034,19 +2034,19 @@ export function drawFloorLootDrop(ctx, drop, sx, sy, time = 0, hovered = false, 
   });
 
   // Update hit-test anchor
-  drop.screenPos = { x: sx, y: sy - Math.round(11 * RENDER_SCALE) - bounceY };
+  drop.screenPos = { x: sx, y: sy - Math.round(14 * RENDER_SCALE) - bounceY };
 
   // 5. Legible Rarity/Name Readout
   const showLabel = hovered || Boolean(options.showLabel);
   if (showLabel) {
     ctx.save();
-    ctx.font = 'bold 11px ui-monospace, Consolas, monospace';
+    ctx.font = 'bold 11.5px ui-monospace, Consolas, monospace';
     const label = drop.item.name;
     const tw = Math.ceil(ctx.measureText(label).width);
-    const bw = tw + 12;
-    const bh = 18;
+    const bw = tw + 14;
+    const bh = 19;
     const bx = Math.round(sx - bw / 2);
-    const by = Math.round(sy - iconSize - 22 - bounceY);
+    const by = Math.round(sy - iconSize - 24 - bounceY);
 
     drop.labelRect = { x: bx, y: by, w: bw, h: bh };
 

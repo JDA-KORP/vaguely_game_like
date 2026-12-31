@@ -19,6 +19,7 @@ import {
 import { getMap2Sprite } from './map2Assets.js';
 import { getMap3Sprite } from './map3Assets.js';
 import { getMap4Sprite } from './map4Assets.js';
+import { getMap5Sprite } from './map5Assets.js';
 
 export const STRUCTURE_KINDS = new Set([
   'cathedral_arch',
@@ -48,6 +49,12 @@ export const STRUCTURE_KINDS = new Set([
   'infernal_pillar',
   'hell_altar',
   'obsidian_arch',
+  // Forward Base Fortification Structures
+  'watchtower',
+  'outpost_hall',
+  'smithy_shelter',
+  'palisade_wall',
+  'bastion_gate',
 ]);
 
 export function isStructureKind(kind) {
@@ -224,7 +231,8 @@ export function computeWallConnections(obstacles) {
   const result = new Map();
   if (!Array.isArray(obstacles)) return result;
 
-  const wallKinds = new Set(['stone_wall', 'wall', 'gate_arch']);
+  const wallKinds = new Set(['stone_wall', 'wall', 'gate_arch', 'bastion_gate']);
+  const palisadeKinds = new Set(['palisade_wall']);
   const fenceKinds = new Set(['timber_barricade', 'fence']);
   const nodes = [];
 
@@ -232,7 +240,13 @@ export function computeWallConnections(obstacles) {
     const obs = obstacles[i];
     if (!obs || obs.destroyed) continue;
     const kind = String(obs.kind || '').toLowerCase();
-    const group = wallKinds.has(kind) ? 'wall' : fenceKinds.has(kind) ? 'fence' : null;
+    const group = wallKinds.has(kind)
+      ? 'wall'
+      : palisadeKinds.has(kind)
+        ? 'palisade'
+        : fenceKinds.has(kind)
+          ? 'fence'
+          : null;
     if (!group) continue;
     const id = obs.id ?? `wall_${i}`;
     nodes.push({
@@ -252,12 +266,17 @@ export function computeWallConnections(obstacles) {
     });
   }
 
+  const canJoinGroups = (a, b) =>
+    a.group === b.group ||
+    (a.kind === 'bastion_gate' && (b.group === 'wall' || b.group === 'palisade')) ||
+    (b.kind === 'bastion_gate' && (a.group === 'wall' || a.group === 'palisade'));
+
   // 1. Collinear E/W and N/S links
   for (let i = 0; i < nodes.length; i++) {
     const a = nodes[i];
     for (let j = i + 1; j < nodes.length; j++) {
       const b = nodes[j];
-      if (a.group !== b.group) continue;
+      if (!canJoinGroups(a, b)) continue;
       const dx = b.x - a.x;
       const dy = b.y - a.y;
       const adx = Math.abs(dx);
@@ -287,7 +306,7 @@ export function computeWallConnections(obstacles) {
 
   // 2. Corner bastion links between perpendicular endpoints
   const hasSingleCollinearLink = (node) => {
-    if (node.kind === 'gate_arch') return false;
+    if (node.kind === 'gate_arch' || node.kind === 'bastion_gate') return false;
     const ewOnly = (node.e !== node.wDir) && !node.n && !node.s;
     const nsOnly = (node.n !== node.s) && !node.e && !node.wDir;
     return ewOnly || nsOnly;
@@ -2422,6 +2441,56 @@ function drawCampTent(ctx, obs, sx, sy, time, pal, flash, dmgRatio) {
     }
   }
 
+  if (obs.mood === 'cavern') {
+    const delverSpr = getMap5Sprite('delver_tent');
+    if (delverSpr) {
+      const drawH = Math.round(totalH * 1.30);
+      const drawW = Math.round(drawH * delverSpr.aspect);
+      const anchorY = Math.round(sy + 15);
+
+      // Deep subterranean cavern shadow
+      ctx.fillStyle = 'rgba(5, 7, 14, 0.38)';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(sx + 6), anchorY - 4, Math.round(drawW * 0.45), Math.round(drawW * 0.21), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(3, 4, 10, 0.56)';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(sx), anchorY - 5, Math.round(drawW * 0.37), Math.round(drawW * 0.16), 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      const prevSmooth = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        flash ? delverSpr.flashCanvas : delverSpr.canvas,
+        Math.round(sx - drawW * 0.5),
+        Math.round(anchorY - drawH),
+        drawW,
+        drawH
+      );
+      ctx.imageSmoothingEnabled = prevSmooth;
+
+      // Warm flickering amber glow over hanging delver mining lantern
+      if (!flash) {
+        const flicker = 0.78 + 0.22 * Math.sin(time * 6.0 + (obs.x || 0) * 1.9);
+        const lanX = Math.round(sx + drawW * 0.04);
+        const lanY = Math.round(anchorY - drawH * 0.44);
+        const prevA = ctx.globalAlpha;
+        ctx.globalAlpha = prevA * 0.24 * flicker;
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath();
+        ctx.arc(lanX, lanY, Math.round(drawW * 0.13), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = prevA * 0.42 * flicker;
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(lanX, lanY, Math.round(drawW * 0.055), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = prevA;
+      }
+      return;
+    }
+  }
+
   const wallH = Math.round(totalH * 0.52);
   const ridgeH = totalH - wallH;
 
@@ -2786,7 +2855,13 @@ function drawBiomeArch(ctx, obs, sx, sy, time, pal, flash, dmgRatio, layer, arch
         pxRect(ctx, mossPt.x - 5, mossPt.y - 3, 10, 5, pal.mossHi);
       } else if (archType === 'cavern_arch') {
         const crys = isoPt(sx, sy, cx + pw, cy, Math.round(totalH * 0.52));
-        pxRect(ctx, crys.x - 2, crys.y - 5, 4, 10, '#38bdf8');
+        const pulse = 0.70 + 0.30 * Math.sin(time * 3.1 + cx * 2.1);
+        pxRect(ctx, crys.x - 3, crys.y - 6, 6, 12, OUTLINE);
+        pxRect(ctx, crys.x - 2, crys.y - 5, 4, 10, '#0284c7');
+        const prevA = ctx.globalAlpha;
+        ctx.globalAlpha = prevA * pulse;
+        pxRect(ctx, crys.x - 1, crys.y - 4, 2, 7, '#7dd3fc');
+        ctx.globalAlpha = prevA;
       } else if (archType === 'obsidian_arch') {
         const rune = isoPt(sx, sy, cx, cy + ph, Math.round(totalH * 0.5));
         const pulse = 0.7 + 0.3 * Math.sin(time * 4 + cx);
@@ -2834,11 +2909,16 @@ function drawBiomeArch(ctx, obs, sx, sy, time, pal, flash, dmgRatio, layer, arch
     // Biome-specific underside teeth / spandrels / runes
     if (!flash) {
       if (archType === 'cavern_arch') {
+        const pulse = 0.70 + 0.30 * Math.sin(time * 3.2 + (obs.x || 0));
         for (const t of [-innerHalf * 0.65, -innerHalf * 0.25, innerHalf * 0.25, innerHalf * 0.65]) {
           const st = isoPt(sx, sy, isEW ? 0.28 : t, isEW ? t : 0.28, lintelZ0);
           pxRect(ctx, st.x - 3, st.y, 6, 12, OUTLINE);
           pxRect(ctx, st.x - 2, st.y, 4, 10, pal.stoneMid);
-          pxRect(ctx, st.x - 1, st.y + 8, 2, 5, '#38bdf8');
+          pxRect(ctx, st.x - 1, st.y + 7, 2, 6, '#38bdf8');
+          const prevA = ctx.globalAlpha;
+          ctx.globalAlpha = prevA * 0.85 * pulse;
+          pxRect(ctx, st.x - 1, st.y + 9, 2, 3, '#e0f2fe');
+          ctx.globalAlpha = prevA;
         }
       } else if (archType === 'obsidian_arch') {
         const key = isoPt(sx, sy, isEW ? 0.4 : 0, isEW ? 0 : 0.4, Math.round((lintelZ0 + lintelZ1) * 0.5));
@@ -2916,6 +2996,54 @@ function drawBiomePillar(ctx, obs, sx, sy, time, pal, flash, dmgRatio, pillarTyp
         drawH
       );
       ctx.restore();
+      return;
+    }
+  }
+
+  // Remodeled Map 5 iron-banded basalt ash pillar with crystal shards
+  if (pillarType === 'ash_pillar') {
+    const ashSpr = getMap5Sprite('ash_pillar');
+    if (ashSpr) {
+      const flipX = hashDet(Math.round((obs.x || 0) * 11), Math.round((obs.y || 0) * 17), 733) > 0.5 ? -1 : 1;
+      const sizeVar = 0.94 + hashDet(Math.round((obs.x || 0) * 13), Math.round((obs.y || 0) * 7), 751) * 0.16;
+      const drawH = Math.round(totalH * 1.14 * sizeVar);
+      const drawW = Math.round(drawH * ashSpr.aspect);
+      const anchorY = Math.round(sy + 14);
+
+      ctx.fillStyle = 'rgba(5, 7, 14, 0.38)';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(sx + 6), anchorY - 4, Math.round(drawW * 0.48), Math.round(drawW * 0.24), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(3, 4, 10, 0.56)';
+      ctx.beginPath();
+      ctx.ellipse(Math.round(sx), anchorY - 5, Math.round(drawW * 0.38), Math.round(drawW * 0.19), 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.translate(Math.round(sx), anchorY);
+      ctx.scale(flipX, 1);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        flash ? ashSpr.flashCanvas : ashSpr.canvas,
+        Math.round(-drawW * 0.5),
+        -drawH,
+        drawW,
+        drawH
+      );
+      ctx.restore();
+
+      if (!flash) {
+        const pulse = 0.55 + 0.45 * Math.sin(time * 3.0 + (obs.x || 0) * 0.8);
+        const cx = Math.round(sx + flipX * drawW * 0.12);
+        const cy = Math.round(anchorY - drawH * 0.46);
+        const prevA = ctx.globalAlpha;
+        ctx.globalAlpha = prevA * 0.17 * pulse;
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.ellipse(cx, cy, Math.round(drawW * 0.16), Math.round(drawH * 0.16), 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = prevA;
+      }
       return;
     }
   }
@@ -3083,6 +3211,53 @@ function drawJaggedCrag(ctx, obs, sx, sy, time, pal, flash, dmgRatio) {
   const hh = (obs.h ?? metrics.h) * 0.5;
   const totalH = Math.round((obs.heightM ?? metrics.heightM) * RENDER_PX_PER_METER);
 
+  // Remodeled Map 5 towering jagged basalt stalagmite crag with cyan quartz crystals
+  const cragSpr = getMap5Sprite('jagged_crag');
+  if (cragSpr) {
+    const flipX = hashDet(Math.round((obs.x || 0) * 11), Math.round((obs.y || 0) * 17), 809) > 0.5 ? -1 : 1;
+    const sizeVar = 0.94 + hashDet(Math.round((obs.x || 0) * 9), Math.round((obs.y || 0) * 13), 827) * 0.20;
+    const drawH = Math.round(totalH * 1.18 * sizeVar);
+    const drawW = Math.round(drawH * cragSpr.aspect);
+    const anchorY = Math.round(sy + 16);
+
+    ctx.fillStyle = 'rgba(5, 7, 14, 0.40)';
+    ctx.beginPath();
+    ctx.ellipse(Math.round(sx + 8), anchorY - 5, Math.round(drawW * 0.48), Math.round(drawW * 0.23), 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(3, 4, 10, 0.58)';
+    ctx.beginPath();
+    ctx.ellipse(Math.round(sx), anchorY - 6, Math.round(drawW * 0.38), Math.round(drawW * 0.18), 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.save();
+    ctx.translate(Math.round(sx), anchorY);
+    ctx.scale(flipX, 1);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(
+      flash ? cragSpr.flashCanvas : cragSpr.canvas,
+      Math.round(-drawW * 0.5),
+      -drawH,
+      drawW,
+      drawH
+    );
+    ctx.restore();
+
+    // Subtle pulsing icy-cyan shimmer over the crystal clusters
+    if (!flash) {
+      const pulse = 0.55 + 0.45 * Math.sin(time * 2.8 + (obs.x || 0) * 0.7 + (obs.y || 0) * 0.4);
+      const gx = Math.round(sx + flipX * drawW * 0.08);
+      const gy = Math.round(anchorY - drawH * 0.42);
+      const prevA = ctx.globalAlpha;
+      ctx.globalAlpha = prevA * 0.18 * pulse;
+      ctx.fillStyle = '#38bdf8';
+      ctx.beginPath();
+      ctx.ellipse(gx, gy, Math.round(drawW * 0.22), Math.round(drawH * 0.18), 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = prevA;
+    }
+    return;
+  }
+
   drawIsoShadow(ctx, sx, sy, -hw, -hh, hw, hh, totalH);
 
   // Base rock shelf
@@ -3173,6 +3348,756 @@ function drawHellAltar(ctx, obs, sx, sy, time, pal, flash, dmgRatio) {
   }
 
   drawDamageCracksIso(ctx, sx, sy, -hw * 0.66, -hh * 0.66, hw * 0.66, hh * 0.66, altarH, dmgRatio);
+}
+
+// --- Forward Base Fortification Structures ---
+
+function drawPalisadeWall(ctx, obs, sx, sy, pal, flash, dmgRatio, options) {
+  const metrics = PROP_WORLD_METRICS.palisade_wall;
+  const hw = (obs.w ?? metrics.w) * 0.5;
+  const hh = (obs.h ?? metrics.h) * 0.5;
+  const conn = options.connections?.get(obs.id) || {
+    n: false,
+    s: false,
+    e: false,
+    w: false,
+    isCorner: false,
+  };
+  const ext = 0.2;
+  const x0 = -hw - (conn.w ? ext : 0);
+  const x1 = hw + (conn.e ? ext : 0);
+  const y0 = -hh - (conn.n ? ext : 0);
+  const y1 = hh + (conn.s ? ext : 0);
+  const wallH = Math.round((obs.heightM ?? metrics.heightM) * RENDER_PX_PER_METER);
+  const isNS = (y1 - y0) > (x1 - x0);
+  const mood = String(obs.mood || 'meadow');
+
+  drawIsoShadow(ctx, sx, sy, x0, y0, x1, y1, wallH);
+
+  // Compact earth/stone footing berm
+  drawIsoBox(ctx, sx, sy, x0 - 0.05, y0 - 0.05, x1 + 0.05, y1 + 0.05, 0, Math.max(5, Math.round(wallH * 0.09)), {
+    top: pal.stoneMid,
+    left: pal.stoneDark,
+    right: pal.stoneDeep,
+    rim: pal.stoneHi,
+  }, { flash });
+
+  // Vertical sharpened timber logs packed cleanly along the run
+  const logCount = 6;
+  for (let i = 0; i < logCount; i++) {
+    const t0 = i / logCount;
+    const t1 = (i + 1) / logCount;
+    const jitter = ((hashDet(obs.x || 0, obs.y || 0, i * 19 + 3) - 0.5) * 8) | 0;
+    const lh = wallH + jitter;
+    const lx0 = isNS ? x0 + 0.08 : x0 + (x1 - x0) * t0 + 0.02;
+    const lx1 = isNS ? x1 - 0.08 : x0 + (x1 - x0) * t1 - 0.02;
+    const ly0 = isNS ? y0 + (y1 - y0) * t0 + 0.02 : y0 + 0.08;
+    const ly1 = isNS ? y0 + (y1 - y0) * t1 - 0.02 : y1 - 0.08;
+
+    drawIsoBox(ctx, sx, sy, lx0, ly0, lx1, ly1, 4, lh - 10, {
+      top: pal.woodRim,
+      left: i % 2 === 0 ? pal.woodHi : pal.woodMid,
+      right: pal.woodDark,
+      rim: pal.woodRim,
+    }, { flash });
+
+    // Sharpened beveled stake tip
+    if (!flash) {
+      const cxLog = (lx0 + lx1) * 0.5;
+      const cyLog = (ly0 + ly1) * 0.5;
+      const tip = isoPt(sx, sy, cxLog, cyLog, lh + 4);
+      const sw = isoPt(sx, sy, lx0, ly1, lh - 10);
+      const se = isoPt(sx, sy, lx1, ly1, lh - 10);
+      const ne = isoPt(sx, sy, lx1, ly0, lh - 10);
+      const nw = isoPt(sx, sy, lx0, ly0, lh - 10);
+      fillPoly(ctx, [sw, se, tip], pal.woodRim);
+      fillPoly(ctx, [se, ne, tip], pal.woodHi);
+      fillPoly(ctx, [nw, sw, tip], pal.woodMid);
+      strokePoly(ctx, [sw, se, ne, tip], OUTLINE, 1);
+    }
+  }
+
+  // Heavy horizontal cross-beams & iron/rope lashings
+  const railLevels = [Math.round(wallH * 0.34), Math.round(wallH * 0.68)];
+  for (const rz of railLevels) {
+    drawIsoBox(ctx, sx, sy, x0 - 0.02, y0 - 0.02, x1 + 0.02, y1 + 0.02, rz, rz + 7, {
+      top: pal.woodHi,
+      left: pal.woodMid,
+      right: pal.woodDark,
+      rim: pal.woodRim,
+    }, { flash });
+  }
+
+  // Corner fortified sentry post
+  if (conn.isCorner) {
+    const postH = wallH + 14;
+    drawIsoBox(ctx, sx, sy, -0.34, -0.34, 0.34, 0.34, 0, postH, {
+      top: pal.woodRim,
+      left: pal.woodHi,
+      right: pal.woodDark,
+      rim: pal.brassHi,
+    }, { flash });
+    if (!flash && mood === 'mire') {
+      const topPt = isoPt(sx, sy, 0, 0, postH + 4);
+      pxRect(ctx, topPt.x - 3, topPt.y - 3, 6, 6, '#84cc16');
+      pxRect(ctx, topPt.x - 1, topPt.y - 1, 2, 2, '#ecfccb');
+    }
+  } else if (!flash && (mood === 'wilds' || mood === 'mire')) {
+    // Mossy tufts / ward talisman strips on timber palisade
+    const mPt = isoPt(sx, sy, (x0 + x1) * 0.5, y1, Math.round(wallH * 0.45));
+    pxRect(ctx, mPt.x - 4, mPt.y, 8, 3, mood === 'mire' ? '#65a30d' : pal.mossHi);
+  }
+
+  drawDamageCracksIso(ctx, sx, sy, x0, y0, x1, y1, wallH, dmgRatio);
+}
+
+function drawBastionGate(ctx, obs, sx, sy, time, pal, flash, dmgRatio, layer) {
+  const metrics = PROP_WORLD_METRICS.bastion_gate;
+  const mood = String(obs.mood || 'ruins');
+  const isTimber = mood === 'meadow' || mood === 'wilds' || mood === 'mire';
+  const isInfernal = mood === 'hell' || mood === 'endless';
+  const isEW = obs.variant === 'ew';
+  const span = isEW ? (obs.h ?? metrics.h) * 0.5 : (obs.w ?? metrics.w) * 0.5;
+  const pierOffset = Math.max(0.95, span - 0.52);
+  const tw = 0.52;
+  const th = 0.52;
+  const towerH = Math.round((obs.heightM ?? metrics.heightM) * RENDER_PX_PER_METER);
+
+  const rearX = isEW ? 0 : -pierOffset;
+  const rearY = isEW ? -pierOffset : 0;
+  const frontX = isEW ? 0 : pierOffset;
+  const frontY = isEW ? pierOffset : 0;
+
+  const bodyColors = isTimber
+    ? { top: pal.woodHi, left: pal.woodMid, right: pal.woodDark, rim: pal.woodRim }
+    : { top: pal.stoneHi, left: pal.stoneMid, right: pal.stoneDark, rim: pal.stoneRim || pal.stoneHi, mortar: pal.stoneDeep };
+
+  const lanternCol =
+    mood === 'mire' ? '#84cc16' :
+    mood === 'cavern' ? '#38bdf8' :
+    mood === 'endless' ? '#e879f9' :
+    mood === 'hell' ? '#f97316' :
+    '#fbbf24';
+  const lanternCore =
+    mood === 'mire' ? '#ecfccb' :
+    mood === 'cavern' ? '#e0f2fe' :
+    mood === 'endless' ? '#fae8ff' :
+    '#fef08a';
+
+  const drawPier = (px, py, isFront) => {
+    // Stone plinth footing
+    drawIsoBox(ctx, sx, sy, px - tw - 0.08, py - th - 0.08, px + tw + 0.08, py + th + 0.08, 0, 12, {
+      top: pal.stoneMid,
+      left: pal.stoneDark,
+      right: pal.stoneDeep,
+      rim: pal.stoneHi,
+    }, { flash });
+
+    // Main pier tower shaft
+    drawIsoBox(ctx, sx, sy, px - tw, py - th, px + tw, py + th, 11, towerH - 12, bodyColors, {
+      flash,
+      mortar: !isTimber,
+      mortarStep: 11,
+    });
+
+    // Upper parapet collar / timber cap
+    drawIsoBox(ctx, sx, sy, px - tw - 0.06, py - th - 0.06, px + tw + 0.06, py + th + 0.06, towerH - 12, towerH, {
+      top: isTimber ? pal.woodRim : pal.stoneHi,
+      left: isTimber ? pal.woodHi : pal.stoneMid,
+      right: isTimber ? pal.woodDark : pal.stoneDark,
+      rim: pal.brassHi,
+    }, { flash });
+
+    // Roof/battlement cap or flaming brazier crown
+    if (isTimber) {
+      const capZ = towerH;
+      const apex = isoPt(sx, sy, px, py, capZ + 22);
+      const nw = isoPt(sx, sy, px - tw - 0.14, py - th - 0.14, capZ);
+      const ne = isoPt(sx, sy, px + tw + 0.14, py - th - 0.14, capZ);
+      const se = isoPt(sx, sy, px + tw + 0.14, py + th + 0.14, capZ);
+      const sw = isoPt(sx, sy, px - tw - 0.14, py + th + 0.14, capZ);
+      fillPoly(ctx, [sw, se, apex], flash ? '#ffffff' : pal.slateMid);
+      fillPoly(ctx, [se, ne, apex], flash ? '#e2e8f0' : pal.slateDark);
+      fillPoly(ctx, [nw, sw, apex], flash ? '#f8fafc' : pal.slateHi);
+      strokePoly(ctx, [nw, sw, se, ne], OUTLINE, 1);
+      drawLine(ctx, sw, apex, OUTLINE, 1);
+      drawLine(ctx, se, apex, OUTLINE, 1);
+      drawLine(ctx, ne, apex, OUTLINE, 1);
+    } else {
+      // Corner merlons + beacon flame
+      const mOff = 0.26;
+      for (const [mx, my] of [[-mOff, -mOff], [mOff, -mOff], [-mOff, mOff], [mOff, mOff]]) {
+        drawIsoBox(ctx, sx, sy, px + mx - 0.16, py + my - 0.16, px + mx + 0.16, py + my + 0.16, towerH, towerH + (isInfernal ? 14 : 10), {
+          top: isInfernal ? pal.slateTrim : pal.stoneHi,
+          left: pal.stoneMid,
+          right: pal.stoneDeep,
+          rim: pal.stoneRim || pal.stoneHi,
+        }, { flash });
+      }
+      if (!flash) {
+        const pulse = 0.78 + 0.22 * Math.sin(time * 6.2 + px * 2 + py);
+        const topC = isoPt(sx, sy, px, py, towerH + 6);
+        const prevA = ctx.globalAlpha;
+        ctx.globalAlpha = prevA * 0.26 * pulse;
+        ctx.fillStyle = lanternCol;
+        ctx.beginPath();
+        ctx.arc(topC.x, topC.y - 4, 14, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = prevA * pulse;
+        pxRect(ctx, topC.x - 4, topC.y - 6, 8, 6, lanternCol);
+        pxRect(ctx, topC.x - 2, topC.y - 10, 4, 6, lanternCore);
+        ctx.globalAlpha = prevA;
+      }
+    }
+
+    // Hanging glowing gate lantern / rune plaque on front pier face
+    if (!flash && isFront) {
+      const pulse = 0.8 + 0.2 * Math.sin(time * 5.6 + px + py);
+      const sconce = isoPt(sx, sy, isEW ? px + tw + 0.04 : px, isEW ? py : py + th + 0.04, Math.round(towerH * 0.56));
+      const prevA = ctx.globalAlpha;
+      ctx.globalAlpha = prevA * 0.24 * pulse;
+      ctx.fillStyle = lanternCol;
+      ctx.beginPath();
+      ctx.arc(sconce.x, sconce.y, 12, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = prevA;
+      pxRect(ctx, sconce.x - 3, sconce.y - 4, 6, 8, OUTLINE);
+      pxRect(ctx, sconce.x - 2, sconce.y - 3, 4, 6, lanternCol);
+      pxRect(ctx, sconce.x - 1, sconce.y - 2, 2, 3, lanternCore);
+    }
+  };
+
+  if (layer === 'base' || layer === 'full') {
+    drawIsoShadow(ctx, sx, sy, rearX - tw, rearY - th, rearX + tw, rearY + th, towerH);
+    drawIsoShadow(ctx, sx, sy, frontX - tw, frontY - th, frontX + tw, frontY + th, towerH);
+
+    // Threshold sill across walkway
+    if (isEW) {
+      drawIsoBox(ctx, sx, sy, -0.36, -pierOffset + th, 0.36, pierOffset - th, 0, 3, {
+        top: isTimber ? pal.woodMid : pal.stoneMid,
+        left: pal.stoneDark,
+        right: pal.stoneDeep,
+        rim: pal.stoneHi,
+      }, { flash });
+    } else {
+      drawIsoBox(ctx, sx, sy, -pierOffset + tw, -0.36, pierOffset - tw, 0.36, 0, 3, {
+        top: isTimber ? pal.woodMid : pal.stoneMid,
+        left: pal.stoneDark,
+        right: pal.stoneDeep,
+        rim: pal.stoneHi,
+      }, { flash });
+    }
+
+    drawPier(rearX, rearY, false);
+  }
+
+  if (layer === 'overhead' || layer === 'full') {
+    const lintelZ0 = Math.round((obs.archClearanceM ?? metrics.archClearanceM ?? 3.3) * RENDER_PX_PER_METER);
+    const lintelZ1 = Math.max(lintelZ0 + 22, Math.round(towerH * 0.86));
+    const lx0 = isEW ? -0.4 : -pierOffset + 0.1;
+    const lx1 = isEW ? 0.4 : pierOffset - 0.1;
+    const ly0 = isEW ? -pierOffset + 0.1 : -0.4;
+    const ly1 = isEW ? pierOffset - 0.1 : 0.4;
+    const innerHalf = Math.max(0.6, pierOffset - (isEW ? th : tw) - 0.08);
+
+    // Raised portcullis teeth (stone/iron/infernal gates) or diagonal timber braces
+    if (!flash) {
+      if (!isTimber) {
+        const teeth = [-innerHalf * 0.72, -innerHalf * 0.36, 0, innerHalf * 0.36, innerHalf * 0.72];
+        const bL = isoPt(sx, sy, isEW ? 0.32 : -innerHalf, isEW ? -innerHalf : 0.32, lintelZ0 - 8);
+        const bR = isoPt(sx, sy, isEW ? 0.32 : innerHalf, isEW ? innerHalf : 0.32, lintelZ0 - 8);
+        drawLine(ctx, bL, bR, OUTLINE, 3);
+        drawLine(ctx, bL, bR, isInfernal ? '#991b1b' : '#64748b', 1);
+        for (const t of teeth) {
+          const pTop = isoPt(sx, sy, isEW ? 0.32 : t, isEW ? t : 0.32, lintelZ0);
+          pxRect(ctx, pTop.x - 1, pTop.y, 3, 20, OUTLINE);
+          pxRect(ctx, pTop.x, pTop.y + 1, 1, 18, isInfernal ? '#dc2626' : '#94a3b8');
+        }
+      } else {
+        // Diagonal timber knee-braces under bridge lintel
+        const pL0 = isoPt(sx, sy, isEW ? 0.32 : -innerHalf, isEW ? -innerHalf : 0.32, lintelZ0 - 20);
+        const pL1 = isoPt(sx, sy, isEW ? 0.32 : -innerHalf * 0.45, isEW ? -innerHalf * 0.45 : 0.32, lintelZ0);
+        const pR0 = isoPt(sx, sy, isEW ? 0.32 : innerHalf, isEW ? innerHalf : 0.32, lintelZ0 - 20);
+        const pR1 = isoPt(sx, sy, isEW ? 0.32 : innerHalf * 0.45, isEW ? innerHalf * 0.45 : 0.32, lintelZ0);
+        drawLine(ctx, pL0, pL1, OUTLINE, 5);
+        drawLine(ctx, pL0, pL1, pal.woodHi, 2);
+        drawLine(ctx, pR0, pR1, OUTLINE, 5);
+        drawLine(ctx, pR0, pR1, pal.woodHi, 2);
+      }
+    }
+
+    // Overhead bridge / gatehouse lintel
+    drawIsoBox(ctx, sx, sy, lx0, ly0, lx1, ly1, lintelZ0, lintelZ1, bodyColors, {
+      flash,
+      mortar: !isTimber,
+      mortarStep: 9,
+    });
+
+    // Center heraldic emblem / glowing ward crest on lintel
+    if (!flash) {
+      const crestPt = isoPt(sx, sy, isEW ? 0.42 : 0, isEW ? 0 : 0.42, Math.round((lintelZ0 + lintelZ1) * 0.5));
+      pxRect(ctx, crestPt.x - 5, crestPt.y - 6, 10, 12, OUTLINE);
+      pxRect(ctx, crestPt.x - 4, crestPt.y - 5, 8, 10, pal.brass);
+      pxRect(ctx, crestPt.x - 2, crestPt.y - 3, 4, 6, lanternCol);
+    }
+
+    drawPier(frontX, frontY, true);
+  }
+}
+
+function drawWatchtower(ctx, obs, sx, sy, time, pal, flash, dmgRatio) {
+  const metrics = PROP_WORLD_METRICS.watchtower;
+  const hw = (obs.w ?? metrics.w) * 0.5;
+  const hh = (obs.h ?? metrics.h) * 0.5;
+  const totalH = Math.round((obs.heightM ?? metrics.heightM) * RENDER_PX_PER_METER);
+  const mood = String(obs.mood || 'ruins');
+  const isTimber = mood === 'meadow' || mood === 'wilds' || mood === 'mire';
+  const isInfernal = mood === 'hell' || mood === 'endless';
+
+  drawIsoShadow(ctx, sx, sy, -hw, -hh, hw, hh, totalH);
+
+  // 1. Wide reinforced stone base plinth
+  const plinthH = Math.round(totalH * 0.14);
+  drawIsoBox(ctx, sx, sy, -hw, -hh, hw, hh, 0, plinthH, {
+    top: pal.stoneHi,
+    left: pal.stoneMid,
+    right: pal.stoneDark,
+    rim: pal.stoneRim || pal.stoneHi,
+    mortar: pal.stoneDeep,
+  }, { flash, mortar: true, mortarStep: 9 });
+
+  // 2. Tapered main tower shaft
+  const shaftW = hw * 0.78;
+  const shaftH = hh * 0.78;
+  const deckZ = Math.round(totalH * 0.68);
+  if (isTimber) {
+    // Timber corner posts + planked shaft
+    drawIsoBox(ctx, sx, sy, -shaftW, -shaftH, shaftW, shaftH, plinthH - 2, deckZ, {
+      top: pal.woodHi,
+      left: pal.woodMid,
+      right: pal.woodDark,
+      rim: pal.woodRim,
+    }, { flash });
+    // Structural X-bracing lines on visible faces
+    if (!flash) {
+      const swB = isoPt(sx, sy, -shaftW, shaftH, plinthH + 4);
+      const seB = isoPt(sx, sy, shaftW, shaftH, plinthH + 4);
+      const neB = isoPt(sx, sy, shaftW, -shaftH, plinthH + 4);
+      const swT = isoPt(sx, sy, -shaftW, shaftH, deckZ - 6);
+      const seT = isoPt(sx, sy, shaftW, shaftH, deckZ - 6);
+      const neT = isoPt(sx, sy, shaftW, -shaftH, deckZ - 6);
+      drawLine(ctx, swB, seT, pal.woodDark, 2);
+      drawLine(ctx, seB, swT, pal.woodDark, 2);
+      drawLine(ctx, seB, neT, OUTLINE, 2);
+      drawLine(ctx, neB, seT, OUTLINE, 2);
+    }
+  } else {
+    drawIsoBox(ctx, sx, sy, -shaftW, -shaftH, shaftW, shaftH, plinthH - 2, deckZ, {
+      top: pal.stoneHi,
+      left: pal.stoneMid,
+      right: pal.stoneDark,
+      rim: pal.stoneRim || pal.stoneHi,
+      mortar: pal.stoneDeep,
+    }, { flash, mortar: true, mortarStep: 11 });
+    // Recessed vertical arrow slits on both visible faces
+    if (!flash) {
+      const slitZ = Math.round((plinthH + deckZ) * 0.52);
+      const slitL = isoPt(sx, sy, 0, shaftH + 0.02, slitZ);
+      const slitR = isoPt(sx, sy, shaftW + 0.02, 0, slitZ);
+      pxRect(ctx, slitL.x - 2, slitL.y - 10, 4, 20, OUTLINE);
+      pxRect(ctx, slitL.x - 1, slitL.y - 8, 2, 16, isInfernal ? '#dc2626' : '#0f172a');
+      pxRect(ctx, slitR.x - 2, slitR.y - 10, 4, 20, OUTLINE);
+      pxRect(ctx, slitR.x - 1, slitR.y - 8, 2, 16, isInfernal ? '#991b1b' : '#0f172a');
+    }
+  }
+
+  // 3. Cantilevered overhanging lookout gallery / parapet deck
+  const deckW = hw * 0.96;
+  const deckH = hh * 0.96;
+  const galleryTopZ = Math.round(totalH * 0.80);
+  drawIsoBox(ctx, sx, sy, -deckW, -deckH, deckW, deckH, deckZ - 2, galleryTopZ, {
+    top: isTimber ? pal.woodRim : pal.stoneHi,
+    left: isTimber ? pal.woodHi : pal.stoneMid,
+    right: isTimber ? pal.woodDark : pal.stoneDark,
+    rim: pal.brassHi,
+    mortar: pal.stoneDeep,
+  }, { flash, mortar: !isTimber, mortarStep: 8 });
+
+  // 4. Roof spire (meadow/wilds/mire/ruins) OR spiked brazier crown (cavern/hell/endless)
+  const beaconCol =
+    mood === 'mire' ? '#84cc16' :
+    mood === 'cavern' ? '#38bdf8' :
+    mood === 'endless' ? '#e879f9' :
+    mood === 'hell' ? '#f97316' :
+    '#fbbf24';
+  const beaconCore =
+    mood === 'mire' ? '#ecfccb' :
+    mood === 'cavern' ? '#e0f2fe' :
+    mood === 'endless' ? '#fae8ff' :
+    '#fef08a';
+
+  if (isTimber || mood === 'ruins') {
+    // Open lookout posts + pitched pyramid shingle/slate roof
+    const postTopZ = galleryTopZ + 22;
+    for (const [px, py] of [[-deckW * 0.78, -deckH * 0.78], [deckW * 0.78, -deckH * 0.78], [-deckW * 0.78, deckH * 0.78], [deckW * 0.78, deckH * 0.78]]) {
+      drawIsoBox(ctx, sx, sy, px - 0.12, py - 0.12, px + 0.12, py + 0.12, galleryTopZ, postTopZ, {
+        top: pal.woodRim,
+        left: pal.woodHi,
+        right: pal.woodDark,
+        rim: pal.woodRim,
+      }, { flash });
+    }
+    // Glowing lookout lantern hanging inside gallery
+    if (!flash) {
+      const pulse = 0.76 + 0.24 * Math.sin(time * 5.2 + (obs.x || 0));
+      const lanPt = isoPt(sx, sy, 0, 0, galleryTopZ + 12);
+      const prevA = ctx.globalAlpha;
+      ctx.globalAlpha = prevA * 0.28 * pulse;
+      ctx.fillStyle = beaconCol;
+      ctx.beginPath();
+      ctx.arc(lanPt.x, lanPt.y, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = prevA;
+      pxRect(ctx, lanPt.x - 3, lanPt.y - 4, 6, 8, beaconCol);
+      pxRect(ctx, lanPt.x - 1, lanPt.y - 2, 2, 4, beaconCore);
+    }
+    // Overhanging pitched roof
+    const rW = deckW + 0.22;
+    const rH = deckH + 0.22;
+    const apex = isoPt(sx, sy, 0, 0, totalH + 14);
+    const nw = isoPt(sx, sy, -rW, -rH, postTopZ - 2);
+    const ne = isoPt(sx, sy, rW, -rH, postTopZ - 2);
+    const se = isoPt(sx, sy, rW, rH, postTopZ - 2);
+    const sw = isoPt(sx, sy, -rW, rH, postTopZ - 2);
+    fillPoly(ctx, [sw, se, apex], flash ? '#ffffff' : pal.slateMid);
+    fillPoly(ctx, [se, ne, apex], flash ? '#e2e8f0' : pal.slateDark);
+    fillPoly(ctx, [nw, sw, apex], flash ? '#f8fafc' : pal.slateHi);
+    strokePoly(ctx, [nw, sw, se, ne], OUTLINE, 1);
+    drawLine(ctx, sw, apex, OUTLINE, 1);
+    drawLine(ctx, se, apex, OUTLINE, 1);
+    drawLine(ctx, ne, apex, OUTLINE, 1);
+    // Finial spike / pennant
+    if (!flash) {
+      pxRect(ctx, apex.x - 1, apex.y - 10, 2, 10, pal.brassHi);
+      pxRect(ctx, apex.x + 1, apex.y - 9, 8, 4, pal.accent);
+    }
+  } else {
+    // Battlemented iron/obsidian beacon tower crown with blazing brazier/crystal
+    const mOff = deckW * 0.65;
+    for (const [mx, my] of [[-mOff, -mOff], [mOff, -mOff], [-mOff, mOff], [mOff, mOff]]) {
+      drawIsoBox(ctx, sx, sy, mx - 0.22, my - 0.22, mx + 0.22, my + 0.22, galleryTopZ, galleryTopZ + (isInfernal ? 22 : 16), {
+        top: isInfernal ? pal.slateTrim : pal.stoneRim,
+        left: pal.stoneMid,
+        right: pal.stoneDeep,
+        rim: pal.brassHi,
+      }, { flash });
+    }
+    if (!flash) {
+      const pulse = 0.78 + 0.22 * Math.sin(time * 6.4 + (obs.x || 0) * 1.3);
+      const bPt = isoPt(sx, sy, 0, 0, galleryTopZ + 10);
+      const prevA = ctx.globalAlpha;
+      ctx.globalAlpha = prevA * 0.30 * pulse;
+      ctx.fillStyle = beaconCol;
+      ctx.beginPath();
+      ctx.arc(bPt.x, bPt.y - 8, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = prevA * pulse;
+      pxRect(ctx, bPt.x - 8, bPt.y - 5, 16, 7, OUTLINE);
+      pxRect(ctx, bPt.x - 6, bPt.y - 12, 12, 10, beaconCol);
+      pxRect(ctx, bPt.x - 3, bPt.y - 18, 6, 12, beaconCore);
+      ctx.globalAlpha = prevA;
+    }
+  }
+
+  drawDamageCracksIso(ctx, sx, sy, -shaftW, -shaftH, shaftW, shaftH, deckZ, dmgRatio);
+}
+
+function drawOutpostHall(ctx, obs, sx, sy, time, pal, flash, dmgRatio) {
+  const metrics = PROP_WORLD_METRICS.outpost_hall;
+  const hw = (obs.w ?? metrics.w) * 0.5;
+  const hh = (obs.h ?? metrics.h) * 0.5;
+  const totalH = Math.round((obs.heightM ?? metrics.heightM) * RENDER_PX_PER_METER);
+  const mood = String(obs.mood || 'meadow');
+  const isTimber = mood === 'meadow' || mood === 'wilds' || mood === 'mire';
+  const isInfernal = mood === 'hell' || mood === 'endless';
+  const isStoneKeep = mood === 'ruins' || mood === 'cavern' || isInfernal;
+
+  drawIsoShadow(ctx, sx, sy, -hw, -hh, hw, hh, totalH);
+
+  const plinthH = Math.round(totalH * 0.14);
+  const wallTopZ = Math.round(totalH * 0.62);
+
+  // 1. Foundation (raised pilings in mire, stepped stone foundation elsewhere)
+  if (mood === 'mire') {
+    for (const [px, py] of [[-hw * 0.88, -hh * 0.84], [0, -hh * 0.84], [hw * 0.88, -hh * 0.84], [-hw * 0.88, hh * 0.84], [0, hh * 0.84], [hw * 0.88, hh * 0.84]]) {
+      drawIsoBox(ctx, sx, sy, px - 0.18, py - 0.18, px + 0.18, py + 0.18, 0, plinthH + 4, {
+        top: pal.woodMid,
+        left: pal.woodDark,
+        right: OUTLINE,
+        rim: pal.woodHi,
+      }, { flash });
+    }
+    drawIsoBox(ctx, sx, sy, -hw, -hh, hw, hh, plinthH - 2, plinthH + 6, {
+      top: pal.woodHi,
+      left: pal.woodMid,
+      right: pal.woodDark,
+      rim: pal.woodRim,
+    }, { flash });
+  } else {
+    drawIsoBox(ctx, sx, sy, -hw - 0.08, -hh - 0.08, hw + 0.08, hh + 0.08, 0, plinthH, {
+      top: pal.stoneMid,
+      left: pal.stoneDark,
+      right: pal.stoneDeep,
+      rim: pal.stoneHi,
+    }, { flash });
+  }
+
+  // 2. Main hall walls
+  const wallColors = isTimber
+    ? {
+        top: mood === 'meadow' ? '#d8ccb2' : pal.woodHi,
+        left: mood === 'meadow' ? '#c9ba9b' : pal.woodMid,
+        right: mood === 'meadow' ? '#9e8f72' : pal.woodDark,
+        rim: pal.woodRim,
+      }
+    : {
+        top: pal.stoneHi,
+        left: pal.stoneMid,
+        right: pal.stoneDark,
+        rim: pal.stoneRim || pal.stoneHi,
+        mortar: pal.stoneDeep,
+      };
+
+  drawIsoBox(ctx, sx, sy, -hw * 0.94, -hh * 0.92, hw * 0.94, hh * 0.92, plinthH - 1, wallTopZ, wallColors, {
+    flash,
+    mortar: isStoneKeep,
+    mortarStep: 11,
+  });
+
+  // Heavy corner timber posts or stone buttresses
+  for (const [bx, by] of [[-hw * 0.94, hh * 0.92], [hw * 0.94, hh * 0.92], [hw * 0.94, -hh * 0.92]]) {
+    drawIsoBox(ctx, sx, sy, bx - 0.2, by - 0.2, bx + 0.2, by + 0.2, plinthH - 1, wallTopZ + 3, {
+      top: isTimber ? pal.woodRim : pal.stoneRim,
+      left: isTimber ? pal.woodHi : pal.stoneMid,
+      right: isTimber ? pal.woodDark : pal.stoneDeep,
+      rim: pal.brassHi,
+    }, { flash });
+  }
+
+  // 3. Arched entrance door + glowing biome windows on front (SW) and side (SE) walls
+  if (!flash) {
+    const winCol =
+      mood === 'mire' ? '#84cc16' :
+      mood === 'cavern' ? '#38bdf8' :
+      mood === 'endless' ? '#e879f9' :
+      mood === 'hell' ? '#f97316' :
+      '#fbbf24';
+    const winCore =
+      mood === 'mire' ? '#ecfccb' :
+      mood === 'cavern' ? '#e0f2fe' :
+      mood === 'endless' ? '#fae8ff' :
+      '#fef08a';
+    const pulse = 0.84 + 0.16 * Math.sin(time * 4.4 + (obs.x || 0));
+
+    // Recessed main doorway on SW face
+    const d0 = isoPt(sx, sy, -0.45, hh * 0.93, plinthH + 2);
+    const d1 = isoPt(sx, sy, 0.45, hh * 0.93, plinthH + 2);
+    const d2 = isoPt(sx, sy, 0.45, hh * 0.93, plinthH + 34);
+    const d3 = isoPt(sx, sy, -0.45, hh * 0.93, plinthH + 34);
+    fillPoly(ctx, [d0, d1, d2, d3], OUTLINE);
+    const innerD0 = lerpPt(d0, d1, 0.14);
+    const innerD1 = lerpPt(d0, d1, 0.86);
+    const innerD2 = lerpPt(d3, d2, 0.86);
+    const innerD3 = lerpPt(d3, d2, 0.14);
+    fillPoly(ctx, [innerD0, innerD1, innerD2, innerD3], isInfernal ? '#450a0a' : pal.woodDark);
+
+    // Glowing flanking windows on SW face + side window on SE face
+    const winZ = Math.round((plinthH + wallTopZ) * 0.56);
+    const winPts = [
+      isoPt(sx, sy, -hw * 0.52, hh * 0.94, winZ),
+      isoPt(sx, sy, hw * 0.52, hh * 0.94, winZ),
+      isoPt(sx, sy, hw * 0.95, 0, winZ),
+    ];
+    for (const wp of winPts) {
+      pxRect(ctx, wp.x - 6, wp.y - 8, 12, 16, OUTLINE);
+      const prevA = ctx.globalAlpha;
+      ctx.globalAlpha = prevA * pulse;
+      pxRect(ctx, wp.x - 4, wp.y - 6, 8, 12, winCol);
+      pxRect(ctx, wp.x - 2, wp.y - 4, 4, 6, winCore);
+      ctx.globalAlpha = prevA;
+      // Mullion cross
+      pxRect(ctx, wp.x - 5, wp.y - 1, 10, 2, OUTLINE);
+      pxRect(ctx, wp.x - 1, wp.y - 7, 2, 14, OUTLINE);
+    }
+  }
+
+  // 4. Biome-authentic roof (pitched gable lodge / crenellated war-keep)
+  const rW = hw * 1.06;
+  const rH = hh * 1.06;
+  if (isInfernal || mood === 'ruins') {
+    // Battlemented stone keep roof with stepped parapet & corner merlons
+    drawIsoBox(ctx, sx, sy, -rW, -rH, rW, rH, wallTopZ - 2, wallTopZ + 12, {
+      top: pal.stoneHi,
+      left: pal.stoneMid,
+      right: pal.stoneDark,
+      rim: pal.stoneRim || pal.stoneHi,
+    }, { flash });
+    // Inner pitched command roof crest rising inside the parapet
+    const ridgeZ = totalH + 8;
+    const rw = hw * 0.72;
+    const rh = hh * 0.72;
+    const rNW = isoPt(sx, sy, -rw, -rh, wallTopZ + 10);
+    const rNE = isoPt(sx, sy, rw, -rh, wallTopZ + 10);
+    const rSE = isoPt(sx, sy, rw, rh, wallTopZ + 10);
+    const rSW = isoPt(sx, sy, -rw, rh, wallTopZ + 10);
+    const gW = isoPt(sx, sy, -rw * 0.85, 0, ridgeZ);
+    const gE = isoPt(sx, sy, rw * 0.85, 0, ridgeZ);
+    fillPoly(ctx, [rSW, rSE, gE, gW], flash ? '#ffffff' : pal.slateMid);
+    fillPoly(ctx, [rSE, rNE, gE], flash ? '#e2e8f0' : pal.slateDark);
+    fillPoly(ctx, [rNW, rNE, gE, gW], flash ? '#f8fafc' : pal.slateHi);
+    strokePoly(ctx, [rSW, rSE, gE, gW], OUTLINE, 1);
+    strokePoly(ctx, [rSE, rNE, gE], OUTLINE, 1);
+    drawLine(ctx, gW, gE, isInfernal ? pal.accent : pal.brassHi, 2);
+  } else {
+    // Overhanging pitched gable roof (meadow lodge, wilds longhouse, cavern iron-roof, mire wardhouse)
+    const ridgeZ = totalH + 10;
+    const rNW = isoPt(sx, sy, -rW, -rH, wallTopZ - 2);
+    const rNE = isoPt(sx, sy, rW, -rH, wallTopZ - 2);
+    const rSE = isoPt(sx, sy, rW, rH, wallTopZ - 2);
+    const rSW = isoPt(sx, sy, -rW, rH, wallTopZ - 2);
+    const gW = isoPt(sx, sy, -rW, 0, ridgeZ);
+    const gE = isoPt(sx, sy, rW, 0, ridgeZ);
+
+    fillPoly(ctx, [rNW, rNE, gE, gW], flash ? '#f8fafc' : pal.slateHi);
+    fillPoly(ctx, [rSW, rSE, gE, gW], flash ? '#ffffff' : pal.slateMid);
+    fillPoly(ctx, [rSE, rNE, gE], flash ? '#e2e8f0' : pal.woodDark);
+    strokePoly(ctx, [rSW, rSE, gE, gW], OUTLINE, 1);
+    strokePoly(ctx, [rSE, rNE, gE], OUTLINE, 1);
+    drawLine(ctx, gW, gE, pal.slateTrim || pal.brassHi, 2);
+
+    // Stone / iron chimney flue on rear roof slope
+    drawIsoBox(ctx, sx, sy, -hw * 0.48, -hh * 0.48, -hw * 0.14, -hh * 0.14, wallTopZ + 8, ridgeZ + 18, {
+      top: pal.stoneDark,
+      left: pal.stoneMid,
+      right: pal.stoneDeep,
+      rim: pal.stoneHi,
+    }, { flash });
+    if (!flash) {
+      const smokePt = isoPt(sx, sy, -hw * 0.31, -hh * 0.31, ridgeZ + 22);
+      const drift = Math.sin(time * 2.4 + (obs.x || 0)) * 4;
+      const prevA = ctx.globalAlpha;
+      ctx.globalAlpha = prevA * 0.32;
+      ctx.fillStyle = mood === 'cavern' ? '#94a3b8' : '#e2e8f0';
+      ctx.beginPath();
+      ctx.arc(smokePt.x + drift, smokePt.y - 6, 7, 0, Math.PI * 2);
+      ctx.arc(smokePt.x + drift * 1.6 + 4, smokePt.y - 16, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = prevA;
+    }
+  }
+
+  drawDamageCracksIso(ctx, sx, sy, -hw * 0.9, -hh * 0.9, hw * 0.9, hh * 0.9, wallTopZ, dmgRatio);
+}
+
+function drawSmithyShelter(ctx, obs, sx, sy, time, pal, flash, dmgRatio) {
+  const metrics = PROP_WORLD_METRICS.smithy_shelter;
+  const hw = (obs.w ?? metrics.w) * 0.5;
+  const hh = (obs.h ?? metrics.h) * 0.5;
+  const totalH = Math.round((obs.heightM ?? metrics.heightM) * RENDER_PX_PER_METER);
+  const eaveZ = Math.round(totalH * 0.64);
+  const ridgeZ = totalH + 6;
+
+  drawIsoShadow(ctx, sx, sy, -hw, -hh, hw, hh, totalH);
+
+  // 1. Stone forge deck pad
+  drawIsoBox(ctx, sx, sy, -hw, -hh, hw, hh, 0, 7, {
+    top: pal.stoneMid,
+    left: pal.stoneDark,
+    right: pal.stoneDeep,
+    rim: pal.stoneHi,
+  }, { flash });
+
+  // 2. Rear stone forge furnace + glowing ember firebox + tall chimney stack
+  drawIsoBox(ctx, sx, sy, -hw * 0.82, -hh * 0.82, -hw * 0.05, -hh * 0.12, 6, eaveZ - 4, {
+    top: pal.stoneHi,
+    left: pal.stoneMid,
+    right: pal.stoneDark,
+    rim: pal.stoneRim || pal.stoneHi,
+    mortar: pal.stoneDeep,
+  }, { flash, mortar: true, mortarStep: 8 });
+  // Chimney rising above roof
+  drawIsoBox(ctx, sx, sy, -hw * 0.72, -hh * 0.74, -hw * 0.28, -hh * 0.28, eaveZ - 6, ridgeZ + 20, {
+    top: pal.stoneDark,
+    left: pal.stoneMid,
+    right: pal.stoneDeep,
+    rim: pal.stoneHi,
+  }, { flash });
+
+  // Glowing coal bed inside furnace mouth
+  if (!flash) {
+    const pulse = 0.78 + 0.22 * Math.sin(time * 7.5 + (obs.x || 0));
+    const hearthPt = isoPt(sx, sy, -hw * 0.42, -hh * 0.08, 22);
+    const prevA = ctx.globalAlpha;
+    ctx.globalAlpha = prevA * 0.32 * pulse;
+    ctx.fillStyle = '#f97316';
+    ctx.beginPath();
+    ctx.arc(hearthPt.x, hearthPt.y, 18, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = prevA;
+    pxRect(ctx, hearthPt.x - 8, hearthPt.y - 6, 16, 12, OUTLINE);
+    pxRect(ctx, hearthPt.x - 6, hearthPt.y - 4, 12, 8, '#ea580c');
+    pxRect(ctx, hearthPt.x - 4, hearthPt.y - 2, 8, 5, '#fbbf24');
+    pxRect(ctx, hearthPt.x - 2, hearthPt.y - 1, 4, 3, '#fef08a');
+  }
+
+  // 3. Four heavy timber/iron corner pavilion posts
+  const postCoords = [
+    [-hw * 0.88, -hh * 0.84],
+    [hw * 0.88, -hh * 0.84],
+    [-hw * 0.88, hh * 0.84],
+    [hw * 0.88, hh * 0.84],
+  ];
+  for (const [px, py] of postCoords) {
+    drawIsoBox(ctx, sx, sy, px - 0.14, py - 0.14, px + 0.14, py + 0.14, 6, eaveZ, {
+      top: pal.woodRim,
+      left: pal.woodHi,
+      right: pal.woodDark,
+      rim: pal.woodRim,
+    }, { flash });
+  }
+
+  // 4. Open pitched blacksmith canopy roof
+  const rW = hw * 1.08;
+  const rH = hh * 1.08;
+  const rNW = isoPt(sx, sy, -rW, -rH, eaveZ - 2);
+  const rNE = isoPt(sx, sy, rW, -rH, eaveZ - 2);
+  const rSE = isoPt(sx, sy, rW, rH, eaveZ - 2);
+  const rSW = isoPt(sx, sy, -rW, rH, eaveZ - 2);
+  const gW = isoPt(sx, sy, -rW, 0, ridgeZ);
+  const gE = isoPt(sx, sy, rW, 0, ridgeZ);
+
+  fillPoly(ctx, [rNW, rNE, gE, gW], flash ? '#f8fafc' : pal.slateHi);
+  fillPoly(ctx, [rSW, rSE, gE, gW], flash ? '#ffffff' : pal.slateMid);
+  fillPoly(ctx, [rSE, rNE, gE], flash ? '#e2e8f0' : pal.slateDark);
+  strokePoly(ctx, [rSW, rSE, gE, gW], OUTLINE, 1);
+  strokePoly(ctx, [rSE, rNE, gE], OUTLINE, 1);
+  drawLine(ctx, gW, gE, pal.brassHi, 2);
+
+  // Subtle ember smoke rising from chimney
+  if (!flash) {
+    const smPt = isoPt(sx, sy, -hw * 0.5, -hh * 0.5, ridgeZ + 22);
+    const drift = Math.sin(time * 3.1 + (obs.y || 0)) * 4;
+    const prevA = ctx.globalAlpha;
+    ctx.globalAlpha = prevA * 0.34;
+    ctx.fillStyle = '#cbd5e1';
+    ctx.beginPath();
+    ctx.arc(smPt.x + drift, smPt.y - 6, 6, 0, Math.PI * 2);
+    ctx.arc(smPt.x + drift * 1.4 + 3, smPt.y - 15, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = prevA;
+  }
+
+  drawDamageCracksIso(ctx, sx, sy, -hw * 0.85, -hh * 0.85, hw * 0.85, hh * 0.85, eaveZ, dmgRatio);
 }
 
 /**
@@ -3271,6 +4196,21 @@ export function drawCompositeStructure(ctx, obs, sx, sy, time = 0, options = {})
       break;
     case 'hell_altar':
       drawHellAltar(ctx, obs, x, y, time, pal, flash, dmgRatio);
+      break;
+    case 'palisade_wall':
+      drawPalisadeWall(ctx, obs, x, y, pal, flash, dmgRatio, options);
+      break;
+    case 'bastion_gate':
+      drawBastionGate(ctx, obs, x, y, time, pal, flash, dmgRatio, layer);
+      break;
+    case 'watchtower':
+      drawWatchtower(ctx, obs, x, y, time, pal, flash, dmgRatio);
+      break;
+    case 'outpost_hall':
+      drawOutpostHall(ctx, obs, x, y, time, pal, flash, dmgRatio);
+      break;
+    case 'smithy_shelter':
+      drawSmithyShelter(ctx, obs, x, y, time, pal, flash, dmgRatio);
       break;
     default:
       break;

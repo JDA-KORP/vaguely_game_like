@@ -60,7 +60,7 @@ export function sleepDistantEnemies({
   const sleptIds = [];
   for (let i = enemies.length - 1; i >= 0; i--) {
     const e = enemies[i];
-    if (!e || e.isBoss) continue;
+    if (!e || e.isBoss || e.isSecretPig) continue;
     if (isWithinRadius(e.x, e.y, playerX, playerY, sleepRadius)) continue;
 
     sleptIds.push(e.id);

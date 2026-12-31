@@ -97,6 +97,11 @@ const VALID_OBSTACLE_KINDS = new Set([
   'infernal_pillar',
   'hell_altar',
   'obsidian_arch',
+  'watchtower',
+  'outpost_hall',
+  'smithy_shelter',
+  'palisade_wall',
+  'bastion_gate',
 ]);
 
 const VALID_REWARD_KINDS = new Set([
@@ -348,6 +353,8 @@ function cloneZoneRuntime(src) {
       ...wp,
       points: (wp.points || []).map((pt) => ({ ...pt })),
     })),
+    terrainLayout: src.terrainLayout || null,
+    terrainTheme: src.terrainTheme || null,
     baseDens: (src.baseDens || src.dens || []).map((d) => ({ ...d })),
     dens: (src.dens || []).map((d) => ({ ...d })),
     candidateBossSpots: (src.candidateBossSpots || []).map((b) => ({ ...b })),

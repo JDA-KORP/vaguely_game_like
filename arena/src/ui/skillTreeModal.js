@@ -118,6 +118,7 @@ function escapeHtml(str) {
 export function createSkillTreeModal({ containerEl, engine, onChanged }) {
   let isOpen = false;
   let selectedNodeId = null;
+  let hoveredNodeId = null;
   let lastClassId = null;
 
   function ensureSelection(snapshot) {
@@ -126,6 +127,7 @@ export function createSkillTreeModal({ containerEl, engine, onChanged }) {
     if (lastClassId !== snapshot.classId || !selectedNodeId || !tree.nodeMap[selectedNodeId]) {
       lastClassId = snapshot.classId;
       selectedNodeId = loadout?.[0] || tree.nodes[0]?.id || null;
+      hoveredNodeId = null;
     }
     return tree.nodeMap[selectedNodeId] || tree.nodes[0] || null;
   }
@@ -147,21 +149,45 @@ export function createSkillTreeModal({ containerEl, engine, onChanged }) {
     const x2 = toNode.x;
     const y2 = toNode.y;
 
-    if (edge.kind === 'spine' || edge.kind === 'keystone') {
+    if (x1 === x2 || edge.kind === 'spine' || edge.kind === 'keystone') {
       return `M ${x1} ${y1} L ${x2} ${y2}`;
     }
-    if (edge.kind === 'passive') {
-      // Smooth clean elbow from active spine node to flanking passive
-      const midY = y2;
-      return `M ${x1} ${y1} Q ${x1} ${midY} ${x2} ${y2}`;
-    }
-    // Hybrid bridge gentle S-curve
+    // Clean horizontal S-curve so wing passives and hybrid bridges branch cleanly off the spine
     const midX = (x1 + x2) / 2;
     return `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`;
   }
 
+  function updateInspectorOnly() {
+    if (!isOpen || !containerEl) return;
+    const inspectorMain = containerEl.querySelector('.st-inspector-main');
+    if (!inspectorMain) return;
+    const snap = engine.getSkillTreeSnapshot();
+    const { tree } = snap;
+    if (!tree) return;
+    const selectedNode = ensureSelection(snap);
+    const activeNode = (hoveredNodeId && tree.nodeMap[hoveredNodeId]) || selectedNode;
+    if (!activeNode) return;
+    const isPreview = Boolean(hoveredNodeId && selectedNode && hoveredNodeId !== selectedNode.id);
+    inspectorMain.innerHTML = renderInspector(snap, activeNode, { isPreview });
+  }
+
+  function selectNodeInPlace(nodeId) {
+    selectedNodeId = nodeId;
+    hoveredNodeId = null;
+    const nodes = containerEl.querySelectorAll('.st-node[data-node-id]');
+    for (const el of nodes) {
+      el.classList.toggle('is-selected', el.dataset.nodeId === nodeId);
+    }
+    const hotbarSlots = containerEl.querySelectorAll('.st-hotbar-slot[data-select-node]');
+    for (const el of hotbarSlots) {
+      el.classList.toggle('is-selected', el.dataset.selectNode === nodeId);
+    }
+    updateInspectorOnly();
+  }
+
   function render() {
     if (!isOpen || !containerEl) return;
+    const prevScrollTop = containerEl.querySelector('.st-graph-scroll')?.scrollTop || 0;
     const snap = engine.getSkillTreeSnapshot();
     const { tree, ranks, availablePoints, spentPoints, totalPoints, bonuses, loadout, progressionMode, level } = snap;
     if (!tree) return;
@@ -242,15 +268,17 @@ export function createSkillTreeModal({ containerEl, engine, onChanged }) {
       })
       .join('');
 
-    // Build Inspector Rail details for selectedNode
-    const inspectorHtml = selectedNode ? renderInspector(snap, selectedNode) : '';
+    // Build Inspector Rail details for hovered (if any) or selectedNode
+    const inspectedNode = (hoveredNodeId && tree.nodeMap[hoveredNodeId]) || selectedNode;
+    const isPreview = Boolean(hoveredNodeId && selectedNode && hoveredNodeId !== selectedNode.id);
+    const inspectorHtml = inspectedNode ? renderInspector(snap, inspectedNode, { isPreview }) : '';
 
     // Build active passive summary text
     const summaryMods = formatModifierLines(bonuses, 1);
     const summaryText =
       summaryMods.length > 0
-        ? summaryMods.slice(0, 6).join(' · ')
-        : 'Invest into passives or keystones to gain stat bonuses.';
+        ? summaryMods.slice(0, 8).join(' · ')
+        : 'Invest into passives, notables, or keystones to gain stat bonuses.';
 
     // Build 4-slot live action bar preview
     const hotbarHtml = loadout
@@ -346,15 +374,17 @@ export function createSkillTreeModal({ containerEl, engine, onChanged }) {
               </div>
             </div>
 
-            <div class="st-graph-stage" id="st-graph-stage">
-              <svg class="st-edges-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-                ${edgePathsHtml}
-              </svg>
-              ${nodesHtml}
+            <div class="st-graph-scroll">
+              <div class="st-graph-stage" id="st-graph-stage">
+                <svg class="st-edges-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+                  ${edgePathsHtml}
+                </svg>
+                ${nodesHtml}
+              </div>
             </div>
 
             <div class="st-canvas-footer">
-              <span>Left-click node to invest · Right-click to refund</span>
+              <span>Hover to preview · Click to inspect · Double-click or Shift+Click to invest · Right-click to refund</span>
               <span>Keystones require Tier 4 &amp; 6 branch pts</span>
             </div>
           </section>
@@ -375,9 +405,13 @@ export function createSkillTreeModal({ containerEl, engine, onChanged }) {
         </div>
       </div>
     `;
+    const scrollEl = containerEl.querySelector('.st-graph-scroll');
+    if (scrollEl && prevScrollTop > 0) {
+      scrollEl.scrollTop = prevScrollTop;
+    }
   }
 
-  function renderInspector(snap, node) {
+  function renderInspector(snap, node, { isPreview = false } = {}) {
     const { tree, ranks, availablePoints, loadout, progressionMode, bonuses } = snap;
     const rank = ranks[node.id] || 0;
     const investCheck = canInvestNode(tree, ranks, node.id, availablePoints);
@@ -388,9 +422,11 @@ export function createSkillTreeModal({ containerEl, engine, onChanged }) {
         ? `Active Skill · Tier ${node.tier}`
         : node.kind === 'passive'
           ? 'Minor Passive'
-          : node.kind === 'hybrid'
-            ? 'Hybrid Bridge Notable'
-            : 'Capstone Keystone';
+          : node.kind === 'notable'
+            ? 'Branch Notable'
+            : node.kind === 'hybrid'
+              ? 'Hybrid Bridge Notable'
+              : 'Capstone Keystone';
 
     const metaParts = [node.branchName, `Rank ${rank} / ${node.maxRank}`];
     if (node.kind === 'active') {
@@ -501,9 +537,14 @@ export function createSkillTreeModal({ containerEl, engine, onChanged }) {
       `;
     }
 
+    const previewBadge = isPreview ? '<span class="st-preview-badge">Preview</span>' : '';
+
     return `
       <div class="st-insp-head">
-        <span class="st-insp-eyebrow" style="color:${node.branchAccent}">${escapeHtml(kindLabel)}</span>
+        <div class="st-insp-eyebrow-row">
+          <span class="st-insp-eyebrow" style="color:${node.branchAccent}">${escapeHtml(kindLabel)}</span>
+          ${previewBadge}
+        </div>
         <h3 class="st-insp-name">${escapeHtml(node.name)}</h3>
         <div class="st-insp-meta">${escapeHtml(metaParts.join(' · '))}</div>
       </div>
@@ -540,7 +581,9 @@ export function createSkillTreeModal({ containerEl, engine, onChanged }) {
     const node = snapBefore.tree?.nodeMap?.[nodeId];
     const res = engine.investSkillNode(nodeId);
     if (res.ok) {
-      playTreeTone(node?.kind === 'keystone' || node?.kind === 'hybrid' ? 'keystone' : 'invest');
+      playTreeTone(
+        node?.kind === 'keystone' || node?.kind === 'hybrid' || node?.kind === 'notable' ? 'keystone' : 'invest'
+      );
       onChanged?.();
       render();
     }
@@ -606,21 +649,59 @@ export function createSkillTreeModal({ containerEl, engine, onChanged }) {
 
     const hotbarSel = e.target.closest('[data-select-node]');
     if (hotbarSel) {
-      selectedNodeId = hotbarSel.dataset.selectNode;
-      render();
+      selectNodeInPlace(hotbarSel.dataset.selectNode);
       return;
     }
 
     const nodeBtn = e.target.closest('.st-node[data-node-id]');
     if (nodeBtn) {
       const nodeId = nodeBtn.dataset.nodeId;
-      selectedNodeId = nodeId;
-      // Left-click selects AND invests 1 point if investable
-      const res = handleInvest(nodeId);
-      if (!res.ok) {
-        render();
+      // Single click inspects without spending points (and without rebuilding DOM so dblclick fires cleanly);
+      // Shift+Click quick-invests
+      if (e.shiftKey) {
+        selectedNodeId = nodeId;
+        hoveredNodeId = null;
+        const res = handleInvest(nodeId);
+        if (!res.ok) selectNodeInPlace(nodeId);
+      } else {
+        selectNodeInPlace(nodeId);
       }
     }
+  });
+
+  // Double-click node to invest 1 rank directly
+  containerEl.addEventListener('dblclick', (e) => {
+    const nodeBtn = e.target.closest('.st-node[data-node-id]');
+    if (!nodeBtn) return;
+    const nodeId = nodeBtn.dataset.nodeId;
+    selectedNodeId = nodeId;
+    hoveredNodeId = null;
+    const res = handleInvest(nodeId);
+    if (!res.ok) render();
+  });
+
+  // Live hover preview in Inspector Rail without spending points or rebuilding DOM
+  containerEl.addEventListener('mouseover', (e) => {
+    const nodeBtn = e.target.closest('.st-node[data-node-id]');
+    if (!nodeBtn) return;
+    const nodeId = nodeBtn.dataset.nodeId;
+    if (hoveredNodeId === nodeId) return;
+    hoveredNodeId = nodeId;
+    updateInspectorOnly();
+  });
+
+  containerEl.addEventListener('mouseout', (e) => {
+    const nodeBtn = e.target.closest('.st-node[data-node-id]');
+    if (!nodeBtn) return;
+    const related = e.relatedTarget;
+    if (related && nodeBtn.contains(related)) return;
+    const nextNodeBtn = related?.closest?.('.st-node[data-node-id]');
+    if (nextNodeBtn) {
+      hoveredNodeId = nextNodeBtn.dataset.nodeId;
+    } else {
+      hoveredNodeId = null;
+    }
+    updateInspectorOnly();
   });
 
   // Right-click node to refund 1 rank
@@ -630,6 +711,7 @@ export function createSkillTreeModal({ containerEl, engine, onChanged }) {
     e.preventDefault();
     const nodeId = nodeBtn.dataset.nodeId;
     selectedNodeId = nodeId;
+    hoveredNodeId = null;
     const res = handleRefund(nodeId);
     if (!res.ok) render();
   });
@@ -637,6 +719,7 @@ export function createSkillTreeModal({ containerEl, engine, onChanged }) {
   function open() {
     if (isOpen) return;
     isOpen = true;
+    hoveredNodeId = null;
     engine.setModalOpen?.(true);
     containerEl.classList.remove('hidden');
     render();
@@ -645,6 +728,7 @@ export function createSkillTreeModal({ containerEl, engine, onChanged }) {
   function close() {
     if (!isOpen) return;
     isOpen = false;
+    hoveredNodeId = null;
     engine.setModalOpen?.(false);
     containerEl.classList.add('hidden');
   }

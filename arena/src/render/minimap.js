@@ -3,12 +3,26 @@
  * Tracks explored cells per zoneId in a lightweight 48x48 Uint8Array (~2.3 KB/zone).
  */
 
+import { sampleCaveSignedDist } from '../core/caveLayout.js';
+import { sampleTerrainSignedDist } from '../core/worldTerrainLayout.js';
+
 const GRID_RES = 48;
+
+const TERRAIN_MINIMAP_PALETTE = {
+  hub: { floor: 'rgba(210, 194, 162, 0.44)', wall: 'rgba(240, 228, 202, 0.68)' },
+  meadow: { floor: 'rgba(98, 158, 86, 0.44)', wall: 'rgba(176, 214, 154, 0.64)' },
+  wilds: { floor: 'rgba(66, 126, 92, 0.44)', wall: 'rgba(132, 192, 158, 0.64)' },
+  ruins: { floor: 'rgba(148, 136, 118, 0.44)', wall: 'rgba(212, 198, 174, 0.65)' },
+  cavern: { floor: 'rgba(92, 128, 176, 0.44)', wall: 'rgba(164, 206, 245, 0.66)' },
+  mire: { floor: 'rgba(84, 138, 88, 0.44)', wall: 'rgba(163, 230, 53, 0.62)' },
+  hell: { floor: 'rgba(176, 72, 48, 0.46)', wall: 'rgba(251, 146, 60, 0.72)' },
+};
 
 export class MinimapRenderer {
   constructor() {
     this._exploredByZone = new Map();
     this._exploredCountByZone = new Map();
+    this._terrainMaskByZone = new Map();
   }
 
   _getGrid(zoneId) {
@@ -21,10 +35,57 @@ export class MinimapRenderer {
     return grid;
   }
 
+  _getTerrainMask(zoneId, zone) {
+    const cave = zone && zone.caveLayout;
+    const terrain = !cave && zone && zone.terrainLayout;
+    if (!cave && !terrain) return null;
+
+    const layout = cave || terrain;
+    const isCave = Boolean(cave);
+    const hw = Math.max(10, zone.halfW || layout.halfW || 48);
+    const hh = Math.max(10, zone.halfH || layout.halfH || 48);
+    const kindTag = isCave ? 'cave' : `terr:${layout.archetype || ''}`;
+    const key = `${zoneId}:${kindTag}:${zone.seed || layout.seed || 0}:${hw}x${hh}`;
+    const cached = this._terrainMaskByZone.get(zoneId);
+    if (cached && cached.key === key) return cached;
+
+    const mask = new Uint8Array(GRID_RES * GRID_RES);
+    const cellW = (hw * 2) / GRID_RES;
+    const cellH = (hh * 2) / GRID_RES;
+    // Rim thickness ~ 1.15 minimap cells so outlines look crisp at every map scale
+    const floorTol = isCave ? 0.15 : 0.35;
+    const rimDist = isCave ? 2.65 : Math.max(3.6, Math.max(cellW, cellH) * 1.15);
+    let walkableCount = 0;
+
+    for (let gy = 0; gy < GRID_RES; gy++) {
+      const wy = -hh + (gy + 0.5) * cellH;
+      const rowOff = gy * GRID_RES;
+      for (let gx = 0; gx < GRID_RES; gx++) {
+        const wx = -hw + (gx + 0.5) * cellW;
+        const sd = isCave
+          ? sampleCaveSignedDist(cave, wx, wy)
+          : sampleTerrainSignedDist(terrain, wx, wy);
+        if (sd <= floorTol) {
+          mask[rowOff + gx] = 2; // Walkable landmass / cave floor
+          walkableCount++;
+        } else if (sd <= rimDist) {
+          mask[rowOff + gx] = 1; // Cliff / wall / shoreline rim
+        } else {
+          mask[rowOff + gx] = 0; // Impassable rock / chasm / lava / bog
+        }
+      }
+    }
+
+    const entry = { key, isCave, mask, walkableCount: Math.max(1, walkableCount) };
+    this._terrainMaskByZone.set(zoneId, entry);
+    return entry;
+  }
+
   resetZone(zoneId) {
     if (!zoneId) return;
     this._exploredByZone.delete(zoneId);
     this._exploredCountByZone.delete(zoneId);
+    this._terrainMaskByZone.delete(zoneId);
   }
 
   reveal(zoneId, wx, wy, halfW = 76, halfH = 76, revealRadius = 24) {
@@ -89,34 +150,73 @@ export class MinimapRenderer {
     const hh = Math.max(10, zone.halfH || 76);
     const zoneId = engine.currentZoneId || zone.id || 'zone';
     const grid = this._getGrid(zoneId);
+    const terrainMaskEntry = this._getTerrainMask(zoneId, zone);
 
     const toMiniX = (wx) => x0 + ((wx + hw) / (hw * 2)) * size;
     const toMiniY = (wy) => y0 + ((wy + hh) / (hh * 2)) * size;
 
     ctx.save();
-    // Panel background (unexplored fog)
-    ctx.fillStyle = 'rgba(8, 12, 20, 0.84)';
+    // Panel background (unexplored fog / impassable chasm & bedrock)
+    ctx.fillStyle = terrainMaskEntry?.isCave ? 'rgba(5, 7, 12, 0.9)' : 'rgba(7, 10, 18, 0.88)';
     ctx.fillRect(x0, y0, size, size);
 
     // Explored fog-of-war cells
     const cellPx = size / GRID_RES;
-    const biomeTint =
-      zone.mood === 'hell'
-        ? 'rgba(180, 65, 45, 0.34)'
-        : zone.mood === 'mire'
-          ? 'rgba(65, 130, 85, 0.34)'
-          : zone.mood === 'cavern'
-            ? 'rgba(95, 110, 145, 0.34)'
-            : zone.mood === 'ruins'
-              ? 'rgba(150, 135, 105, 0.34)'
-              : 'rgba(72, 138, 92, 0.34)';
-    ctx.fillStyle = biomeTint;
-    for (let gy = 0; gy < GRID_RES; gy++) {
-      const rowOff = gy * GRID_RES;
-      const py = y0 + gy * cellPx;
-      for (let gx = 0; gx < GRID_RES; gx++) {
-        if (!grid[rowOff + gx]) continue;
-        ctx.fillRect(x0 + gx * cellPx, py, cellPx + 0.4, cellPx + 0.4);
+    let exploredWalkable = 0;
+
+    if (terrainMaskEntry) {
+      const mask = terrainMaskEntry.mask;
+      const rawTheme =
+        zone.caveTheme ||
+        zone.terrainTheme ||
+        (zone.mood === 'endless' ? zone.primaryMood : zone.mood) ||
+        'meadow';
+      const themeKey = rawTheme === 'caverns' ? 'cavern' : rawTheme;
+      const tPal = TERRAIN_MINIMAP_PALETTE[themeKey] || TERRAIN_MINIMAP_PALETTE.meadow;
+
+      // Pass 1: Explored walkable terrain / cave floor
+      ctx.fillStyle = tPal.floor;
+      for (let gy = 0; gy < GRID_RES; gy++) {
+        const rowOff = gy * GRID_RES;
+        const py = y0 + gy * cellPx;
+        for (let gx = 0; gx < GRID_RES; gx++) {
+          const idx = rowOff + gx;
+          if (!grid[idx] || mask[idx] !== 2) continue;
+          exploredWalkable++;
+          ctx.fillRect(x0 + gx * cellPx, py, cellPx + 0.45, cellPx + 0.45);
+        }
+      }
+
+      // Pass 2: Explored cliff / rock wall / shoreline boundary silhouette
+      ctx.fillStyle = tPal.wall;
+      for (let gy = 0; gy < GRID_RES; gy++) {
+        const rowOff = gy * GRID_RES;
+        const py = y0 + gy * cellPx;
+        for (let gx = 0; gx < GRID_RES; gx++) {
+          const idx = rowOff + gx;
+          if (!grid[idx] || mask[idx] !== 1) continue;
+          ctx.fillRect(x0 + gx * cellPx, py, cellPx + 0.35, cellPx + 0.35);
+        }
+      }
+    } else {
+      const biomeTint =
+        zone.mood === 'hell'
+          ? 'rgba(180, 65, 45, 0.34)'
+          : zone.mood === 'mire'
+            ? 'rgba(65, 130, 85, 0.34)'
+            : zone.mood === 'cavern'
+              ? 'rgba(95, 110, 145, 0.34)'
+              : zone.mood === 'ruins'
+                ? 'rgba(150, 135, 105, 0.34)'
+                : 'rgba(72, 138, 92, 0.34)';
+      ctx.fillStyle = biomeTint;
+      for (let gy = 0; gy < GRID_RES; gy++) {
+        const rowOff = gy * GRID_RES;
+        const py = y0 + gy * cellPx;
+        for (let gx = 0; gx < GRID_RES; gx++) {
+          if (!grid[rowOff + gx]) continue;
+          ctx.fillRect(x0 + gx * cellPx, py, cellPx + 0.4, cellPx + 0.4);
+        }
       }
     }
 
@@ -164,14 +264,16 @@ export class MinimapRenderer {
       ctx.fill();
     }
 
-    // Nearby living enemies (within 32m of player)
+    // Nearby living enemies (within 32m of player; in caves require explored tile or close range)
     const enemies = engine.enemies || [];
     for (let i = 0; i < enemies.length; i++) {
       const e = enemies[i];
       if (!e || e.hp <= 0) continue;
       const dx = e.x - p.x;
       const dy = e.y - p.y;
-      if (dx * dx + dy * dy > 1024) continue;
+      const distSq = dx * dx + dy * dy;
+      if (distSq > 1024) continue;
+      if (terrainMaskEntry?.isCave && distSq > 256 && !this.isExplored(zoneId, e.x, e.y, hw, hh)) continue;
       const ex = toMiniX(e.x);
       const ey = toMiniY(e.y);
       if (e.isBoss || e.isSpecialPackLeader) {
@@ -211,7 +313,9 @@ export class MinimapRenderer {
     ctx.lineWidth = 1;
     ctx.strokeRect(x0 + 0.5, y0 + 0.5, size - 1, size - 1);
 
-    const pct = Math.min(100, Math.round(((this._exploredCountByZone.get(zoneId) || 0) / (GRID_RES * GRID_RES)) * 100));
+    const pct = terrainMaskEntry
+      ? Math.min(100, Math.round((exploredWalkable / terrainMaskEntry.walkableCount) * 100))
+      : Math.min(100, Math.round(((this._exploredCountByZone.get(zoneId) || 0) / (GRID_RES * GRID_RES)) * 100));
     ctx.font = '600 9px monospace';
     ctx.fillStyle = 'rgba(226, 232, 240, 0.85)';
     ctx.textAlign = 'left';

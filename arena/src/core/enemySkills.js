@@ -135,6 +135,83 @@ export function resolveEnemyProjectileSpec(enemy) {
 }
 
 /**
+ * Returns map-scaled enemy skill pacing so early zones ease players in cleanly:
+ * - Map 1: extremely rare non-boss skills (single cap, long breather, low roll chance)
+ * - Map 2: feathered in gradually (single cap, moderate breather, elites telegraph reliably)
+ * - Map 3: stepping up toward full ARPG pack pressure
+ * - Map 4+: full pack intensity
+ */
+export function getEnemySkillPacing(mapIndex = 1) {
+  const idx = Math.max(1, Math.floor(Number(mapIndex) || 1));
+  if (idx <= 1) {
+    return {
+      maxSimultaneous: 1,
+      globalBreatherCd: 5.5,
+      normalChance: 0.05,
+      eliteChance: 0.28,
+      initMin: 6.5,
+      initRange: 6.0,
+      eliteInitScale: 0.72,
+      postMin: 11.5,
+      postRange: 5.5,
+      elitePostScale: 0.78,
+      retryMin: 5.5,
+      retryRange: 3.5,
+      bossCdMult: 1.35,
+    };
+  }
+  if (idx === 2) {
+    return {
+      maxSimultaneous: 1,
+      globalBreatherCd: 2.6,
+      normalChance: 0.24,
+      eliteChance: 0.62,
+      initMin: 4.2,
+      initRange: 4.0,
+      eliteInitScale: 0.76,
+      postMin: 7.5,
+      postRange: 4.2,
+      elitePostScale: 0.82,
+      retryMin: 3.4,
+      retryRange: 2.4,
+      bossCdMult: 1.15,
+    };
+  }
+  if (idx === 3) {
+    return {
+      maxSimultaneous: 2,
+      globalBreatherCd: 1.0,
+      normalChance: 0.62,
+      eliteChance: 0.9,
+      initMin: 2.6,
+      initRange: 3.0,
+      eliteInitScale: 0.85,
+      postMin: 5.4,
+      postRange: 3.2,
+      elitePostScale: 0.9,
+      retryMin: 1.8,
+      retryRange: 1.4,
+      bossCdMult: 1.0,
+    };
+  }
+  return {
+    maxSimultaneous: 3,
+    globalBreatherCd: 0.35,
+    normalChance: idx >= 5 ? 1.0 : 0.85,
+    eliteChance: 1.0,
+    initMin: 1.8,
+    initRange: 3.0,
+    eliteInitScale: 0.9,
+    postMin: 4.4,
+    postRange: 2.8,
+    elitePostScale: 0.92,
+    retryMin: 0.85,
+    retryRange: 0.8,
+    bossCdMult: 1.0,
+  };
+}
+
+/**
  * Picks a telegraphed skill for a boss or regular/elite enemy if in range and ready.
  * Returns null if the enemy should continue normal movement/attacks.
  */

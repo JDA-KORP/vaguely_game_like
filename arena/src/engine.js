@@ -28,6 +28,7 @@ import { MinimapRenderer } from './render/minimap.js';
 import { CoopSession } from './net/coopSession.js';
 import {
   ENEMY_SKILL_THEMES,
+  getEnemySkillPacing,
   pickEnemySkill,
   resolveEnemyProjectileSpec,
   resolveEnemySkillTheme,
@@ -63,6 +64,7 @@ import {
 import { preloadMap2Assets } from './render/map2Assets.js';
 import { preloadMap3Assets } from './render/map3Assets.js';
 import { preloadMap4Assets } from './render/map4Assets.js';
+import { preloadMap5Assets } from './render/map5Assets.js';
 import {
   computeWallConnections,
   getObstacleScreenBounds,
@@ -104,6 +106,11 @@ import { HERO_RADIUS_M } from './data/worldScale.js';
 import { TILE_W, TILE_H, HERO_RENDER_PX_SCALED, RENDER_SCALE } from './render/renderScale.js';
 import { getWorldArcDef } from './data/worldArc.js';
 import { buildDenInstanceZone } from './core/mapGen.js';
+import { pointHitsCaveWall, resolveCaveWallCollision } from './core/caveLayout.js';
+import {
+  pointHitsTerrainWall,
+  resolveTerrainWallCollision,
+} from './core/worldTerrainLayout.js';
 import { resolveMirroredArrival } from './core/transitions.js';
 import {
   initHeroAnimState,
@@ -315,7 +322,8 @@ export class ArenaEngine {
     this.altHeld = false;
     this.ctrlHeld = false;
     this.shiftHeld = false;
-    this.inspectKey = 'alt_or_ctrl'; // 'alt_or_ctrl' | 'alt' | 'ctrl' | 'shift'
+    this.vHeld = false;
+    this.inspectKey = 'shift'; // 'shift' | 'v' | 'ctrl' | 'alt'
     this.showLabelsToggle = false;
     this.hoveredDrop = null;
     this.pendingPickupDrop = null;
@@ -390,6 +398,7 @@ export class ArenaEngine {
     preloadMap2Assets();
     preloadMap3Assets();
     preloadMap4Assets();
+    preloadMap5Assets();
     this.enemyDefs = enemyDefs && enemyDefs.length ? enemyDefs : createAllEnemies();
     this.partnerDef = partnerDef;
     this.itemDefs = itemDefs;
@@ -832,15 +841,16 @@ export class ArenaEngine {
   }
 
   setInspectKey(mode) {
-    this.inspectKey = mode || 'alt_or_ctrl';
+    this.inspectKey = mode || 'shift';
     this._syncHoverAfterModifierChange();
   }
 
   isInspectModifierActive() {
-    if (this.inspectKey === 'alt') return this.altHeld;
-    if (this.inspectKey === 'ctrl') return this.ctrlHeld;
     if (this.inspectKey === 'shift') return this.shiftHeld;
-    return this.altHeld || this.ctrlHeld;
+    if (this.inspectKey === 'v') return this.vHeld;
+    if (this.inspectKey === 'ctrl') return this.ctrlHeld;
+    if (this.inspectKey === 'alt') return this.altHeld;
+    return this.shiftHeld;
   }
 
   _syncHoverAfterModifierChange() {
@@ -1276,7 +1286,8 @@ export class ArenaEngine {
     this.altHeld = false;
     this.ctrlHeld = false;
     this.shiftHeld = false;
-    this.inspectKey = 'alt_or_ctrl'; // 'alt_or_ctrl' | 'alt' | 'ctrl' | 'shift'
+    this.vHeld = false;
+    this.inspectKey = this.inspectKey || 'shift';
     this.showLabelsToggle = false;
     this.hoveredDrop = null;
     this.pendingPickupDrop = null;
@@ -1568,6 +1579,9 @@ export class ArenaEngine {
   }
 
   _updateZoneSimulation(dt = 0) {
+    if (this.currentZone?.isSecretPigDen) {
+      return { sleptCount: 0, sleptIds: [], spawnedCount: 0, activeSpawnerCount: 0 };
+    }
     const px = this.player?.x ?? 0;
     const py = this.player?.y ?? 0;
     const prevLen = this.enemies.length;
@@ -2430,7 +2444,7 @@ export class ArenaEngine {
     p.atk = Math.max(2, Math.round(stats.atk * (1 + treeBonuses.atkPct)));
     p.def = Math.max(0, Math.round(stats.def * (1 + treeBonuses.defPct)));
     p.int = Math.max(1, Math.round((stats.int ?? 8) * (1 + treeBonuses.intPct)));
-    p.agi = Math.max(1, Math.round(stats.agi ?? 10));
+    p.agi = Math.max(1, Math.round((stats.agi ?? 10) * (1 + (treeBonuses.agiPct || 0))));
     p.speed = +(stats.speed * (1 + treeBonuses.speedPct)).toFixed(2);
     p.attackSpeed = +Math.min(4.2, (stats.attackSpeed || 1.0) * (1 + treeBonuses.atkSpeedPct)).toFixed(3);
     p.crit = +Math.max(0.05, Math.min(0.75, (stats.crit || 0.1) + treeBonuses.critAdd)).toFixed(4);
@@ -2585,7 +2599,8 @@ export class ArenaEngine {
       x = this.player.x + Math.cos(ang) * 3.4;
       y = this.player.y + Math.sin(ang) * 3.4;
     } else {
-      for (let attempt = 0; attempt < 6; attempt++) {
+      const terrainLayout = this.currentZone?.terrainLayout || null;
+      for (let attempt = 0; attempt < 10; attempt++) {
         const edge = Math.floor(Math.random() * 4);
         const posW = (Math.random() * 2 - 1) * (halfW - 1.2);
         const posH = (Math.random() * 2 - 1) * (halfH - 1.2);
@@ -2593,6 +2608,11 @@ export class ArenaEngine {
         else if (edge === 1) { x = halfW - 1; y = posH; }
         else if (edge === 2) { x = posW; y = -halfH + 1; }
         else { x = posW; y = halfH - 1; }
+        if (terrainLayout && pointHitsTerrainWall(terrainLayout, x, y, 1.2)) {
+          const snapped = resolveTerrainWallCollision(terrainLayout, x, y, 1.5);
+          x = snapped.x;
+          y = snapped.y;
+        }
         if (!this._isPointInSafeZone(x, y, 0.5)) break;
       }
     }
@@ -3324,11 +3344,13 @@ export class ArenaEngine {
         if ((!obs._playerInside || (pSpeed > 1.2 && obs._rustleBurstCd <= 0)) && canSpawnParticles) {
           const isBush = obs.kind === 'bush';
           const colors = isBush
-            ? (obs.mood === 'wilds'
-                ? ['#15803d', '#2dd4bf', '#3f6212', '#d97706']
-                : obs.mood === 'ruins'
-                  ? ['#4d7c4f', '#93c5fd', '#94a3b8', '#e2e8f0']
-                  : ['#65a30d', '#86efac', '#4d7c0f', '#ef4444'])
+            ? (obs.mood === 'cavern'
+                ? ['#22d3ee', '#38bdf8', '#a5f3fc', '#94a3b8']
+                : obs.mood === 'wilds'
+                  ? ['#15803d', '#2dd4bf', '#3f6212', '#d97706']
+                  : obs.mood === 'ruins'
+                    ? ['#4d7c4f', '#93c5fd', '#94a3b8', '#e2e8f0']
+                    : ['#65a30d', '#86efac', '#4d7c0f', '#ef4444'])
             : ['#facc15', '#f8fafc', '#60a5fa', '#f472b6'];
           const count = isBush ? 4 : 3;
           for (let k = 0; k < count; k++) {
@@ -3837,6 +3859,18 @@ export class ArenaEngine {
         p.regenTick = 0;
         p.hp = Math.min(p.maxHp, p.hp + Math.max(2, Math.round(p.maxHp * 0.04)));
       }
+    }
+
+    const treeRegenPct = this.skillTreeBonuses?.hpRegenPct || 0;
+    if (treeRegenPct > 0 && p.hp > 0 && p.hp < p.maxHp) {
+      p._treeRegenAccum = (p._treeRegenAccum || 0) + p.maxHp * treeRegenPct * dt;
+      if (p._treeRegenAccum >= 1) {
+        const healAmt = Math.floor(p._treeRegenAccum);
+        p._treeRegenAccum -= healAmt;
+        p.hp = Math.min(p.maxHp, p.hp + healAmt);
+      }
+    } else if (p.hp >= p.maxHp) {
+      p._treeRegenAccum = 0;
     }
   }
 
@@ -4441,6 +4475,10 @@ export class ArenaEngine {
     const activeSafeDisc = playerInArrival && this.arrivalSafeBuffer ? this.arrivalSafeBuffer : safeZone;
     this._inSafeZone = playerInSafeZone;
 
+    const currentRingIdx = this.currentZone?.ringIndex ?? this.currentZone?.mapIndex ?? 1;
+    const skillPacing = getEnemySkillPacing(currentRingIdx);
+    this._nonBossSkillGlobalCd = Math.max(0, (this._nonBossSkillGlobalCd || 0) - dt);
+
     let activeNonBossTelegraphs = 0;
     for (let i = 0; i < this.enemies.length; i++) {
       const en = this.enemies[i];
@@ -4507,6 +4545,42 @@ export class ArenaEngine {
             target = sk;
             dist = ds;
           }
+        }
+      }
+
+      if (e.isSecretPig && !e._pigAggroed) {
+        const damaged = e.hp < e.maxHp || (e.pigPhase || 0) > 0 || e.hitFlash > 0;
+        if (dist <= 16.5 || damaged) {
+          e._pigAggroed = true;
+          if (damaged) {
+            for (const mate of this.enemies) {
+              if (mate !== e && mate.isSecretPig && !mate._pigAggroed) {
+                const mdx = mate.x - e.x;
+                const mdy = mate.y - e.y;
+                if (mdx * mdx + mdy * mdy <= 42) mate._pigAggroed = true;
+              }
+            }
+          }
+        } else {
+          e.walkPhase = 0;
+          continue;
+        }
+      }
+
+      if (this.currentZone?.caveLayout && !e._caveAggroed) {
+        const damaged = e.hp < e.maxHp || e.hitFlash > 0;
+        if (dist <= 17.5 || damaged) {
+          e._caveAggroed = true;
+          for (const mate of this.enemies) {
+            if (mate !== e && !mate._caveAggroed) {
+              const mdx = mate.x - e.x;
+              const mdy = mate.y - e.y;
+              if (mdx * mdx + mdy * mdy <= 46) mate._caveAggroed = true;
+            }
+          }
+        } else {
+          e.walkPhase = 0;
+          continue;
         }
       }
 
@@ -4579,43 +4653,57 @@ export class ArenaEngine {
           this._executeEnemyTelegraph(e, tel, target);
           e.activeTelegraph = null;
           if (!e.isBoss) activeNonBossTelegraphs = Math.max(0, activeNonBossTelegraphs - 1);
+          const isEliteOrLeader = Boolean(e.isElite || e.isPackLeader || e.isCorrupted || (e.eliteRank || 0) > 0);
           e.telegraphCd = e.isBoss
-            ? 2.6 + Math.random() * 1.4
-            : 4.4 + Math.random() * 2.8;
+            ? (2.6 + Math.random() * 1.4) * skillPacing.bossCdMult
+            : (skillPacing.postMin + Math.random() * skillPacing.postRange) * (isEliteOrLeader ? skillPacing.elitePostScale : 1);
           e.attackCd = Math.max(e.attackCd, 0.55);
         }
       } else {
+        const isEliteOrLeader = Boolean(e.isElite || e.isPackLeader || e.isCorrupted || (e.eliteRank || 0) > 0);
         if (e.telegraphCd == null) {
-          e.telegraphCd = e.isBoss ? 2.1 : 1.8 + Math.random() * 3.0;
+          e.telegraphCd = e.isBoss
+            ? 2.1 * skillPacing.bossCdMult
+            : (skillPacing.initMin + Math.random() * skillPacing.initRange) * (isEliteOrLeader ? skillPacing.eliteInitScale : 1);
         } else {
           e.telegraphCd = Math.max(0, e.telegraphCd - dt);
         }
-        const canStartTelegraph = e.telegraphCd <= 0 && (e.isBoss || activeNonBossTelegraphs < 3);
+        const canStartTelegraph =
+          e.telegraphCd <= 0 &&
+          (e.isBoss || (activeNonBossTelegraphs < skillPacing.maxSimultaneous && this._nonBossSkillGlobalCd <= 0));
         if (canStartTelegraph && dist <= (e.isBoss ? 7.6 : 6.8)) {
-          let nearbyAlliesCount = 0;
-          let woundedAlliesCount = 0;
-          if (!e.isBoss && (e.behavior === 'support' || String(e.lineageKey || '').includes('priest') || String(e.lineageKey || '').includes('pack_leader') || String(e.lineageKey || '').includes('warlord'))) {
-            for (let k = 0; k < this.enemies.length; k++) {
-              const ally = this.enemies[k];
-              if (!ally || ally === e || ally.hp <= 0) continue;
-              if (Math.hypot(ally.x - e.x, ally.y - e.y) <= 4.2) {
-                nearbyAlliesCount++;
-                if (ally.hp < ally.maxHp * 0.85) woundedAlliesCount++;
+          const castChance = e.isBoss ? 1 : (isEliteOrLeader ? skillPacing.eliteChance : skillPacing.normalChance);
+          if (castChance < 1 && Math.random() > castChance) {
+            e.telegraphCd = skillPacing.retryMin + Math.random() * skillPacing.retryRange;
+          } else {
+            let nearbyAlliesCount = 0;
+            let woundedAlliesCount = 0;
+            if (!e.isBoss && (e.behavior === 'support' || String(e.lineageKey || '').includes('priest') || String(e.lineageKey || '').includes('pack_leader') || String(e.lineageKey || '').includes('warlord'))) {
+              for (let k = 0; k < this.enemies.length; k++) {
+                const ally = this.enemies[k];
+                if (!ally || ally === e || ally.hp <= 0) continue;
+                if (Math.hypot(ally.x - e.x, ally.y - e.y) <= 4.2) {
+                  nearbyAlliesCount++;
+                  if (ally.hp < ally.maxHp * 0.85) woundedAlliesCount++;
+                }
               }
             }
-          }
-          const picked = pickEnemySkill(e, target, dist, dx, dy, {
-            enemyCount: this.enemies.length,
-            nearbyAlliesCount,
-            woundedAlliesCount,
-          });
-          if (picked) {
-            e.activeTelegraph = picked;
-            if (!e.isBoss) activeNonBossTelegraphs++;
-            const tPal = ENEMY_SKILL_THEMES[picked.theme] || ENEMY_SKILL_THEMES.crimson;
-            this._addFloatText(e.x, e.y - (e.isBoss ? 1.25 : 0.95), picked.label || 'SKILL!', tPal.accent);
-          } else {
-            e.telegraphCd = 0.85 + Math.random() * 0.8;
+            const picked = pickEnemySkill(e, target, dist, dx, dy, {
+              enemyCount: this.enemies.length,
+              nearbyAlliesCount,
+              woundedAlliesCount,
+            });
+            if (picked) {
+              e.activeTelegraph = picked;
+              if (!e.isBoss) {
+                activeNonBossTelegraphs++;
+                this._nonBossSkillGlobalCd = Math.max(this._nonBossSkillGlobalCd, skillPacing.globalBreatherCd);
+              }
+              const tPal = ENEMY_SKILL_THEMES[picked.theme] || ENEMY_SKILL_THEMES.crimson;
+              this._addFloatText(e.x, e.y - (e.isBoss ? 1.25 : 0.95), picked.label || 'SKILL!', tPal.accent);
+            } else {
+              e.telegraphCd = skillPacing.retryMin + Math.random() * skillPacing.retryRange;
+            }
           }
         }
       }
@@ -5534,6 +5622,9 @@ export class ArenaEngine {
   _dealDamageToEnemy(e, rawDmg, critChance, procs, kbX, kbY, kbForce, isPlayer) {
     // Hunter's Mark (+25%) and Witch Hex (+18%) damage amplification (companions apply theirs in companions.js)
     let ampRawDmg = rawDmg;
+    if (isPlayer && (this.skillTreeBonuses?.allDmgPct || 0) > 0) {
+      ampRawDmg = Math.round(ampRawDmg * (1 + this.skillTreeBonuses.allDmgPct));
+    }
     if (isPlayer && (e.markedTimer || 0) > 0) ampRawDmg = Math.round(ampRawDmg * 1.25);
     if (isPlayer && (e.hexedTimer || 0) > 0) ampRawDmg = Math.round(ampRawDmg * 1.18);
     const effPlayer = isPlayer ? this._getEffectivePlayerStats() : null;
@@ -5549,6 +5640,13 @@ export class ArenaEngine {
     });
     e.hp -= dmg;
     e.hitFlash = 0.11;
+
+    if (isPlayer && dmg > 0 && (this.skillTreeBonuses?.lifeOnHitAdd || 0) > 0 && this.player && this.player.hp > 0 && this.player.hp < this.player.maxHp) {
+      const loh = Math.round(this.skillTreeBonuses.lifeOnHitAdd);
+      if (loh > 0) {
+        this.player.hp = Math.min(this.player.maxHp, this.player.hp + loh);
+      }
+    }
 
     if (kbForce > 0) {
       const hasHeavyKb = procs.some((pr) => pr.type === 'knockback');
@@ -5761,42 +5859,59 @@ export class ArenaEngine {
       atkScale: Math.pow(budget, 0.95) * Math.pow(1.18, ring - 1),
       defScale: 1 + (budget - 1) * 0.65,
     };
-    const hw = denZone?.halfW || 42;
-    const hh = denZone?.halfH || 42;
-    const packAnchors = [
-      { x: -hw * 0.52, y: -hh * 0.52 },
-      { x: hw * 0.52, y: -hh * 0.52 },
-      { x: 0.0, y: -hh * 0.62 },
-      { x: -hw * 0.50, y: hh * 0.08 },
-      { x: hw * 0.50, y: hh * 0.08 },
-      { x: 0.0, y: -hh * 0.12 },
-    ];
-    for (const anchor of packAnchors) {
-      const beltedCount = Math.random() < 0.5 ? 1 : 2;
-      for (let i = 0; i < beltedCount; i++) {
-        const a = Math.random() * Math.PI * 2;
-        const r = 0.8 + Math.random() * 1.1;
-        this.enemies.push(this._createSecretPigEntity('belted', anchor.x + Math.cos(a) * r, anchor.y + Math.sin(a) * r, scaleCtx));
-      }
-      const spottedCount = 3 + Math.floor(Math.random() * 5); // 3–7 per pack
-      for (let i = 0; i < spottedCount; i++) {
-        const a = (i / spottedCount) * Math.PI * 2 + Math.random() * 0.4;
-        const r = 1.6 + Math.random() * 2.2;
-        this.enemies.push(this._createSecretPigEntity('spotted', anchor.x + Math.cos(a) * r, anchor.y + Math.sin(a) * r, scaleCtx));
+    const hw = denZone?.halfW || 72;
+    const hh = denZone?.halfH || 72;
+    const entryX = denZone?.defaultSpawn?.x ?? 0;
+    const entryY = denZone?.defaultSpawn?.y ?? (hh - 4.5);
+
+    // Distribute 50 distinct swine herds across an 8x7 jittered grid, keeping the south entry safe
+    const margin = 7.5;
+    const usableW = Math.max(20, (hw - margin) * 2);
+    const usableH = Math.max(20, (hh - margin) * 2);
+    const cols = 8;
+    const rows = 7;
+    const cellW = usableW / cols;
+    const cellH = usableH / rows;
+    const candidates = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cx = -(hw - margin) + (c + 0.5) * cellW;
+        const cy = -(hh - margin) + (r + 0.5) * cellH;
+        if (Math.hypot(cx - entryX, cy - entryY) < 10.5) continue;
+        candidates.push({ cx, cy });
       }
     }
-    const spanX = (hw - 8) * 2;
-    const sproutCount = 6 + Math.floor(Math.random() * 5); // 6–10 sprinkled
-    for (let i = 0; i < sproutCount; i++) {
-      const x = (Math.random() - 0.5) * spanX;
-      const y = -(hh - 8) + Math.random() * (hh * 1.45);
-      this.enemies.push(this._createSecretPigEntity('sprout', x, y, scaleCtx));
+    for (let i = candidates.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = candidates[i];
+      candidates[i] = candidates[j];
+      candidates[j] = tmp;
     }
-    const teacupCount = 6 + Math.floor(Math.random() * 5); // 6–10 sprinkled
-    for (let i = 0; i < teacupCount; i++) {
-      const x = (Math.random() - 0.5) * spanX;
-      const y = -(hh - 8) + Math.random() * (hh * 1.45);
-      this.enemies.push(this._createSecretPigEntity('teacup', x, y, scaleCtx));
+
+    const herdCount = Math.min(50, candidates.length);
+    const companionPool = ['spotted', 'spotted', 'sprout', 'teacup'];
+    for (let h = 0; h < herdCount; h++) {
+      const cell = candidates[h];
+      let hx = cell.cx + (Math.random() - 0.5) * cellW * 0.55;
+      let hy = cell.cy + (Math.random() - 0.5) * cellH * 0.55;
+      hx = Math.max(-(hw - 6), Math.min(hw - 6, hx));
+      hy = Math.max(-(hh - 6), Math.min(hh - 6, hy));
+      if (Math.hypot(hx - entryX, hy - entryY) < 9.5) {
+        hx = cell.cx;
+        hy = cell.cy;
+      }
+
+      // 1 Belted Boar Lead + 2-4 companion pigs per herd (~200 pigs across 50 herds)
+      this.enemies.push(this._createSecretPigEntity('belted', hx, hy, scaleCtx));
+      const compCount = 2 + Math.floor(Math.random() * 3);
+      for (let k = 0; k < compCount; k++) {
+        const a = (k / compCount) * Math.PI * 2 + Math.random() * 0.55;
+        const rad = 1.4 + Math.random() * 1.9;
+        const px = Math.max(-(hw - 4.5), Math.min(hw - 4.5, hx + Math.cos(a) * rad));
+        const py = Math.max(-(hh - 4.5), Math.min(hh - 4.5, hy + Math.sin(a) * rad));
+        const species = companionPool[Math.floor(Math.random() * companionPool.length)];
+        this.enemies.push(this._createSecretPigEntity(species, px, py, scaleCtx));
+      }
     }
   }
 
@@ -5885,62 +6000,88 @@ export class ArenaEngine {
     }
     this._addCorpse(e.x, e.y);
     if (e.isSecretPig) {
-      const pigRarity = Math.random() < 0.35 ? 'mythic' : 'set';
-      const drop = generateRandomDrop(
-        this.player.level,
-        this.classId,
-        pigRarity,
-        this.scannedTemplates,
-        this.currentZone?.mapIndex ?? null
-      );
-      this._spawnLootDrop(drop, e.x, e.y);
-    } else if (e.isPackLeader || e.isElite) {
-      const mapIdx = this.currentZone?.mapIndex ?? 1;
-      const dropCount = e.isSpecialPackLeader ? 2 : 1;
-      for (let d = 0; d < dropCount; d++) {
+      const isLead = e.pigSpecies === 'belted';
+      const pigDropChance = isLead ? 0.30 : 0.08;
+      if (Math.random() < pigDropChance) {
         const roll = Math.random();
-        let leaderRarity;
-        if (e.isSpecialPackLeader) {
-          if (mapIdx <= 6) {
-            leaderRarity = roll < 0.45 ? 'rare' : roll < 0.85 ? 'set' : 'mythic';
-          } else {
-            leaderRarity = roll < 0.25 ? 'rare' : roll < 0.75 ? 'set' : 'mythic';
-          }
-        } else if (mapIdx <= 2) {
-          leaderRarity = roll < 0.70 ? 'magic' : 'rare';
-        } else if (mapIdx <= 4) {
-          leaderRarity = roll < 0.65 ? 'rare' : 'set';
-        } else if (mapIdx <= 6) {
-          leaderRarity = roll < 0.45 ? 'rare' : roll < 0.85 ? 'set' : 'mythic';
-        } else {
-          leaderRarity = roll < 0.25 ? 'rare' : roll < 0.75 ? 'set' : 'mythic';
-        }
+        const pigRarity = isLead
+          ? roll < 0.45 ? 'rare' : roll < 0.85 ? 'set' : 'mythic'
+          : roll < 0.35 ? 'magic' : roll < 0.75 ? 'rare' : roll < 0.93 ? 'set' : 'mythic';
         const drop = generateRandomDrop(
           this.player.level,
           this.classId,
-          leaderRarity,
+          pigRarity,
+          this.scannedTemplates,
+          this.currentZone?.mapIndex ?? null
+        );
+        this._spawnLootDrop(drop, e.x, e.y);
+      }
+    } else if (e.isPackLeader || e.isElite) {
+      const mapIdx = this.currentZone?.mapIndex ?? 1;
+      const leaderDropChance = e.isSpecialPackLeader
+        ? 1.0
+        : mapIdx <= 2
+          ? 0.50
+          : mapIdx <= 4
+            ? 0.65
+            : mapIdx <= 6
+              ? 0.75
+              : 0.85;
+      if (Math.random() < leaderDropChance) {
+        const dropCount = e.isSpecialPackLeader && mapIdx >= 5 ? 2 : 1;
+        for (let d = 0; d < dropCount; d++) {
+          const roll = Math.random();
+          let leaderRarity;
+          if (e.isSpecialPackLeader) {
+            if (mapIdx <= 2) {
+              leaderRarity = roll < 0.68 ? 'magic' : 'rare';
+            } else if (mapIdx <= 4) {
+              leaderRarity = roll < 0.60 ? 'rare' : 'set';
+            } else if (mapIdx <= 6) {
+              leaderRarity = roll < 0.48 ? 'rare' : roll < 0.86 ? 'set' : 'mythic';
+            } else {
+              leaderRarity = roll < 0.30 ? 'rare' : roll < 0.76 ? 'set' : 'mythic';
+            }
+          } else if (mapIdx <= 2) {
+            leaderRarity = roll < 0.48 ? 'common' : roll < 0.92 ? 'magic' : 'rare';
+          } else if (mapIdx <= 4) {
+            leaderRarity = roll < 0.52 ? 'magic' : roll < 0.92 ? 'rare' : 'set';
+          } else if (mapIdx <= 6) {
+            leaderRarity = roll < 0.32 ? 'magic' : roll < 0.78 ? 'rare' : roll < 0.96 ? 'set' : 'mythic';
+          } else {
+            leaderRarity = roll < 0.38 ? 'rare' : roll < 0.82 ? 'set' : 'mythic';
+          }
+          const drop = generateRandomDrop(
+            this.player.level,
+            this.classId,
+            leaderRarity,
+            this.scannedTemplates,
+            mapIdx
+          );
+          const ox = d === 0 ? 0 : (Math.random() - 0.5) * 0.9;
+          const oy = d === 0 ? 0 : (Math.random() - 0.5) * 0.9;
+          this._spawnLootDrop(drop, e.x + ox, e.y + oy);
+        }
+        this._addFloatText(
+          e.x,
+          e.y - 0.95,
+          e.isSpecialPackLeader ? 'SPECIAL PACK LOOT!' : 'PACK LEADER LOOT!',
+          e.isSpecialPackLeader ? '#ff5e3a' : '#f5c542'
+        );
+      }
+    } else {
+      const mapIdx = this.currentZone?.mapIndex ?? 1;
+      const normalDropChance = mapIdx <= 2 ? 0.11 : mapIdx <= 4 ? 0.14 : 0.17;
+      if (Math.random() < normalDropChance) {
+        const drop = generateRandomDrop(
+          this.player.level,
+          this.classId,
+          null,
           this.scannedTemplates,
           mapIdx
         );
-        const ox = d === 0 ? 0 : (Math.random() - 0.5) * 0.9;
-        const oy = d === 0 ? 0 : (Math.random() - 0.5) * 0.9;
-        this._spawnLootDrop(drop, e.x + ox, e.y + oy);
+        this._spawnLootDrop(drop, e.x, e.y);
       }
-      this._addFloatText(
-        e.x,
-        e.y - 0.95,
-        e.isSpecialPackLeader ? 'SPECIAL PACK LOOT!' : 'PACK LEADER LOOT!',
-        e.isSpecialPackLeader ? '#ff5e3a' : '#f5c542'
-      );
-    } else if (Math.random() < 0.45) {
-      const drop = generateRandomDrop(
-        this.player.level,
-        this.classId,
-        null,
-        this.scannedTemplates,
-        this.currentZone?.mapIndex ?? null
-      );
-      this._spawnLootDrop(drop, e.x, e.y);
     }
     this.xpOrbs.push({ x: e.x, y: e.y, xp: e.xpValue, life: 16 });
     if (e.isBoss && this.progressionState) {
@@ -5965,7 +6106,9 @@ export class ArenaEngine {
       const attackerRing = attacker?.currentRingIndex ?? this.currentZone?.ringIndex ?? this.currentZone?.mapIndex ?? 1;
       const attackerLevel = attacker?.level || Math.max(1, (attackerRing - 1) * 3 + 1);
       const mitTarget = { ...target, dodge: effStats.dodge, dodgeCap: effStats.dodgeCap };
-      const mit = resolvePlayerMitigation(mitTarget, rawDmg, effStats.def, Math.random(), attackerLevel);
+      const treeDr = Math.max(0, Math.min(0.45, this.skillTreeBonuses?.dmgReductionPct || 0));
+      const reducedRawDmg = treeDr > 0 ? Math.max(1, Math.round(rawDmg * (1 - treeDr))) : rawDmg;
+      const mit = resolvePlayerMitigation(mitTarget, reducedRawDmg, effStats.def, Math.random(), attackerLevel);
       if (mit.blocked) {
         if (mit.tag === 'IMMUNE') {
           this._addFloatText(target.x, target.y - 0.8, 'IMMUNE', '#fde047');
@@ -6767,7 +6910,16 @@ export class ArenaEngine {
 
   _pointHitsBounds(x, y, radius = 0.2) {
     const { halfW, halfH } = this._getZoneHalfBounds();
-    return Math.abs(x) > halfW - 0.45 - radius || Math.abs(y) > halfH - 0.45 - radius;
+    if (Math.abs(x) > halfW - 0.45 - radius || Math.abs(y) > halfH - 0.45 - radius) {
+      return true;
+    }
+    if (this.currentZone?.caveLayout) {
+      return pointHitsCaveWall(this.currentZone.caveLayout, x, y, radius);
+    }
+    if (this.currentZone?.terrainLayout) {
+      return pointHitsTerrainWall(this.currentZone.terrainLayout, x, y, radius);
+    }
+    return false;
   }
 
   _findHitObstacle(x, y, radius = 0.2, forProjectile = false) {
@@ -6800,6 +6952,17 @@ export class ArenaEngine {
     const { halfW, halfH } = this._getZoneHalfBounds();
     let rx = clamp(x, -halfW + 0.5 + radius, halfW - 0.5 - radius);
     let ry = clamp(y, -halfH + 0.5 + radius, halfH - 0.5 - radius);
+    const caveLayout = this.currentZone?.caveLayout || null;
+    const terrainLayout = !caveLayout ? (this.currentZone?.terrainLayout || null) : null;
+    if (caveLayout) {
+      const resolvedCave = resolveCaveWallCollision(caveLayout, rx, ry, radius);
+      rx = resolvedCave.x;
+      ry = resolvedCave.y;
+    } else if (terrainLayout) {
+      const resolvedTerr = resolveTerrainWallCollision(terrainLayout, rx, ry, radius);
+      rx = resolvedTerr.x;
+      ry = resolvedTerr.y;
+    }
 
     for (const obs of this.obstacles) {
       if (obs.destroyed || !obs.blocksMovement) continue;
@@ -6844,6 +7007,15 @@ export class ArenaEngine {
         }
       }
     }
+    if (caveLayout) {
+      const finalCave = resolveCaveWallCollision(caveLayout, rx, ry, radius);
+      rx = finalCave.x;
+      ry = finalCave.y;
+    } else if (terrainLayout) {
+      const finalTerr = resolveTerrainWallCollision(terrainLayout, rx, ry, radius);
+      rx = finalTerr.x;
+      ry = finalTerr.y;
+    }
     return { x: rx, y: ry };
   }
 
@@ -6858,7 +7030,13 @@ export class ArenaEngine {
     if (obs.destructibleHp <= 0) {
       obs.destroyed = true;
       this.chunkManager?.markObstacleDestroyed(obs.id);
-      if (obs.kind === 'stone_wall' || obs.kind === 'wall' || obs.kind === 'gate_arch') {
+      if (
+        obs.kind === 'stone_wall' ||
+        obs.kind === 'wall' ||
+        obs.kind === 'gate_arch' ||
+        obs.kind === 'palisade_wall' ||
+        obs.kind === 'bastion_gate'
+      ) {
         this.wallConnections = computeWallConnections(this.obstacles);
       }
       this._spawnParticles(obs.x, obs.y, '#f59e0b', 14);
@@ -6867,7 +7045,7 @@ export class ArenaEngine {
       if (Math.random() < 0.45) {
         this.xpOrbs.push({ x: obs.x, y: obs.y, xp: 6, life: 16 });
       }
-      if (Math.random() < 0.18) {
+      if (Math.random() < 0.08) {
         const drop = generateRandomDrop(
           Math.max(1, this.player?.level || 1),
           this.classId,
@@ -7064,6 +7242,16 @@ export class ArenaEngine {
         ctx.restore();
       }
     }
+    if (this.currentZone?.caveLayout) {
+      this._renderCaveAtmosphere(ctx, cw, ch, 1.0);
+    } else if (
+      this.currentZone?.terrainTheme === 'cavern' ||
+      this.currentZone?.terrainTheme === 'hell' ||
+      this.currentZone?.mood === 'cavern' ||
+      this.currentZone?.mood === 'hell'
+    ) {
+      this._renderCaveAtmosphere(ctx, cw, ch, 0.55);
+    }
     this._renderInspectorOverlays(ctx);
     this._renderSafeZoneBadge(ctx);
     if (this.showMinimap && this.minimap) {
@@ -7076,6 +7264,44 @@ export class ArenaEngine {
         ctx.restore();
       }
     }
+  }
+
+  _renderCaveAtmosphere(ctx, cw, ch, intensity = 1.0) {
+    const p = this.player;
+    if (!p) return;
+    const pSc = this.worldToScreen(p.x, p.y);
+    const theme = this.currentZone?.caveTheme || this.currentZone?.terrainTheme || this.currentZone?.mood || 'meadow';
+    const outerR = Math.max(cw, ch) * 0.68;
+    const innerR = Math.min(cw, ch) * 0.24;
+    const pulse = 1 + Math.sin(this.time * 4.6) * 0.025;
+
+    const tintMap = {
+      meadow: { edge: 'rgba(6, 10, 8, 0.58)', mid: 'rgba(10, 15, 11, 0.16)', glow: 'rgba(251, 191, 36, 0.055)' },
+      wilds: { edge: 'rgba(5, 11, 9, 0.62)', mid: 'rgba(8, 18, 14, 0.18)', glow: 'rgba(52, 211, 153, 0.06)' },
+      ruins: { edge: 'rgba(9, 8, 14, 0.62)', mid: 'rgba(16, 13, 22, 0.18)', glow: 'rgba(192, 132, 252, 0.055)' },
+      cavern: { edge: 'rgba(5, 8, 16, 0.64)', mid: 'rgba(9, 15, 28, 0.18)', glow: 'rgba(56, 189, 248, 0.06)' },
+      mire: { edge: 'rgba(6, 11, 7, 0.64)', mid: 'rgba(12, 20, 10, 0.19)', glow: 'rgba(163, 230, 53, 0.055)' },
+      hell: { edge: 'rgba(14, 4, 4, 0.62)', mid: 'rgba(26, 8, 6, 0.18)', glow: 'rgba(249, 115, 22, 0.07)' },
+    };
+    const t = tintMap[theme] || tintMap.meadow;
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0.2, Math.min(1, intensity));
+    // Subterranean torchlight falloff vignette centered on hero
+    const vig = ctx.createRadialGradient(pSc.x, pSc.y - 24, innerR * pulse, pSc.x, pSc.y - 24, outerR);
+    vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vig.addColorStop(0.55, t.mid);
+    vig.addColorStop(1, t.edge);
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, cw, ch);
+
+    // Subtle warm subterranean lantern aura near hero
+    const glow = ctx.createRadialGradient(pSc.x, pSc.y - 20, 8, pSc.x, pSc.y - 20, innerR * 1.15);
+    glow.addColorStop(0, t.glow);
+    glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.restore();
   }
 
   _isInViewport(wx, wy, marginX = 160, marginY = 220) {
@@ -7298,7 +7524,7 @@ export class ArenaEngine {
           return d;
         }
       }
-      if (d.screenPos && Math.hypot(sx - d.screenPos.x, sy - d.screenPos.y) <= 18) {
+      if (d.screenPos && Math.hypot(sx - d.screenPos.x, sy - d.screenPos.y) <= 24) {
         return d;
       }
     }
@@ -7549,7 +7775,7 @@ export class ArenaEngine {
         return;
       }
       if (e.key === 'Alt' || e.code === 'AltLeft' || e.code === 'AltRight') {
-        e.preventDefault();
+        if (this.inspectKey === 'alt') e.preventDefault();
         this.altHeld = true;
         this._syncHoverAfterModifierChange();
         return;
@@ -7561,6 +7787,11 @@ export class ArenaEngine {
       }
       if (e.key === 'Shift' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
         this.shiftHeld = true;
+        this._syncHoverAfterModifierChange();
+        return;
+      }
+      if (e.code === 'KeyV') {
+        this.vHeld = true;
         this._syncHoverAfterModifierChange();
         return;
       }
@@ -7611,6 +7842,10 @@ export class ArenaEngine {
         this.shiftHeld = false;
         this._syncHoverAfterModifierChange();
       }
+      if (e.code === 'KeyV') {
+        this.vHeld = false;
+        this._syncHoverAfterModifierChange();
+      }
       this.keys.delete(e.code);
     });
 
@@ -7619,6 +7854,7 @@ export class ArenaEngine {
       this.altHeld = false;
       this.ctrlHeld = false;
       this.shiftHeld = false;
+      this.vHeld = false;
       this.mouseDown = false;
       this.rightMouseDown = false;
       this._syncHoverAfterModifierChange();

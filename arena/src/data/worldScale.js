@@ -15,8 +15,13 @@ export const PROP_WORLD_METRICS = Object.freeze({
   armory_building: Object.freeze({ w: 5.0, h: 3.6, heightM: 5.8 }),
   apothecary_shop: Object.freeze({ w: 4.6, h: 3.6, heightM: 5.4 }),
   gate_arch: Object.freeze({ w: 4.4, h: 2.2, heightM: 5.8, archClearanceM: 3.2 }),
+  bastion_gate: Object.freeze({ w: 4.4, h: 2.2, heightM: 5.6, archClearanceM: 3.3 }),
   cathedral_arch: Object.freeze({ w: 4.0, h: 1.8, heightM: 5.2, archClearanceM: 3.2 }),
   stone_wall: Object.freeze({ w: 2.2, h: 1.1, heightM: 3.8 }),
+  palisade_wall: Object.freeze({ w: 2.2, h: 1.0, heightM: 2.9 }),
+  watchtower: Object.freeze({ w: 2.6, h: 2.6, heightM: 7.4 }),
+  outpost_hall: Object.freeze({ w: 5.0, h: 3.6, heightM: 5.6 }),
+  smithy_shelter: Object.freeze({ w: 3.8, h: 2.6, heightM: 3.6 }),
   wall: Object.freeze({ w: 1.8, h: 1.0, heightM: 3.0 }),
 
   // Landmarks, Stalls & Foliage

@@ -8,6 +8,16 @@ import { getDirectionVector } from './transitions.js';
 import { getWorldArcDef } from '../data/worldArc.js';
 import { PROP_WORLD_METRICS, HERO_RADIUS_M } from '../data/worldScale.js';
 import { getZoneNpcTheme } from '../data/npcs.js';
+import {
+  buildWindingCaveLayout,
+  getBiomeCaveMeta,
+  sampleCaveSignedDist,
+} from './caveLayout.js';
+import {
+  buildOverworldTerrainLayout,
+  sampleTerrainSignedDist,
+  resolveTerrainWallCollision,
+} from './worldTerrainLayout.js';
 
 function distSq(ax, ay, bx, by) {
   const dx = ax - bx;
@@ -144,11 +154,16 @@ function pickClearPoint(rng, halfW, halfH, margin, radius, anchors, opts = {}) {
   const safeZone = opts.safeZone || null;
   const avoidCorridors = Boolean(opts.avoidCorridors);
   const corridorHalfWidth = opts.corridorHalfWidth ?? 1.4;
+  const terrainLayout = opts.terrainLayout || null;
+  const minTerrainClearance = opts.minTerrainClearance ?? (radius + 2.6);
   const attempts = opts.attempts || 48;
 
   for (let i = 0; i < attempts; i++) {
     const x = rng.range(-(halfW - margin), halfW - margin);
     const y = rng.range(-(halfH - margin), halfH - margin);
+    if (terrainLayout && sampleTerrainSignedDist(terrainLayout, x, y) > -minTerrainClearance) {
+      continue;
+    }
     if (minCenterDist > 0 && distSq(x, y, 0, 0) < minCenterDist * minCenterDist) {
       continue;
     }
@@ -220,8 +235,8 @@ function getBiomePropTable(mood, secondaryMood = null, primaryMood = null) {
       };
     case 'cavern':
       return {
-        solid: ['jagged_crag', 'ash_pillar', 'brazier'],
-        destructible: ['urn', 'bone_cage'],
+        solid: ['jagged_crag', 'ash_pillar', 'brazier', 'bush'],
+        destructible: ['urn', 'bone_cage', 'bush'],
       };
     case 'mire':
       return {
@@ -259,10 +274,16 @@ function clampBound(v, limit) {
   return Math.max(-limit, Math.min(limit, v));
 }
 
-function buildCurvedPolyline(waypoints, halfW, halfH, rng, ampRange = [4.0, 9.0]) {
+function buildCurvedPolyline(waypoints, halfW, halfH, rng, ampRange = [4.0, 9.0], terrainLayout = null) {
   if (!Array.isArray(waypoints) || waypoints.length < 2) return [];
   const boundX = Math.max(8, halfW - 6);
   const boundY = Math.max(8, halfH - 6);
+  const snapWalkable = (x, y) => {
+    if (!terrainLayout) return { x, y };
+    if (sampleTerrainSignedDist(terrainLayout, x, y) <= -3.2) return { x, y };
+    const res = resolveTerrainWallCollision(terrainLayout, x, y, 3.6);
+    return { x: clampBound(res.x, boundX), y: clampBound(res.y, boundY) };
+  };
   const points = [{ x: Number(waypoints[0].x.toFixed(2)), y: Number(waypoints[0].y.toFixed(2)) }];
 
   for (let i = 0; i < waypoints.length - 1; i++) {
@@ -284,9 +305,10 @@ function buildCurvedPolyline(waypoints, halfW, halfH, rng, ampRange = [4.0, 9.0]
     for (let s = 1; s < steps; s++) {
       const t = s / steps;
       const wave = Math.sin(t * Math.PI) * amp + Math.sin(t * Math.PI * 2) * (amp * 0.28);
-      const px = clampBound(a.x + dx * t + nx * wave, boundX);
-      const py = clampBound(a.y + dy * t + ny * wave, boundY);
-      points.push({ x: Number(px.toFixed(2)), y: Number(py.toFixed(2)) });
+      const rawX = clampBound(a.x + dx * t + nx * wave, boundX);
+      const rawY = clampBound(a.y + dy * t + ny * wave, boundY);
+      const safePt = snapWalkable(rawX, rawY);
+      points.push({ x: Number(safePt.x.toFixed(2)), y: Number(safePt.y.toFixed(2)) });
     }
     points.push({ x: Number(b.x.toFixed(2)), y: Number(b.y.toFixed(2)) });
   }
@@ -338,6 +360,7 @@ export function generateWindingPaths(zoneSpec, anchors = {}, rng = null) {
   const edgeExits = Array.isArray(anchors.edgeExits) ? anchors.edgeExits : [];
   const bossAnchor = anchors.bossAnchor || null;
   const secretZones = Array.isArray(anchors.secretZones) ? anchors.secretZones : [];
+  const terrainLayout = anchors.terrainLayout || null;
 
   // Choose primary outward exit (farthest from Forward Camp)
   let outwardExit = null;
@@ -361,32 +384,45 @@ export function generateWindingPaths(zoneSpec, anchors = {}, rng = null) {
   // Build main route waypoints: start -> mid1 -> (bossAnchor) -> mid2 -> end
   const mainWaypoints = [startPt];
   const midCount = rand.int(2, 3);
+  const safeMid = (mx, my) => {
+    const cx = clampBound(mx, boundX);
+    const cy = clampBound(my, boundY);
+    if (!terrainLayout || sampleTerrainSignedDist(terrainLayout, cx, cy) <= -3.5) {
+      return { x: cx, y: cy };
+    }
+    const res = resolveTerrainWallCollision(terrainLayout, cx, cy, 4.0);
+    return { x: clampBound(res.x, boundX), y: clampBound(res.y, boundY) };
+  };
   if (bossAnchor) {
-    const midA = {
-      x: clampBound((startPt.x + bossAnchor.x) * 0.5 + rand.range(-12, 12), boundX),
-      y: clampBound((startPt.y + bossAnchor.y) * 0.5 + rand.range(-12, 12), boundY),
-    };
-    mainWaypoints.push(midA);
+    mainWaypoints.push(
+      safeMid(
+        (startPt.x + bossAnchor.x) * 0.5 + rand.range(-12, 12),
+        (startPt.y + bossAnchor.y) * 0.5 + rand.range(-12, 12)
+      )
+    );
     mainWaypoints.push({ x: bossAnchor.x, y: bossAnchor.y });
     if (midCount >= 3) {
-      const midB = {
-        x: clampBound((bossAnchor.x + endPt.x) * 0.5 + rand.range(-10, 10), boundX),
-        y: clampBound((bossAnchor.y + endPt.y) * 0.5 + rand.range(-10, 10), boundY),
-      };
-      mainWaypoints.push(midB);
+      mainWaypoints.push(
+        safeMid(
+          (bossAnchor.x + endPt.x) * 0.5 + rand.range(-10, 10),
+          (bossAnchor.y + endPt.y) * 0.5 + rand.range(-10, 10)
+        )
+      );
     }
   } else {
     for (let m = 1; m <= midCount; m++) {
       const t = m / (midCount + 1);
-      mainWaypoints.push({
-        x: clampBound(startPt.x + (endPt.x - startPt.x) * t + rand.range(-14, 14), boundX),
-        y: clampBound(startPt.y + (endPt.y - startPt.y) * t + rand.range(-14, 14), boundY),
-      });
+      mainWaypoints.push(
+        safeMid(
+          startPt.x + (endPt.x - startPt.x) * t + rand.range(-14, 14),
+          startPt.y + (endPt.y - startPt.y) * t + rand.range(-14, 14)
+        )
+      );
     }
   }
   mainWaypoints.push(endPt);
 
-  const mainPoints = buildCurvedPolyline(mainWaypoints, halfW, halfH, rand, [5.0, 11.0]);
+  const mainPoints = buildCurvedPolyline(mainWaypoints, halfW, halfH, rand, [5.0, 11.0], terrainLayout);
   const mainHalfWidth = Number(rand.range(2.1, 2.4).toFixed(2));
   const clearanceMargin = 0.9;
 
@@ -433,20 +469,26 @@ export function generateWindingPaths(zoneSpec, anchors = {}, rng = null) {
       const reach = rand.range(18, Math.min(34, Math.min(halfW, halfH) * 0.42));
       let tx = clampBound(forkPt.x + Math.cos(angle) * reach, boundX);
       let ty = clampBound(forkPt.y + Math.sin(angle) * reach, boundY);
-      // Keep branch endpoint away from safeZone and previously chosen endpoints
-      for (let attempt = 0; attempt < 6; attempt++) {
+      // Keep branch endpoint away from safeZone, terrain walls, and previously chosen endpoints
+      for (let attempt = 0; attempt < 8; attempt++) {
         const tooCloseToSafe = distSq(tx, ty, startPt.x, startPt.y) < Math.pow((safeZone.radius || 7) + 8, 2);
         const tooCloseToOther = usedTargets.some((u) => distSq(tx, ty, u.x, u.y) < 144);
-        if (!tooCloseToSafe && !tooCloseToOther) break;
-        const altAngle = angle + (attempt + 1) * 0.85;
+        const hitsWall = terrainLayout && sampleTerrainSignedDist(terrainLayout, tx, ty) > -4.0;
+        if (!tooCloseToSafe && !tooCloseToOther && !hitsWall) break;
+        const altAngle = angle + (attempt + 1) * 0.78;
         tx = clampBound(forkPt.x + Math.cos(altAngle) * reach, boundX);
         ty = clampBound(forkPt.y + Math.sin(altAngle) * reach, boundY);
+      }
+      if (terrainLayout && sampleTerrainSignedDist(terrainLayout, tx, ty) > -3.5) {
+        const safeT = resolveTerrainWallCollision(terrainLayout, tx, ty, 4.0);
+        tx = clampBound(safeT.x, boundX);
+        ty = clampBound(safeT.y, boundY);
       }
       targetPt = { x: Number(tx.toFixed(2)), y: Number(ty.toFixed(2)) };
     }
 
     usedTargets.push(targetPt);
-    const branchPoints = buildCurvedPolyline([forkPt, targetPt], halfW, halfH, rand, [3.0, 6.5]);
+    const branchPoints = buildCurvedPolyline([forkPt, targetPt], halfW, halfH, rand, [3.0, 6.5], terrainLayout);
     paths.push({
       id: `route-branch-${b}`,
       kind: 'branch',
@@ -601,6 +643,17 @@ export function generateZoneLayout(zoneId, seed = 1) {
     const built = makeExit(ex, halfW, halfH, mood, idx);
     keepClear.push({ x: built.x, y: built.y, r: 2.5 });
     return built;
+  });
+
+  // 1b. Organic Overworld Terrain Layout (non-square biome geography)
+  const terrainLayout = buildOverworldTerrainLayout({
+    arc,
+    seed: numericSeed,
+    halfW,
+    halfH,
+    defaultSpawn,
+    safeZone,
+    edgeExits,
   });
 
   // 2. Intentional Landmarks
@@ -1150,41 +1203,27 @@ export function generateZoneLayout(zoneId, seed = 1) {
       coverHeight: 0.6,
     });
   } else {
-    // Biome-themed Forward Camp perimeter props around entryCamp (keeping defaultSpawn clear)
+    // Biome-Authentic Forward Base Camps & Fortified Strongholds (world-axis aligned)
     const camp = entryCamp || { x: defaultSpawn.x, y: defaultSpawn.y, radius: safeZone.radius };
     const cx = camp.x;
     const cy = camp.y;
-    const campDist = Math.hypot(cx, cy);
-    const isDiagonalCamp = Math.abs(cx) > 1 && Math.abs(cy) > 1;
-    let inX = 0;
-    let inY = -1;
-    if (isDiagonalCamp && campDist > 0.01) {
-      inX = -cx / campDist;
-      inY = -cy / campDist;
-    } else {
-      const horizontalEntry = Math.abs(cx) > Math.abs(cy);
-      inX = horizontalEntry ? (cx < 0 ? 1 : -1) : 0;
-      inY = horizontalEntry ? 0 : (cy < 0 ? 1 : -1);
-    }
-    const perpX = -inY;
-    const perpY = inX;
+    const baseMood = mood === 'endless' ? 'endless' : campMood;
 
-    const addCampProp = (idSuffix, forward, side, kind, label, opts = {}) => {
-      const x = cx + inX * forward + perpX * side;
-      const y = cy + inY * forward + perpY * side;
+    const addBaseProp = (idSuffix, dx, dy, kind, label, opts = {}) => {
       const obs = makeObstacle({
         id: `${arc.id}-camp-${idSuffix}`,
-        x,
-        y,
+        x: cx + dx,
+        y: cy + dy,
         kind,
         label,
         w: opts.w,
         h: opts.h,
         variant: opts.variant,
         blocksMovement: opts.blocksMovement ?? true,
-        blocksProjectiles: opts.blocksProjectiles ?? false,
-        coverHeight: opts.coverHeight ?? 0.5,
-        mood,
+        blocksProjectiles: opts.blocksProjectiles ?? (opts.blocksMovement ?? true),
+        coverHeight: opts.coverHeight ?? 0.6,
+        depthOffset: opts.depthOffset ?? 0,
+        mood: opts.mood ?? baseMood,
       });
       obstacles.push(obs);
       if (obs.blocksMovement) {
@@ -1194,170 +1233,333 @@ export function generateZoneLayout(zoneId, seed = 1) {
           r: Math.max(obs.w, obs.h) * 0.5 + 0.35,
         });
       }
+      return obs;
     };
 
-    const addCampNpc = (roleId, forward, side, facing = 'south') => {
-      const x = cx + inX * forward + perpX * side;
-      const y = cy + inY * forward + perpY * side;
-      return addServiceNpc(roleId, x, y, facing);
+    const addBaseNpc = (roleId, dx, dy, facing = 'south') =>
+      addServiceNpc(roleId, cx + dx, cy + dy, facing);
+
+    const addWallRun = (prefix, axis, fixedCoord, coords, wallKind, label) => {
+      const isHorizontal = axis === 'ew';
+      const thickness = wallKind === 'palisade_wall' ? 1.0 : wallKind === 'fence' ? 0.45 : 1.1;
+      const segLen = wallKind === 'fence' ? 2.0 : 2.2;
+      const coverH = wallKind === 'fence' ? 0.55 : 1.0;
+      const blockProj = wallKind !== 'fence';
+      for (let i = 0; i < coords.length; i++) {
+        const c = coords[i];
+        addBaseProp(
+          `${prefix}-${i}`,
+          isHorizontal ? c : fixedCoord,
+          isHorizontal ? fixedCoord : c,
+          wallKind,
+          label,
+          {
+            w: isHorizontal ? segLen : thickness,
+            h: isHorizontal ? thickness : segLen,
+            variant: isHorizontal ? 'ew' : 'ns',
+            blocksMovement: true,
+            blocksProjectiles: blockProj,
+            coverHeight: coverH,
+          },
+        );
+      }
     };
 
-    if (campMood === 'meadow') {
-      // Central hearth & outpost tent
-      addCampProp('fire', 2.2, 0.0, 'campfire', 'Campfire', { coverHeight: 0.4 });
-      addCampProp('tent', 2.6, -4.4, 'camp_tent', 'Meadow Outpost Tent', { coverHeight: 1.0 });
+    const addGatehouse = (idSuffix, dx, dy, variant, label) => {
+      const isEwPassage = variant === 'ew';
+      addBaseProp(idSuffix, dx, dy, 'bastion_gate', label, {
+        w: isEwPassage ? 2.2 : 4.4,
+        h: isEwPassage ? 4.4 : 2.2,
+        variant,
+        blocksMovement: false,
+        blocksProjectiles: false,
+        coverHeight: 0,
+        depthOffset: 0.65,
+      });
+    };
 
-      // Connected U-shaped north/flank timber palisade (2.8m north gate opening)
-      addCampProp('barricade-nw-0', 5.0, -4.2, 'timber_barricade', 'Timber Barricade', { coverHeight: 0.7 });
-      addCampProp('barricade-nw-1', 5.0, -2.2, 'timber_barricade', 'Timber Barricade', { coverHeight: 0.7 });
-      addCampProp('barricade-ne-0', 5.0, 2.2, 'timber_barricade', 'Timber Barricade', { coverHeight: 0.7 });
-      addCampProp('barricade-ne-1', 5.0, 4.2, 'timber_barricade', 'Timber Barricade', { coverHeight: 0.7 });
-      addCampProp('barricade-w-0', 3.8, -5.4, 'timber_barricade', 'Timber Barricade', {
-        w: 0.85,
-        h: 2.0,
-        variant: 'ns',
-        coverHeight: 0.7,
-      });
-      addCampProp('barricade-w-1', 1.8, -5.4, 'timber_barricade', 'Timber Barricade', {
-        w: 0.85,
-        h: 2.0,
-        variant: 'ns',
-        coverHeight: 0.7,
-      });
-      addCampProp('barricade-e-0', 3.8, 5.4, 'timber_barricade', 'Timber Barricade', {
-        w: 0.85,
-        h: 2.0,
-        variant: 'ns',
-        coverHeight: 0.7,
-      });
-      addCampProp('barricade-e-1', 1.8, 5.4, 'timber_barricade', 'Timber Barricade', {
-        w: 0.85,
-        h: 2.0,
-        variant: 'ns',
-        coverHeight: 0.7,
-      });
+    if (baseMood === 'meadow') {
+      // MAP 2 — Meadow Waystation: warm sunlit frontier trade post with lodge, covered forge, stall & rustic fences
+      addBaseProp('lodge', -4.8, -4.6, 'outpost_hall', 'Meadow Waystation Lodge', { coverHeight: 1.0 });
+      addBaseProp('tent', 4.8, -4.8, 'camp_tent', 'Scout Pavilion', { coverHeight: 1.0 });
+      addBaseProp('smithy', 5.6, 0.2, 'smithy_shelter', 'Waystation Forge', { coverHeight: 1.0 });
+      addBaseProp('stall', -5.6, 0.4, 'stall', 'Quartermaster Stall', { coverHeight: 0.85 });
 
-      // North gate banners & perimeter wildflowers / walkable berry bushes (clear of NPC nameplates)
-      addCampProp('banner-0', 5.2, -1.3, 'banner', 'Camp Banner');
-      addCampProp('banner-1', 5.2, 1.3, 'banner', 'Camp Banner');
-      addCampProp('flower-0', 0.4, -4.8, 'wildflower_patch', 'Camp Wildflowers', {
-        blocksMovement: false,
-        blocksProjectiles: false,
-        coverHeight: 0,
-      });
-      addCampProp('flower-1', 0.4, 4.8, 'wildflower_patch', 'Camp Wildflowers', {
-        blocksMovement: false,
-        blocksProjectiles: false,
-        coverHeight: 0,
-      });
-      addCampProp('bush-0', 4.6, -5.8, 'bush', 'Meadow Berry Bush', {
-        blocksMovement: false,
-        blocksProjectiles: false,
-        coverHeight: 0,
-      });
-      addCampProp('bush-1', 4.6, 5.8, 'bush', 'Meadow Berry Bush', {
-        blocksMovement: false,
-        blocksProjectiles: false,
-        coverHeight: 0,
-      });
-      addCampProp('bush-2', -1.8, -4.6, 'bush', 'Meadow Berry Bush', {
-        blocksMovement: false,
-        blocksProjectiles: false,
-        coverHeight: 0,
-      });
+      // North timber palisade framing wide 4.2m sunlit road entrance + rustic East/West flank fences
+      addWallRun('n-pal-w', 'ew', -7.6, [-7.6, -5.4, -3.2], 'palisade_wall', 'Waystation Palisade');
+      addWallRun('n-pal-e', 'ew', -7.6, [3.2, 5.4, 7.6], 'palisade_wall', 'Waystation Palisade');
+      addWallRun('w-fence', 'ns', -8.6, [-6.2, -4.2, -2.2, 2.2, 4.2, 6.2], 'fence', 'Waystation Fence');
+      addWallRun('e-fence', 'ns', 8.6, [-6.2, -4.2, -2.2, 2.2, 4.2, 6.2], 'fence', 'Waystation Fence');
+
+      // Welcoming hearth, benches & road signage (keeping (0,0) and straight North lane clear)
+      addBaseProp('fire', -0.4, 2.4, 'campfire', 'Waystation Hearth', { coverHeight: 0.4, blocksProjectiles: false });
+      addBaseProp('bench-w', -2.4, 2.6, 'bench', 'Traveler Bench', { coverHeight: 0.35, blocksProjectiles: false });
+      addBaseProp('bench-e', 1.4, 2.6, 'bench', 'Traveler Bench', { coverHeight: 0.35, blocksProjectiles: false });
+      addBaseProp('banner-w', -1.8, -8.7, 'banner', 'Waystation Banner', { coverHeight: 0.4, blocksProjectiles: false });
+      addBaseProp('banner-e', 1.8, -8.7, 'banner', 'Waystation Banner', { coverHeight: 0.4, blocksProjectiles: false });
+      addBaseProp('lantern-w', -1.6, -6.5, 'lantern', 'Road Lantern', { coverHeight: 0.4, blocksProjectiles: false });
+      addBaseProp('lantern-e', 1.6, -6.5, 'lantern', 'Road Lantern', { coverHeight: 0.4, blocksProjectiles: false });
+      addBaseProp('signpost', 2.4, -3.6, 'signpost', 'Meadow Milepost', { coverHeight: 0.4, blocksProjectiles: false });
+      addBaseProp('rack', -5.6, -1.6, 'weapon_rack', 'Militia Weapon Rack', { coverHeight: 0.6, blocksProjectiles: false });
+      addBaseProp('dummy', 5.8, -2.6, 'training_dummy', 'Sparring Dummy', { coverHeight: 0.6, blocksProjectiles: false });
+      addBaseProp('crates', 5.6, 4.4, 'crate_stack', 'Trade Crates', { coverHeight: 0.6, blocksProjectiles: false });
+      addBaseProp('barrels', -4.8, 4.6, 'barrel_cluster', 'Cider Barrels', { coverHeight: 0.55, blocksProjectiles: false });
+
+      // Walkable wildflower & berry bush border accents
+      addBaseProp('flower-0', -9.4, -2.0, 'wildflower_patch', 'Meadow Wildflowers', { blocksMovement: false, blocksProjectiles: false, coverHeight: 0 });
+      addBaseProp('flower-1', 9.4, -2.0, 'wildflower_patch', 'Meadow Wildflowers', { blocksMovement: false, blocksProjectiles: false, coverHeight: 0 });
+      addBaseProp('bush-0', -9.6, -7.8, 'bush', 'Meadow Berry Bush', { blocksMovement: false, blocksProjectiles: false, coverHeight: 0 });
+      addBaseProp('bush-1', 9.6, -7.8, 'bush', 'Meadow Berry Bush', { blocksMovement: false, blocksProjectiles: false, coverHeight: 0 });
 
       // Service NPCs & Station Props
-      addCampNpc('equipment_merchant', 1.2, -2.4, 'east');
-      addCampProp('supply-display', 0.4, -3.6, 'supply_display', 'Supply Display', { coverHeight: 0.7 });
+      addBaseNpc('equipment_merchant', -3.2, 0.6, 'east');
+      addBaseProp('supply-display', -5.6, 2.4, 'supply_display', 'Supply Display', { coverHeight: 0.7, blocksProjectiles: false });
 
-      addCampNpc('blacksmith', 2.8, 2.6, 'west');
-      addCampProp('anvil', 2.6, 3.8, 'anvil', 'Field Anvil', { coverHeight: 0.5 });
-      addCampProp('grindstone', 1.6, 4.0, 'grindstone', 'Field Grindstone', { coverHeight: 0.55 });
+      addBaseNpc('blacksmith', 2.8, 0.4, 'west');
+      addBaseProp('anvil', 3.2, -1.5, 'anvil', 'Waystation Anvil', { coverHeight: 0.5, blocksProjectiles: false });
+      addBaseProp('grindstone', 3.2, 2.2, 'grindstone', 'Waystation Grindstone', { coverHeight: 0.55, blocksProjectiles: false });
 
-      addCampNpc('consumable_merchant', 0.2, 2.6, 'west');
-      addCampProp('potion-table', -0.6, 3.8, 'potion_table', 'Apothecary Table', { coverHeight: 0.6 });
+      addBaseNpc('consumable_merchant', 2.6, 4.4, 'west');
+      addBaseProp('potion-table', 4.2, 4.8, 'potion_table', 'Apothecary Table', { coverHeight: 0.6, blocksProjectiles: false });
+    } else if (baseMood === 'wilds') {
+      // MAP 3 — Thicket Stockade: walled log ranger fort opening North & East toward the Whispering Wilds
+      const R = 8.3;
+      addGatehouse('gate-n', 0, -R, 'ns', 'North Stockade Gate');
+      addGatehouse('gate-e', R, 0, 'ew', 'East Stockade Gate');
+
+      addWallRun('wall-n-w', 'ew', -R, [-7.2, -5.5, -3.3], 'palisade_wall', 'Stockade Palisade');
+      addWallRun('wall-n-e', 'ew', -R, [3.3, 5.5, 7.2], 'palisade_wall', 'Stockade Palisade');
+      addWallRun('wall-e-n', 'ns', R, [-7.2, -5.5, -3.3], 'palisade_wall', 'Stockade Palisade');
+      addWallRun('wall-e-s', 'ns', R, [3.3, 5.5, 7.2], 'palisade_wall', 'Stockade Palisade');
+      addWallRun('wall-w', 'ns', -R, [-7.2, -5.5, -3.3, -1.1, 1.1, 3.3, 5.5, 7.2], 'palisade_wall', 'Stockade Palisade');
+      addWallRun('wall-s', 'ew', R, [-7.2, -5.5, -3.3, -1.1, 1.1, 3.3, 5.5, 7.2], 'palisade_wall', 'Stockade Palisade');
+
+      // Timber corner watchtowers guarding the perimeter
+      addBaseProp('tower-nw', -8.5, -8.5, 'watchtower', 'Ranger Watchtower', { coverHeight: 1.0 });
+      addBaseProp('tower-se', 8.5, 8.5, 'watchtower', 'Ranger Watchtower', { coverHeight: 1.0 });
+
+      // Interior buildings
+      addBaseProp('longhouse', -4.4, 4.4, 'outpost_hall', 'Ranger Longhouse', { coverHeight: 1.0 });
+      addBaseProp('tent', -4.6, -4.6, 'camp_tent', 'Scout Tent', { coverHeight: 1.0 });
+      addBaseProp('smithy', 4.4, 4.8, 'smithy_shelter', 'Stockade Field Forge', { coverHeight: 1.0 });
+
+      // Courtyard hearth, lanterns, training & supplies
+      addBaseProp('fire', -1.8, -0.6, 'campfire', 'Stockade Hearth', { coverHeight: 0.4, blocksProjectiles: false });
+      addBaseProp('lantern-nw', -2.2, -6.2, 'lantern', 'Gate Lantern', { coverHeight: 0.4, blocksProjectiles: false });
+      addBaseProp('lantern-ne', 2.2, -6.2, 'lantern', 'Gate Lantern', { coverHeight: 0.4, blocksProjectiles: false });
+      addBaseProp('lantern-en', 6.2, -2.2, 'lantern', 'Gate Lantern', { coverHeight: 0.4, blocksProjectiles: false });
+      addBaseProp('lantern-es', 6.2, 2.2, 'lantern', 'Gate Lantern', { coverHeight: 0.4, blocksProjectiles: false });
+      addBaseProp('rack', -5.8, -1.2, 'weapon_rack', 'Ranger Weapon Rack', { coverHeight: 0.6, blocksProjectiles: false });
+      addBaseProp('dummy', -1.2, 4.8, 'training_dummy', 'Archery Target', { coverHeight: 0.6, blocksProjectiles: false });
+      addBaseProp('crates', -6.2, -2.6, 'crate_stack', 'Timber Supplies', { coverHeight: 0.6, blocksProjectiles: false });
+      addBaseProp('barrels', 6.4, -5.8, 'barrel_cluster', 'Provision Casks', { coverHeight: 0.55, blocksProjectiles: false });
+      addBaseProp('bush-0', -9.8, 9.6, 'bush', 'Wilds Fern Bush', { blocksMovement: false, blocksProjectiles: false, coverHeight: 0 });
+      addBaseProp('bush-1', 9.8, -9.6, 'bush', 'Wilds Fern Bush', { blocksMovement: false, blocksProjectiles: false, coverHeight: 0 });
+
+      // Service NPCs & Station Props
+      addBaseNpc('equipment_merchant', -3.6, 1.2, 'east');
+      addBaseProp('supply-display', -5.6, 0.8, 'supply_display', 'Quartermaster Table', { coverHeight: 0.7, blocksProjectiles: false });
+
+      addBaseNpc('blacksmith', 3.2, 2.2, 'north');
+      addBaseProp('anvil', 1.4, 4.2, 'anvil', 'Stockade Anvil', { coverHeight: 0.5, blocksProjectiles: false });
+      addBaseProp('grindstone', 1.4, 5.6, 'grindstone', 'Stockade Grindstone', { coverHeight: 0.55, blocksProjectiles: false });
+
+      addBaseNpc('consumable_merchant', 3.4, -3.6, 'west');
+      addBaseProp('potion-table', 5.0, -4.4, 'potion_table', 'Herbalist Table', { coverHeight: 0.6, blocksProjectiles: false });
+    } else if (baseMood === 'ruins') {
+      // MAP 4 — Vanguard Stone Keep: full stone curtain walls, 3 watchtowers, walk-under East gatehouse & North sally-port
+      const R = 8.8;
+      addGatehouse('gate-e', R, 0, 'ew', 'Vanguard Keep Gatehouse');
+
+      addWallRun('wall-e-n', 'ns', R, [-7.7, -5.5, -3.3], 'stone_wall', 'Keep Curtain Wall');
+      addWallRun('wall-e-s', 'ns', R, [3.3, 5.5, 7.7], 'stone_wall', 'Keep Curtain Wall');
+      addWallRun('wall-n-w', 'ew', -R, [-7.7, -5.5, -3.3], 'stone_wall', 'Keep Curtain Wall');
+      addWallRun('wall-n-e', 'ew', -R, [3.3, 5.5, 7.7], 'stone_wall', 'Keep Curtain Wall');
+      addWallRun('wall-w', 'ns', -R, [-7.7, -5.5, -3.3, -1.1, 1.1, 3.3, 5.5, 7.7], 'stone_wall', 'Keep Curtain Wall');
+      addWallRun('wall-s', 'ew', R, [-7.7, -5.5, -3.3, -1.1, 1.1, 3.3, 5.5, 7.7], 'stone_wall', 'Keep Curtain Wall');
+
+      // Three corner watchtowers (SE uses auto-corner stone bastion)
+      addBaseProp('tower-nw', -9.0, -9.0, 'watchtower', 'Keep Watchtower', { coverHeight: 1.0 });
+      addBaseProp('tower-sw', -9.0, 9.0, 'watchtower', 'Keep Watchtower', { coverHeight: 1.0 });
+      addBaseProp('tower-ne', 9.0, -9.0, 'watchtower', 'Keep Watchtower', { coverHeight: 1.0 });
+
+      // Interior keep structures
+      addBaseProp('keep-hall', -4.8, -0.4, 'outpost_hall', 'Vanguard Command Hall', { coverHeight: 1.0 });
+      addBaseProp('smithy', 4.8, -4.8, 'smithy_shelter', 'Garrison Forge', { coverHeight: 1.0 });
+      addBaseProp('tent', -4.8, -5.2, 'camp_tent', 'Expedition Quarters', { coverHeight: 1.0 });
+      addBaseProp('stall', 4.8, 5.4, 'stall', 'Quartermaster Bay', { coverHeight: 0.85 });
+
+      // Braziers, royal banners & outer gate ruin markers
+      addBaseProp('brazier-en', 6.4, -2.2, 'brazier', 'Keep Brazier', { coverHeight: 0.45, blocksProjectiles: false });
+      addBaseProp('brazier-es', 6.4, 2.2, 'brazier', 'Keep Brazier', { coverHeight: 0.45, blocksProjectiles: false });
+      addBaseProp('brazier-nw', -2.2, -6.6, 'brazier', 'Sally-Port Brazier', { coverHeight: 0.45, blocksProjectiles: false });
+      addBaseProp('brazier-ne', 2.2, -6.6, 'brazier', 'Sally-Port Brazier', { coverHeight: 0.45, blocksProjectiles: false });
+      addBaseProp('banner-n', -1.6, -2.2, 'royal_banner', 'Vanguard Banner', { coverHeight: 0.4, blocksProjectiles: false });
+      addBaseProp('banner-s', -1.6, 2.0, 'royal_banner', 'Vanguard Banner', { coverHeight: 0.4, blocksProjectiles: false });
+      addBaseProp('rack', 6.4, 3.4, 'weapon_rack', 'Garrison Armory Rack', { coverHeight: 0.6, blocksProjectiles: false });
+      addBaseProp('crates', -6.2, 5.2, 'crate_stack', 'Expedition Crates', { coverHeight: 0.6, blocksProjectiles: false });
+      addBaseProp('barrels', -6.2, 3.4, 'barrel_cluster', 'Water Casks', { coverHeight: 0.55, blocksProjectiles: false });
+      addBaseProp('pillar-n', 11.4, -3.4, 'cracked_pillar', 'Ruined Waymarker', { coverHeight: 1.0 });
+      addBaseProp('pillar-s', 11.4, 3.4, 'cracked_pillar', 'Ruined Waymarker', { coverHeight: 1.0 });
+
+      // Service NPCs & Station Props
+      addBaseNpc('blacksmith', 3.6, -2.4, 'south');
+      addBaseProp('anvil', 2.0, -4.6, 'anvil', 'Garrison Anvil', { coverHeight: 0.5, blocksProjectiles: false });
+      addBaseProp('grindstone', 2.0, -3.3, 'grindstone', 'Garrison Grindstone', { coverHeight: 0.55, blocksProjectiles: false });
+
+      addBaseNpc('equipment_merchant', 3.2, 3.4, 'north');
+      addBaseProp('supply-display', 2.2, 5.6, 'supply_display', 'Armory Counter', { coverHeight: 0.7, blocksProjectiles: false });
+
+      addBaseNpc('consumable_merchant', -2.6, 4.2, 'east');
+      addBaseProp('potion-table', -4.6, 5.4, 'potion_table', 'Expedition Apothecary', { coverHeight: 0.6, blocksProjectiles: false });
+    } else if (baseMood === 'cavern') {
+      // MAP 5 — Delver's Ironhold: subterranean slate-and-iron fortress opening North & West into the Hollow Caverns
+      const R = 8.8;
+      addGatehouse('gate-n', 0, -R, 'ns', 'Ironhold North Gate');
+      addGatehouse('gate-w', -R, 0, 'ew', 'Ironhold West Gate');
+
+      addWallRun('wall-n-w', 'ew', -R, [-7.7, -5.5, -3.3], 'stone_wall', 'Ironhold Rampart');
+      addWallRun('wall-n-e', 'ew', -R, [3.3, 5.5, 7.7], 'stone_wall', 'Ironhold Rampart');
+      addWallRun('wall-w-n', 'ns', -R, [-7.7, -5.5, -3.3], 'stone_wall', 'Ironhold Rampart');
+      addWallRun('wall-w-s', 'ns', -R, [3.3, 5.5, 7.7], 'stone_wall', 'Ironhold Rampart');
+      addWallRun('wall-e', 'ns', R, [-7.7, -5.5, -3.3, -1.1, 1.1, 3.3, 5.5, 7.7], 'stone_wall', 'Ironhold Rampart');
+      addWallRun('wall-s', 'ew', R, [-7.7, -5.5, -3.3, -1.1, 1.1, 3.3, 5.5, 7.7], 'stone_wall', 'Ironhold Rampart');
+
+      // Three iron-beacon corner watchtowers
+      addBaseProp('tower-se', 9.0, 9.0, 'watchtower', 'Ironhold Beacon Tower', { coverHeight: 1.0 });
+      addBaseProp('tower-sw', -9.0, 9.0, 'watchtower', 'Ironhold Beacon Tower', { coverHeight: 1.0 });
+      addBaseProp('tower-ne', 9.0, -9.0, 'watchtower', 'Ironhold Beacon Tower', { coverHeight: 1.0 });
+
+      // Interior stronghold structures
+      addBaseProp('forgehouse', 4.4, 4.6, 'outpost_hall', 'Delver Forgehouse', { coverHeight: 1.0 });
+      addBaseProp('smithy', 4.8, -4.6, 'smithy_shelter', 'Deep-Forge Pavilion', { coverHeight: 1.0 });
+      addBaseProp('tent', -4.8, 5.0, 'camp_tent', 'Delver Supply Tent', { coverHeight: 1.0 });
+
+      // Braziers, gear & cavern beacons
+      addBaseProp('brazier-nw', -2.2, -6.4, 'brazier', 'Deep-Forge Brazier', { coverHeight: 0.45, blocksProjectiles: false });
+      addBaseProp('brazier-ne', 2.2, -6.4, 'brazier', 'Deep-Forge Brazier', { coverHeight: 0.45, blocksProjectiles: false });
+      addBaseProp('brazier-wn', -6.4, -2.2, 'brazier', 'Deep-Forge Brazier', { coverHeight: 0.45, blocksProjectiles: false });
+      addBaseProp('brazier-ws', -6.4, 2.2, 'brazier', 'Deep-Forge Brazier', { coverHeight: 0.45, blocksProjectiles: false });
+      addBaseProp('rack', 0.4, 5.8, 'weapon_rack', 'Delver Pick & Blade Rack', { coverHeight: 0.6, blocksProjectiles: false });
+      addBaseProp('crates', -6.2, -3.4, 'crate_stack', 'Ore Crates', { coverHeight: 0.6, blocksProjectiles: false });
+      addBaseProp('barrels', 6.2, 1.4, 'barrel_cluster', 'Oil Barrels', { coverHeight: 0.55, blocksProjectiles: false });
+      addBaseProp('pillar-w', -3.4, -11.4, 'ash_pillar', 'Cavern Beacon Pillar', { coverHeight: 1.0 });
+      addBaseProp('pillar-e', 3.4, -11.4, 'ash_pillar', 'Cavern Beacon Pillar', { coverHeight: 1.0 });
+      addBaseProp('bush-0', -10.2, -9.8, 'bush', 'Glowing Cave Fungus', { blocksMovement: false, blocksProjectiles: false, coverHeight: 0 });
+      addBaseProp('bush-1', 10.6, -5.0, 'bush', 'Glowing Cave Fungus', { blocksMovement: false, blocksProjectiles: false, coverHeight: 0 });
+
+      // Service NPCs & Station Props
+      addBaseNpc('blacksmith', 3.6, -2.0, 'west');
+      addBaseProp('anvil', 5.4, -1.6, 'anvil', 'Ironhold Anvil', { coverHeight: 0.5, blocksProjectiles: false });
+      addBaseProp('grindstone', 5.4, 0.0, 'grindstone', 'Ironhold Grindstone', { coverHeight: 0.55, blocksProjectiles: false });
+
+      addBaseNpc('equipment_merchant', -2.8, 3.2, 'north');
+      addBaseProp('supply-display', -2.2, 5.6, 'supply_display', 'Delver Gear Counter', { coverHeight: 0.7, blocksProjectiles: false });
+
+      addBaseNpc('consumable_merchant', -4.0, -4.0, 'east');
+      addBaseProp('potion-table', -5.6, -5.2, 'potion_table', 'Alchemical Bench', { coverHeight: 0.6, blocksProjectiles: false });
+    } else if (baseMood === 'mire') {
+      // MAP 6 — Plagueward Redoubt: raised timber-plank quarantine fort with ward totems, stilt wardhouse & East gate
+      const R = 8.5;
+      addGatehouse('gate-e', R, 0, 'ew', 'Plagueward Gate');
+
+      addWallRun('wall-e-n', 'ns', R, [-7.4, -5.5, -3.3], 'palisade_wall', 'Quarantine Palisade');
+      addWallRun('wall-e-s', 'ns', R, [3.3, 5.5, 7.4], 'palisade_wall', 'Quarantine Palisade');
+      addWallRun('wall-n-w', 'ew', -R, [-7.4, -5.5, -3.3], 'palisade_wall', 'Quarantine Palisade');
+      addWallRun('wall-n-e', 'ew', -R, [3.3, 5.5, 7.4], 'palisade_wall', 'Quarantine Palisade');
+      addWallRun('wall-w', 'ns', -R, [-7.4, -5.5, -3.3, -1.1, 1.1, 3.3, 5.5, 7.4], 'palisade_wall', 'Quarantine Palisade');
+      addWallRun('wall-s', 'ew', R, [-7.4, -5.5, -3.3, -1.1, 1.1, 3.3, 5.5, 7.4], 'palisade_wall', 'Quarantine Palisade');
+
+      // Two mire watchtowers on the rear flank
+      addBaseProp('tower-nw', -8.7, -8.7, 'watchtower', 'Plagueward Watchtower', { coverHeight: 1.0 });
+      addBaseProp('tower-sw', -8.7, 8.7, 'watchtower', 'Plagueward Watchtower', { coverHeight: 1.0 });
+
+      // Interior stilt-raised structures
+      addBaseProp('wardhouse', -4.6, -4.4, 'outpost_hall', 'Alchemist Wardhouse', { coverHeight: 1.0 });
+      addBaseProp('smithy', -4.6, 4.6, 'smithy_shelter', 'Redoubt Field Forge', { coverHeight: 1.0 });
+      addBaseProp('tent', 4.6, -4.8, 'camp_tent', 'Plague-Scout Tent', { coverHeight: 1.0 });
+
+      // Purifying braziers, ward totems & quarantine supplies
+      addBaseProp('brazier-en', 6.2, -2.2, 'brazier', 'Purifying Brazier', { coverHeight: 0.45, blocksProjectiles: false });
+      addBaseProp('brazier-es', 6.2, 2.2, 'brazier', 'Purifying Brazier', { coverHeight: 0.45, blocksProjectiles: false });
+      addBaseProp('brazier-nw', -1.5, -6.8, 'brazier', 'Purifying Brazier', { coverHeight: 0.45, blocksProjectiles: false });
+      addBaseProp('brazier-ne', 1.5, -6.8, 'brazier', 'Purifying Brazier', { coverHeight: 0.45, blocksProjectiles: false });
+      addBaseProp('totem-n', 10.8, -3.4, 'mire_totem', 'Mire Ward Totem', { coverHeight: 0.85 });
+      addBaseProp('totem-s', 10.8, 3.4, 'mire_totem', 'Mire Ward Totem', { coverHeight: 0.85 });
+      addBaseProp('totem-se', 6.6, 6.4, 'mire_totem', 'Mire Ward Totem', { coverHeight: 0.85 });
+      addBaseProp('urn-0', -6.2, -1.4, 'urn', 'Antidote Urn', { coverHeight: 0.45, blocksProjectiles: false });
+      addBaseProp('urn-1', -6.2, 0.2, 'urn', 'Antidote Urn', { coverHeight: 0.45, blocksProjectiles: false });
+      addBaseProp('crates', -6.2, 1.8, 'crate_stack', 'Quarantine Crates', { coverHeight: 0.6, blocksProjectiles: false });
+      addBaseProp('rack', 2.2, 5.8, 'weapon_rack', 'Warden Weapon Rack', { coverHeight: 0.6, blocksProjectiles: false });
+      addBaseProp('barrels', 6.5, 3.5, 'barrel_cluster', 'Tar Barrels', { coverHeight: 0.55, blocksProjectiles: false });
+
+      // Service NPCs & Station Props
+      addBaseNpc('consumable_merchant', -2.8, -1.2, 'east');
+      addBaseProp('potion-table', -4.8, -0.8, 'potion_table', 'Plague-Cure Bench', { coverHeight: 0.6, blocksProjectiles: false });
+
+      addBaseNpc('blacksmith', -2.4, 2.2, 'east');
+      addBaseProp('anvil', -1.2, 4.4, 'anvil', 'Redoubt Anvil', { coverHeight: 0.5, blocksProjectiles: false });
+      addBaseProp('grindstone', -1.2, 5.8, 'grindstone', 'Redoubt Grindstone', { coverHeight: 0.55, blocksProjectiles: false });
+
+      addBaseNpc('equipment_merchant', 3.4, 3.6, 'north');
+      addBaseProp('supply-display', 4.1, 5.5, 'supply_display', 'Warden Supply Counter', { coverHeight: 0.7, blocksProjectiles: false });
     } else {
-      if (campMood === 'wilds') {
-        addCampProp('tent', 2.2, -4.2, 'camp_tent', 'Ranger Outpost Tent', { coverHeight: 1.0 });
-        addCampProp('fire', 1.8, 2.6, 'campfire', 'Campfire', { coverHeight: 0.4 });
-        addCampProp('barricade-0', 4.5, -3.2, 'timber_barricade', 'Timber Barricade', { coverHeight: 0.7 });
-        addCampProp('barricade-1', 4.5, 3.2, 'timber_barricade', 'Timber Barricade', { coverHeight: 0.7 });
-        addCampProp('log', 1.0, 4.4, 'mossy_log', 'Mossy Log', { coverHeight: 0.5 });
-        addCampProp('lantern-0', 3.0, -2.4, 'lantern', 'Camp Lantern');
-        addCampProp('lantern-1', 3.0, 2.4, 'lantern', 'Camp Lantern');
-        addCampProp('bush-0', 4.4, -5.0, 'bush', 'Wilds Fern Bush', {
-          blocksMovement: false,
-          blocksProjectiles: false,
-          coverHeight: 0,
-        });
-        addCampProp('bush-1', 4.4, 5.0, 'bush', 'Wilds Fern Bush', {
-          blocksMovement: false,
-          blocksProjectiles: false,
-          coverHeight: 0,
-        });
-        addCampProp('bush-2', -1.6, -4.4, 'bush', 'Wilds Fern Bush', {
-          blocksMovement: false,
-          blocksProjectiles: false,
-          coverHeight: 0,
-        });
-      } else if (campMood === 'ruins') {
-        addCampProp('tent', 2.2, -4.2, 'camp_tent', 'Expedition Tent', { coverHeight: 1.0 });
-        addCampProp('brazier-0', 2.0, -2.4, 'brazier', 'Camp Brazier', { coverHeight: 0.4 });
-        addCampProp('brazier-1', 2.0, 2.4, 'brazier', 'Camp Brazier', { coverHeight: 0.4 });
-        addCampProp('pillar-0', 4.4, -3.6, 'cracked_pillar', 'Cracked Marker', { coverHeight: 1.0 });
-        addCampProp('pillar-1', 4.4, 3.6, 'cracked_pillar', 'Cracked Marker', { coverHeight: 1.0 });
-        addCampProp('banner-0', 0.8, 3.6, 'banner', 'Camp Banner');
-        addCampProp('banner-1', 3.4, 4.6, 'banner', 'Camp Banner');
-        addCampProp('bush-0', 4.8, -5.0, 'bush', 'Overgrown Ruin Ivy', {
-          blocksMovement: false,
-          blocksProjectiles: false,
-          coverHeight: 0,
-        });
-        addCampProp('bush-1', 4.8, 5.0, 'bush', 'Overgrown Ruin Ivy', {
-          blocksMovement: false,
-          blocksProjectiles: false,
-          coverHeight: 0,
-        });
-        addCampProp('bush-2', -1.8, -4.6, 'bush', 'Overgrown Ruin Ivy', {
-          blocksMovement: false,
-          blocksProjectiles: false,
-          coverHeight: 0,
-        });
-      } else if (campMood === 'cavern') {
-        addCampProp('tent', 2.2, -4.2, 'camp_tent', 'Delver Outpost Tent', { coverHeight: 1.0 });
-        addCampProp('brazier-0', 2.0, -2.4, 'brazier', 'Camp Brazier', { coverHeight: 0.4 });
-        addCampProp('brazier-1', 2.0, 2.4, 'brazier', 'Camp Brazier', { coverHeight: 0.4 });
-        addCampProp('crag-0', 4.4, -3.8, 'jagged_crag', 'Jagged Crag', { coverHeight: 1.0 });
-        addCampProp('crag-1', 4.4, 3.8, 'jagged_crag', 'Jagged Crag', { coverHeight: 1.0 });
-        addCampProp('pillar-0', 1.0, 4.4, 'ash_pillar', 'Ash Pillar', { coverHeight: 1.0 });
-        addCampProp('pillar-1', 3.2, 4.8, 'ash_pillar', 'Ash Pillar', { coverHeight: 1.0 });
-      } else if (campMood === 'mire') {
-        addCampProp('tent', 2.2, -4.2, 'camp_tent', 'Ward Outpost Tent', { coverHeight: 1.0 });
-        addCampProp('brazier-0', 2.0, -2.4, 'brazier', 'Camp Brazier', { coverHeight: 0.4 });
-        addCampProp('brazier-1', 2.0, 2.4, 'brazier', 'Camp Brazier', { coverHeight: 0.4 });
-        addCampProp('barricade-0', 4.5, -3.2, 'timber_barricade', 'Timber Barricade', { coverHeight: 0.7 });
-        addCampProp('barricade-1', 4.5, 3.2, 'timber_barricade', 'Timber Barricade', { coverHeight: 0.7 });
-        addCampProp('totem-0', 1.0, 4.4, 'mire_totem', 'Mire Ward Totem', { coverHeight: 0.8 });
-        addCampProp('totem-1', 3.4, 4.8, 'mire_totem', 'Mire Ward Totem', { coverHeight: 0.8 });
+      // MAP 7 — Obsidian War-Citadel ('hell') & Endless Rifts — Rift Vanguard Bastion ('endless')
+      // Monumental 4-corner walled war-citadel facing North with East & West sally-ports
+      const R = 9.2;
+      const isEndless = baseMood === 'endless';
+      const wallLabel = isEndless ? 'Rift Bastion Wall' : 'Obsidian Citadel Wall';
+      const towerLabel = isEndless ? 'Rift Beacon Tower' : 'War-Citadel Beacon Tower';
+
+      addGatehouse('gate-n', 0, -R, 'ns', isEndless ? 'Rift Vanguard Gate' : 'Obsidian War-Gate');
+
+      addWallRun('wall-n-w', 'ew', -R, [-7.7, -5.5, -3.3], 'stone_wall', wallLabel);
+      addWallRun('wall-n-e', 'ew', -R, [3.3, 5.5, 7.7], 'stone_wall', wallLabel);
+      addWallRun('wall-s', 'ew', R, [-7.7, -5.5, -3.3, -1.1, 1.1, 3.3, 5.5, 7.7], 'stone_wall', wallLabel);
+      addWallRun('wall-e-n', 'ns', R, [-7.7, -5.5, -3.3], 'stone_wall', wallLabel);
+      addWallRun('wall-e-s', 'ns', R, [3.3, 5.5, 7.7], 'stone_wall', wallLabel);
+      addWallRun('wall-w-n', 'ns', -R, [-7.7, -5.5, -3.3], 'stone_wall', wallLabel);
+      addWallRun('wall-w-s', 'ns', -R, [3.3, 5.5, 7.7], 'stone_wall', wallLabel);
+
+      // Four corner beacon watchtowers
+      addBaseProp('tower-nw', -9.2, -9.2, 'watchtower', towerLabel, { coverHeight: 1.0 });
+      addBaseProp('tower-ne', 9.2, -9.2, 'watchtower', towerLabel, { coverHeight: 1.0 });
+      addBaseProp('tower-sw', -9.2, 9.2, 'watchtower', towerLabel, { coverHeight: 1.0 });
+      addBaseProp('tower-se', 9.2, 9.2, 'watchtower', towerLabel, { coverHeight: 1.0 });
+
+      // Monumental interior structures
+      addBaseProp('citadel-keep', 0.0, 5.2, 'outpost_hall', isEndless ? 'Vanguard Rift Keep' : 'War-Citadel Keep', { coverHeight: 1.0 });
+      addBaseProp('smithy', 5.2, -4.8, 'smithy_shelter', isEndless ? 'Riftforge Pavilion' : 'Hellforge Pavilion', { coverHeight: 1.0 });
+      addBaseProp('armory-stall', -5.2, -5.0, 'stall', 'War-Armory Bay', { coverHeight: 0.85 });
+
+      // War-avenue braziers, outer infernal threshold pillars & garrison props
+      addBaseProp('brazier-nw', -2.2, -6.6, 'brazier', 'War-Gate Brazier', { coverHeight: 0.45, blocksProjectiles: false });
+      addBaseProp('brazier-ne', 2.2, -6.6, 'brazier', 'War-Gate Brazier', { coverHeight: 0.45, blocksProjectiles: false });
+      addBaseProp('brazier-sw', -3.2, 2.8, 'brazier', 'Keep Brazier', { coverHeight: 0.45, blocksProjectiles: false });
+      addBaseProp('brazier-se', 3.2, 2.8, 'brazier', 'Keep Brazier', { coverHeight: 0.45, blocksProjectiles: false });
+      addBaseProp('rack', -6.8, -3.6, 'weapon_rack', 'Siege Weapon Rack', { coverHeight: 0.6, blocksProjectiles: false });
+      addBaseProp('crates', 6.6, 3.6, 'crate_stack', 'Siege Munitions', { coverHeight: 0.6, blocksProjectiles: false });
+      addBaseProp('barrels', -5.6, 5.2, 'barrel_cluster', 'Alchemical Casks', { coverHeight: 0.55, blocksProjectiles: false });
+      addBaseProp('pillar-w', -3.4, -11.6, 'infernal_pillar', isEndless ? 'Rift Threshold Pillar' : 'Infernal Threshold', { coverHeight: 1.0 });
+      addBaseProp('pillar-e', 3.4, -11.6, 'infernal_pillar', isEndless ? 'Rift Threshold Pillar' : 'Infernal Threshold', { coverHeight: 1.0 });
+      if (isEndless) {
+        addBaseProp('banner-sw', -5.2, 6.8, 'royal_banner', 'Vanguard Rift Banner', { coverHeight: 0.4, blocksProjectiles: false });
+        addBaseProp('banner-se', -6.8, 6.8, 'royal_banner', 'Vanguard Rift Banner', { coverHeight: 0.4, blocksProjectiles: false });
       } else {
-        // hell
-        addCampProp('brazier-0', 2.0, -2.4, 'brazier', 'Hellforge Brazier', { coverHeight: 0.4 });
-        addCampProp('brazier-1', 2.0, 2.4, 'brazier', 'Hellforge Brazier', { coverHeight: 0.4 });
-        addCampProp('pillar-0', 4.4, -3.2, 'infernal_pillar', 'Infernal Threshold', { coverHeight: 1.0 });
-        addCampProp('pillar-1', 4.4, 3.2, 'infernal_pillar', 'Infernal Threshold', { coverHeight: 1.0 });
-        addCampProp('cage-0', 1.8, -4.6, 'bone_cage', 'Bone Cage', { coverHeight: 0.7 });
-        addCampProp('cage-1', 1.8, 4.6, 'bone_cage', 'Bone Cage', { coverHeight: 0.7 });
+        addBaseProp('cage-w', -5.2, 6.8, 'bone_cage', 'Trophy Cage', { coverHeight: 0.7, blocksProjectiles: false });
+        addBaseProp('cage-e', -6.8, 6.8, 'bone_cage', 'Trophy Cage', { coverHeight: 0.7, blocksProjectiles: false });
       }
 
-      // Service NPCs & Station Props inside Forward Camp (keeping defaultSpawn & side=0 lane clear)
-      addCampNpc('equipment_merchant', 1.2, -2.2, 'east');
-      addCampProp('supply-display', 0.6, -3.0, 'supply_display', 'Supply Display', { coverHeight: 0.7 });
+      // Service NPCs & Station Props
+      addBaseNpc('equipment_merchant', -3.0, -2.6, 'east');
+      addBaseProp('supply-display', -4.6, -3.2, 'supply_display', 'War-Armory Counter', { coverHeight: 0.7, blocksProjectiles: false });
 
-      addCampNpc('blacksmith', 3.6, 1.4, 'west');
-      addCampProp('anvil', 3.8, 2.2, 'anvil', 'Field Anvil', { coverHeight: 0.5 });
+      addBaseNpc('blacksmith', 3.8, -2.4, 'west');
+      addBaseProp('anvil', 5.6, -2.2, 'anvil', 'War-Citadel Anvil', { coverHeight: 0.5, blocksProjectiles: false });
+      addBaseProp('grindstone', 6.8, -2.2, 'grindstone', 'War-Citadel Grindstone', { coverHeight: 0.55, blocksProjectiles: false });
 
-      addCampNpc('consumable_merchant', -0.2, 2.8, 'west');
-      addCampProp('potion-table', -0.4, 4.0, 'potion_table', 'Apothecary Table', { coverHeight: 0.6 });
+      addBaseNpc('consumable_merchant', 4.4, 3.6, 'west');
+      addBaseProp('potion-table', 5.8, 5.2, 'potion_table', 'Elixir Station', { coverHeight: 0.6, blocksProjectiles: false });
     }
 
     // Unique Biome Landmark Arrangements (2-3 intentional, non-blocking-lane landmarks)
@@ -1494,7 +1696,7 @@ export function generateZoneLayout(zoneId, seed = 1) {
         coverHeight: 0,
       });
     } else if (campMood === 'cavern') {
-      // 1. Walk-under cavern arch + ash pillar choke framing
+      // 1. Walk-under cavern arch + ash pillar choke framing + glowing fungus pockets
       addLandmarkProp(0, -3.5, 'cavern_arch', 'Hollow Cavern Arch', {
         isWalkUnder: true,
         blocksMovement: false,
@@ -1504,12 +1706,27 @@ export function generateZoneLayout(zoneId, seed = 1) {
       });
       addLandmarkProp(-3.2, -3.5, 'ash_pillar', 'Choke Ash Pillar');
       addLandmarkProp(3.2, -3.5, 'ash_pillar', 'Choke Ash Pillar');
+      addLandmarkProp(-4.6, -2.5, 'bush', 'Glowing Cave Fungus', {
+        blocksMovement: false,
+        blocksProjectiles: false,
+        coverHeight: 0,
+      });
       // 2. Western cavern formation
       addLandmarkProp(-6.2, -5.0, 'jagged_crag', 'Jagged Crag');
       addLandmarkProp(-4.2, -6.5, 'ash_pillar', 'Ash Pillar');
+      addLandmarkProp(-5.6, -3.6, 'bush', 'Bioluminescent Fungus', {
+        blocksMovement: false,
+        blocksProjectiles: false,
+        coverHeight: 0,
+      });
       // 3. Eastern cavern formation
       addLandmarkProp(6.2, -5.2, 'jagged_crag', 'Jagged Crag');
       addLandmarkProp(4.5, -6.8, 'ash_pillar', 'Ash Pillar');
+      addLandmarkProp(5.6, -3.8, 'bush', 'Bioluminescent Fungus', {
+        blocksMovement: false,
+        blocksProjectiles: false,
+        coverHeight: 0,
+      });
     } else if (campMood === 'mire') {
       // 1. Mire totem ritual ring
       addLandmarkProp(-5.5, -4.2, 'mire_totem', 'Ritual Mire Totem');
@@ -1566,13 +1783,17 @@ export function generateZoneLayout(zoneId, seed = 1) {
           minSafeDist: minBossSafeDist,
           avoidCorridors: true,
           minMargin: 1.0,
-          attempts: 64,
+          terrainLayout,
+          minTerrainClearance: 6.5,
+          attempts: 96,
         }) ||
         pickClearPoint(rng, halfW, halfH, 2.0, 1.3, keepClear, {
           safeZone,
-          minSafeDist: minBossSafeDist,
+          minSafeDist: Math.max(safeZone.radius + 14, minBossSafeDist * 0.72),
           minMargin: 0.6,
-          attempts: 64,
+          terrainLayout,
+          minTerrainClearance: 5.0,
+          attempts: 96,
         });
 
       if (pt) {
@@ -1589,12 +1810,24 @@ export function generateZoneLayout(zoneId, seed = 1) {
     }
 
     if (candidateBossSpots.length === 0) {
-      const fx = safeZone.x > 0 ? -(halfW - 3.2) : halfW - 3.2;
-      const fy = safeZone.y > 0 ? -(halfH - 3.2) : halfH - 3.2;
+      // Pick the walkable terrain region farthest from safeZone
+      let bestR = null;
+      let bestD = -1;
+      for (const r of terrainLayout.regions || []) {
+        if (r.tag === 'camp' || r.tag === 'exit') continue;
+        const d = Math.hypot(r.x - safeZone.x, r.y - safeZone.y);
+        if (d > bestD) {
+          bestD = d;
+          bestR = r;
+        }
+      }
+      const fallbackRawX = bestR ? bestR.x : (safeZone.x > 0 ? -(halfW - 3.2) : halfW - 3.2);
+      const fallbackRawY = bestR ? bestR.y : (safeZone.y > 0 ? -(halfH - 3.2) : halfH - 3.2);
+      const resolved = resolveTerrainWallCollision(terrainLayout, fallbackRawX, fallbackRawY, 5.0);
       candidateBossSpots.push({
         id: 'boss-spot-0',
-        x: Number(fx.toFixed(2)),
-        y: Number(fy.toFixed(2)),
+        x: Number(resolved.x.toFixed(2)),
+        y: Number(resolved.y.toFixed(2)),
         radius: 1.8,
         label: 'Boss Spot 1',
         isAnchor: false,
@@ -1651,7 +1884,9 @@ export function generateZoneLayout(zoneId, seed = 1) {
       avoidCorridors: true,
       corridorHalfWidth: arc.id === 'prontera_hub' ? 2.4 : 2.0,
       minMargin: 0.8,
-      attempts: 64,
+      terrainLayout,
+      minTerrainClearance: 4.2,
+      attempts: 96,
     });
     if (!pt) continue;
 
@@ -1708,7 +1943,7 @@ export function generateZoneLayout(zoneId, seed = 1) {
 
   const windingPaths = generateWindingPaths(
     arc,
-    { safeZone, bossAnchor, edgeExits, secretZones, halfW, halfH },
+    { safeZone, bossAnchor, edgeExits, secretZones, terrainLayout, halfW, halfH },
     rng
   );
 
@@ -1756,6 +1991,8 @@ export function generateZoneLayout(zoneId, seed = 1) {
     secretZones,
     edgeExits,
     windingPaths,
+    terrainLayout,
+    terrainTheme: terrainLayout.theme,
     dens,
     candidateBossSpots,
     bossAnchor,
@@ -1773,10 +2010,11 @@ export function buildDenInstanceZone({ den, parentZone, seed = 1 } = {}) {
   const rng = createRng(numericSeed);
 
   const isSecretPigDen = Boolean(den?.isSecretPigDen) || rng.next() < 0.14;
-  const halfW = isSecretPigDen ? 42 : 34;
-  const halfH = isSecretPigDen ? 42 : 34;
-  const arenaSize = halfW * 2;
-  const mood = isSecretPigDen ? 'meadow' : (parentZone?.mood || 'meadow');
+  const rawParentMood = parentZone?.mood === 'endless'
+    ? (parentZone?.primaryMood || 'meadow')
+    : (parentZone?.mood || 'meadow');
+  const normalizedParentMood = rawParentMood === 'caverns' ? 'cavern' : rawParentMood;
+  const mood = isSecretPigDen ? 'meadow' : normalizedParentMood;
   const primaryMood = isSecretPigDen ? null : (parentZone?.primaryMood || null);
   const secondaryMood = isSecretPigDen ? null : (parentZone?.secondaryMood || null);
 
@@ -1788,149 +2026,406 @@ export function buildDenInstanceZone({ den, parentZone, seed = 1 } = {}) {
         ? [...parentZone.archetypePool]
         : ['slime', 'hopper'];
 
-  const perimeterKind =
-    mood === 'hell'
-      ? 'infernal_pillar'
-      : mood === 'cavern'
-        ? 'jagged_crag'
-        : mood === 'ruins'
-          ? 'cracked_pillar'
-          : mood === 'mire'
-            ? 'mire_totem'
-            : mood === 'wilds'
-              ? 'thicket_tree'
-              : 'rock';
+  // Secret Pig Pasture keeps its wide open 144x144m meadow pasture for 50 pig herds
+  if (isSecretPigDen) {
+    const halfW = 72;
+    const halfH = 72;
+    const arenaSize = halfW * 2;
+    const obstacles = [];
+    let obsIdx = 0;
+    const wallBound = halfW - 1.6;
+    const step = 4.6;
+    for (let x = -wallBound; x <= wallBound + 0.01; x += step) {
+      obstacles.push(makeObstacle({ id: `den-wall-n-${obsIdx++}`, x, y: -wallBound, kind: 'rock', label: 'Pasture Wall', mood }));
+      if (Math.abs(x) > 3.6) {
+        obstacles.push(makeObstacle({ id: `den-wall-s-${obsIdx++}`, x, y: wallBound, kind: 'rock', label: 'Pasture Wall', mood }));
+      }
+    }
+    for (let y = -(wallBound - step); y <= wallBound - step + 0.01; y += step) {
+      obstacles.push(makeObstacle({ id: `den-wall-w-${obsIdx++}`, x: -wallBound, y, kind: 'rock', label: 'Pasture Wall', mood }));
+      obstacles.push(makeObstacle({ id: `den-wall-e-${obsIdx++}`, x: wallBound, y, kind: 'rock', label: 'Pasture Wall', mood }));
+    }
+    const defaultSpawn = { x: 0, y: Number((halfH - 4.5).toFixed(2)) };
+    const propSpan = wallBound - 4.2;
+    const interiorKinds = ['crate', 'barrel', 'urn', 'rock'];
+    const interiorCount = rng.int(26, 36);
+    for (let i = 0; i < interiorCount; i++) {
+      for (let attempt = 0; attempt < 12; attempt++) {
+        const ix = Number(rng.range(-propSpan, propSpan).toFixed(2));
+        const iy = Number(rng.range(-propSpan, propSpan - 4.0).toFixed(2));
+        if (Math.hypot(ix - defaultSpawn.x, iy - defaultSpawn.y) < 6.0) continue;
+        if (Math.hypot(ix, iy) < 3.0) continue;
+        const kind = rng.pick(interiorKinds) || 'crate';
+        const isDestructible = kind === 'crate' || kind === 'barrel' || kind === 'urn';
+        obstacles.push(
+          makeObstacle({
+            id: `den-prop-${i}`,
+            x: ix,
+            y: iy,
+            kind,
+            label: kind.replace(/_/g, ' '),
+            mood,
+            destructibleHp: isDestructible ? Math.round(24 * (parentZone?.powerBudget || 1)) : 0,
+          })
+        );
+        break;
+      }
+    }
+    const edgeExits = [
+      {
+        id: 'exit-den-return',
+        x: 0,
+        y: Number((halfH - 1.4).toFixed(2)),
+        w: 3.6,
+        h: 1.8,
+        direction: 'S',
+        isDenReturn: true,
+        targetZoneId: parentZone?.id || 'prontera_hub',
+        targetSpawn: { x: den?.x ?? 0, y: (den?.y ?? 0) + 2.2 },
+        label: `Exit Den: ${parentZone?.name || 'Overworld'}`,
+        mood,
+      },
+    ];
+    return {
+      id: `den_instance:${den?.id || 'den'}`,
+      ringIndex: parentZone?.ringIndex ?? parentZone?.mapIndex ?? 1,
+      mapIndex: parentZone?.mapIndex ?? 1,
+      name: 'Secret Pig Pasture',
+      subtitle: 'Hidden Level · Transforming Swine & Pentagram Packs',
+      mood,
+      primaryMood,
+      secondaryMood,
+      isEndless: Boolean(parentZone?.isEndless),
+      isDenInstance: true,
+      isSecretPigDen: true,
+      denId: den?.id || 'den',
+      parentZoneId: parentZone?.id || 'prontera_hub',
+      parentZoneSeed: parentZone?.seed ?? seed,
+      archetypePool: pool,
+      corruptedPool: [...pool],
+      edgeOverlapPool: [],
+      corruptedVariantCount: [2, 4],
+      arenaSize,
+      halfW,
+      halfH,
+      defaultSpawn,
+      safeZone: null,
+      entryCamp: null,
+      wavesEnabled: false,
+      powerBudget: Number((((parentZone?.powerBudget || 1) * 1.35)).toFixed(3)),
+      tierMultiplier: parentZone?.tierMultiplier ?? 1,
+      safeCoreRadius: 0,
+      denExclusionRadius: 0,
+      seed: numericSeed,
+      palette: parentZone?.palette ? { ...parentZone.palette } : {},
+      baseObstacles: obstacles.slice(),
+      obstacles,
+      spawnPoints: [],
+      secretZones: [],
+      edgeExits,
+      windingPaths: [],
+      dens: [],
+      baseDens: [],
+      candidateBossSpots: [],
+      bossAnchor: null,
+      npcs: [],
+      keepClear: [{ x: 0, y: 12.8, r: 3.4 }, { x: 0, y: 15.6, r: 3.4 }],
+    };
+  }
 
-  const interiorKinds =
-    mood === 'hell' || mood === 'cavern'
-      ? ['urn', 'crate', 'jagged_crag']
-      : ['crate', 'barrel', 'urn', 'rock'];
+  // --- Regular Monster Dens: Winding Subterranean Biome-Relative Underground Caves ---
+  const caveMeta = getBiomeCaveMeta(mood);
+  const caveLayout = buildWindingCaveLayout(numericSeed, mood);
+  const halfW = caveLayout.halfW;
+  const halfH = caveLayout.halfH;
+  const arenaSize = halfW * 2;
+  const entry = caveLayout.entryChamber;
+  const apex = caveLayout.apexChamber;
+
+  // Player spawns near the south end of the entry chamber; return portal sits behind them
+  const exitX = Number(entry.x.toFixed(2));
+  const exitY = Number((entry.y + Math.max(3.2, entry.r - 3.0)).toFixed(2));
+  const defaultSpawn = {
+    x: Number(entry.x.toFixed(2)),
+    y: Number((entry.y + Math.max(0.6, entry.r - 5.6)).toFixed(2)),
+  };
 
   const obstacles = [];
   let obsIdx = 0;
 
-  // Perimeter framing pillars/rocks leaving a wide gap at the South exit
-  const wallBound = halfW - 1.6;
-  const step = 4.6;
-  for (let x = -wallBound; x <= wallBound + 0.01; x += step) {
-    obstacles.push(
-      makeObstacle({
-        id: `den-wall-n-${obsIdx++}`,
-        x,
-        y: -wallBound,
-        kind: perimeterKind,
-        label: 'Den Wall',
-        mood,
-      })
-    );
-    if (Math.abs(x) > 3.6) {
+  const isSpotClearOfProps = (x, y, minGap = 2.4) => {
+    if (Math.hypot(x - defaultSpawn.x, y - defaultSpawn.y) < 3.6) return false;
+    if (Math.hypot(x - exitX, y - exitY) < 3.2) return false;
+    for (let i = 0; i < obstacles.length; i++) {
+      const o = obstacles[i];
+      if (Math.hypot(x - o.x, y - o.y) < minGap) return false;
+    }
+    return true;
+  };
+
+  // Biome-relative cave prop tables
+  const biomeWallProps = {
+    meadow: ['jagged_crag', 'rock', 'rock'],
+    wilds: ['jagged_crag', 'mossy_log', 'corrupted_growth'],
+    ruins: ['cracked_pillar', 'sunken_obelisk', 'jagged_crag'],
+    cavern: ['jagged_crag', 'ash_pillar', 'jagged_crag'],
+    mire: ['mire_totem', 'corrupted_growth', 'jagged_crag'],
+    hell: ['infernal_pillar', 'jagged_crag', 'infernal_pillar'],
+  };
+  const biomeDestructibles = {
+    meadow: ['crate', 'barrel', 'urn'],
+    wilds: ['crate', 'barrel', 'urn'],
+    ruins: ['urn', 'urn', 'crate'],
+    cavern: ['urn', 'crate', 'barrel'],
+    mire: ['barrel', 'urn', 'crate'],
+    hell: ['urn', 'crate'],
+  };
+  const wallKinds = biomeWallProps[mood] || biomeWallProps.meadow;
+  const destructKinds = biomeDestructibles[mood] || biomeDestructibles.meadow;
+  const brazierMood = mood === 'ruins' ? 'ruins' : 'cavern';
+
+  // 1. Place flickering subterranean braziers flanking the entry portal & lighting every chamber
+  const entryBrazierOffsets = [
+    { x: exitX - 2.6, y: exitY - 1.1 },
+    { x: exitX + 2.6, y: exitY - 1.1 },
+  ];
+  for (const bp of entryBrazierOffsets) {
+    if (sampleCaveSignedDist(caveLayout, bp.x, bp.y) <= -1.0) {
       obstacles.push(
         makeObstacle({
-          id: `den-wall-s-${obsIdx++}`,
-          x,
-          y: wallBound,
-          kind: perimeterKind,
-          label: 'Den Wall',
-          mood,
+          id: `cave-brazier-${obsIdx++}`,
+          x: bp.x,
+          y: bp.y,
+          kind: 'brazier',
+          label: 'Cave Brazier',
+          mood: brazierMood,
         })
       );
     }
   }
-  for (let y = -(wallBound - step); y <= wallBound - step + 0.01; y += step) {
-    obstacles.push(
-      makeObstacle({
-        id: `den-wall-w-${obsIdx++}`,
-        x: -wallBound,
-        y,
-        kind: perimeterKind,
-        label: 'Den Wall',
-        mood,
-      })
-    );
-    obstacles.push(
-      makeObstacle({
-        id: `den-wall-e-${obsIdx++}`,
-        x: wallBound,
-        y,
-        kind: perimeterKind,
-        label: 'Den Wall',
-        mood,
-      })
-    );
+
+  // Light each non-entry chamber with 1-2 braziers tucked toward the rock wall rim
+  for (let ci = 0; ci < caveLayout.chambers.length; ci++) {
+    const ch = caveLayout.chambers[ci];
+    if (ch.isEntry) continue;
+    const brazCount = ch.isApex ? 3 : 1;
+    for (let b = 0; b < brazCount; b++) {
+      const ang = (b / brazCount) * Math.PI * 2 + rng.range(0.2, 1.4);
+      const dist = ch.r - rng.range(2.2, 3.1);
+      const bx = ch.x + Math.cos(ang) * dist;
+      const by = ch.y + Math.sin(ang) * dist;
+      if (sampleCaveSignedDist(caveLayout, bx, by) <= -1.1 && isSpotClearOfProps(bx, by, 2.5)) {
+        obstacles.push(
+          makeObstacle({
+            id: `cave-brazier-${obsIdx++}`,
+            x: bx,
+            y: by,
+            kind: 'brazier',
+            label: 'Cave Brazier',
+            mood: brazierMood,
+          })
+        );
+      }
+    }
   }
 
-  const defaultSpawn = { x: 0, y: Number((halfH - 4.5).toFixed(2)) };
+  // 2. Scatter walkable bioluminescent cave fungi along wall rims (meadow, wilds, cavern, mire)
+  if (mood !== 'hell') {
+    const fungusTarget = mood === 'wilds' || mood === 'cavern' || mood === 'mire' ? 28 : 16;
+    for (let f = 0; f < fungusTarget; f++) {
+      for (let attempt = 0; attempt < 16; attempt++) {
+        const ch = rng.pick(caveLayout.chambers);
+        const ang = rng.range(0, Math.PI * 2);
+        const dist = ch.r - rng.range(0.8, 2.6);
+        const fx = ch.x + Math.cos(ang) * dist;
+        const fy = ch.y + Math.sin(ang) * dist;
+        const sd = sampleCaveSignedDist(caveLayout, fx, fy);
+        if (sd > -0.55 || sd < -2.6) continue;
+        if (!isSpotClearOfProps(fx, fy, 1.9)) continue;
+        obstacles.push(
+          makeObstacle({
+            id: `cave-fungus-${obsIdx++}`,
+            x: fx,
+            y: fy,
+            kind: 'bush',
+            label: 'Glowing Cave Fungus',
+            mood: 'cavern',
+            blocksMovement: false,
+            blocksProjectiles: false,
+            coverHeight: 0,
+          })
+        );
+        break;
+      }
+    }
+  }
 
-  // 18-26 interior cover props / destructibles spread across the larger den
-  const propSpan = wallBound - 4.2;
-  const interiorCount = rng.int(18, 26);
-  for (let i = 0; i < interiorCount; i++) {
-    for (let attempt = 0; attempt < 12; attempt++) {
-      const ix = Number(rng.range(-propSpan, propSpan).toFixed(2));
-      const iy = Number(rng.range(-propSpan, propSpan - 4.0).toFixed(2));
-      if (Math.hypot(ix - defaultSpawn.x, iy - defaultSpawn.y) < 6.0) continue;
-      if (Math.hypot(ix, iy) < 3.0) continue;
-      const kind = rng.pick(interiorKinds) || 'crate';
-      const isDestructible = kind === 'crate' || kind === 'barrel' || kind === 'urn';
+  // 3. Place biome-themed subterranean rock formations / pillars tucked near wall edges (never blocking passages!)
+  const wallFormationCount = rng.int(16, 22);
+  for (let i = 0; i < wallFormationCount; i++) {
+    for (let attempt = 0; attempt < 18; attempt++) {
+      const ch = rng.pick(caveLayout.chambers);
+      const ang = rng.range(0, Math.PI * 2);
+      const dist = ch.r - rng.range(1.4, 2.8);
+      const rx = ch.x + Math.cos(ang) * dist;
+      const ry = ch.y + Math.sin(ang) * dist;
+      const sd = sampleCaveSignedDist(caveLayout, rx, ry);
+      if (sd > -1.1 || sd < -2.9) continue;
+      if (!isSpotClearOfProps(rx, ry, 3.4)) continue;
+      const kind = rng.pick(wallKinds) || 'jagged_crag';
       obstacles.push(
         makeObstacle({
-          id: `den-prop-${i}`,
-          x: ix,
-          y: iy,
+          id: `cave-rock-${obsIdx++}`,
+          x: rx,
+          y: ry,
           kind,
           label: kind.replace(/_/g, ' '),
-          mood,
-          destructibleHp: isDestructible ? Math.round(24 * (parentZone?.powerBudget || 1)) : 0,
+          mood: kind === 'jagged_crag' || kind === 'ash_pillar' ? 'cavern' : mood,
         })
       );
       break;
     }
   }
 
+  // 4. Scatter destructible supply caches (crates, barrels, urns) in alcoves & along tunnel bends
+  const destructCount = rng.int(16, 24);
+  for (let i = 0; i < destructCount; i++) {
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const useTunnel = rng.chance(0.45) && caveLayout.tunnels.length > 0;
+      let dx;
+      let dy;
+      if (useTunnel) {
+        const seg = rng.pick(caveLayout.tunnels);
+        const t = rng.range(0.2, 0.8);
+        const sdx = seg.bx - seg.ax;
+        const sdy = seg.by - seg.ay;
+        const len = Math.max(1, Math.hypot(sdx, sdy));
+        const nx = -sdy / len;
+        const ny = sdx / len;
+        const side = rng.chance(0.5) ? 1 : -1;
+        dx = seg.ax + sdx * t + nx * side * rng.range(2.0, seg.r - 1.5);
+        dy = seg.ay + sdy * t + ny * side * rng.range(2.0, seg.r - 1.5);
+      } else {
+        const ch = rng.pick(caveLayout.chambers);
+        const ang = rng.range(0, Math.PI * 2);
+        const rad = rng.range(2.0, Math.max(2.4, ch.r - 1.8));
+        dx = ch.x + Math.cos(ang) * rad;
+        dy = ch.y + Math.sin(ang) * rad;
+      }
+      const sd = sampleCaveSignedDist(caveLayout, dx, dy);
+      if (sd > -1.35) continue;
+      if (!isSpotClearOfProps(dx, dy, 2.2)) continue;
+      const kind = rng.pick(destructKinds) || 'urn';
+      obstacles.push(
+        makeObstacle({
+          id: `cave-cache-${obsIdx++}`,
+          x: dx,
+          y: dy,
+          kind,
+          label: kind.replace(/_/g, ' '),
+          mood,
+          destructibleHp: Math.round(24 * (parentZone?.powerBudget || 1)),
+        })
+      );
+      break;
+    }
+  }
+
+  // 5. Return portal back to overworld at the south end of Entry Cavern
   const edgeExits = [
     {
       id: 'exit-den-return',
-      x: 0,
-      y: Number((halfH - 1.4).toFixed(2)),
-      w: 3.6,
+      x: exitX,
+      y: exitY,
+      w: 3.4,
       h: 1.8,
       direction: 'S',
       isDenReturn: true,
       targetZoneId: parentZone?.id || 'prontera_hub',
       targetSpawn: { x: den?.x ?? 0, y: (den?.y ?? 0) + 2.2 },
-      label: `Exit Den: ${parentZone?.name || 'Overworld'}`,
+      label: `Ascend to ${parentZone?.name || 'Overworld'}`,
       mood,
     },
   ];
 
-  // Dense multi-pack layout (~11-13 packs of 5-7 enemies = ~60-75 total mobs)
-  const sX = halfW * 0.58;
-  const sY = halfH * 0.56;
-  const packSpecs = [
-    { x: 0, y: -Number((halfH * 0.64).toFixed(1)), count: 7, isApexPack: true, guaranteeSpecialCount: 2, label: 'Apex Den Pack' },
-    { x: -sX, y: -sY, count: 6, isApexPack: false, guaranteeSpecialCount: 2, label: 'Northwest Vault Pack' },
-    { x: sX, y: -sY, count: 6, isApexPack: false, guaranteeSpecialCount: 2, label: 'Northeast Vault Pack' },
-    { x: -sX, y: -Number((halfH * 0.14).toFixed(1)), count: 5, isApexPack: false, guaranteeSpecialCount: 2, label: 'West Wing Pack' },
-    { x: sX, y: -Number((halfH * 0.14).toFixed(1)), count: 5, isApexPack: false, guaranteeSpecialCount: 2, label: 'East Wing Pack' },
-    { x: 0, y: -Number((halfH * 0.24).toFixed(1)), count: 6, isApexPack: false, guaranteeSpecialCount: 2, label: 'Central Den Pack' },
-    { x: -Number((halfW * 0.34).toFixed(1)), y: Number((halfH * 0.18).toFixed(1)), count: 5, isApexPack: false, guaranteeSpecialCount: 1, label: 'Southwest Ambush Pack' },
-    { x: Number((halfW * 0.34).toFixed(1)), y: Number((halfH * 0.18).toFixed(1)), count: 5, isApexPack: false, guaranteeSpecialCount: 1, label: 'Southeast Ambush Pack' },
-    { x: -sX, y: Number((halfH * 0.44).toFixed(1)), count: 5, isApexPack: false, guaranteeSpecialCount: 1, label: 'West Flank Pack' },
-    { x: sX, y: Number((halfH * 0.44).toFixed(1)), count: 5, isApexPack: false, guaranteeSpecialCount: 1, label: 'East Flank Pack' },
-    { x: 0, y: Number((halfH * 0.22).toFixed(1)), count: 5, isApexPack: false, guaranteeSpecialCount: 1, label: 'Entry Vanguard Pack' },
-  ];
-  if ((parentZone?.ringIndex ?? parentZone?.mapIndex ?? 1) >= 3 || rng.chance(0.65)) {
-    packSpecs.push(
-      { x: -Number((halfW * 0.30).toFixed(1)), y: -Number((halfH * 0.42).toFixed(1)), count: 5, isApexPack: false, guaranteeSpecialCount: 2, label: 'Inner West Elite Pack' },
-      { x: Number((halfW * 0.30).toFixed(1)), y: -Number((halfH * 0.42).toFixed(1)), count: 5, isApexPack: false, guaranteeSpecialCount: 2, label: 'Inner East Elite Pack' }
-    );
+  // 6. Populate chambers & winding tunnels with dense Elite Den packs (~11-13 packs, ~60-75 mobs)
+  const packSpecs = [];
+  for (let ci = 0; ci < caveLayout.chambers.length; ci++) {
+    const ch = caveLayout.chambers[ci];
+    if (ch.isEntry) continue;
+    if (ch.isApex) {
+      packSpecs.push({
+        x: Number(ch.x.toFixed(1)),
+        y: Number(ch.y.toFixed(1)),
+        count: 7,
+        isApexPack: true,
+        guaranteeSpecialCount: 2,
+        label: ch.label || 'Apex Den Pack',
+      });
+      // Flanking guard pack inside the big apex chamber
+      const gx = ch.x + rng.range(-3.2, 3.2);
+      const gy = ch.y + rng.range(2.6, 4.2);
+      if (sampleCaveSignedDist(caveLayout, gx, gy) <= -2.2) {
+        packSpecs.push({
+          x: Number(gx.toFixed(1)),
+          y: Number(gy.toFixed(1)),
+          count: 5,
+          isApexPack: false,
+          guaranteeSpecialCount: 2,
+          label: 'Apex Guard Pack',
+        });
+      }
+    } else {
+      packSpecs.push({
+        x: Number(ch.x.toFixed(1)),
+        y: Number(ch.y.toFixed(1)),
+        count: ch.isAlcove ? 6 : 5,
+        isApexPack: false,
+        guaranteeSpecialCount: ch.isAlcove ? 2 : 1,
+        label: ch.label || 'Cavern Pack',
+      });
+    }
+  }
+
+  // Add ambush packs along winding tunnel midpoints (well separated from existing packs and entry spawn)
+  const tunnelIndices = [];
+  for (let ti = 0; ti < caveLayout.tunnels.length; ti++) tunnelIndices.push(ti);
+  for (let i = tunnelIndices.length - 1; i > 0; i--) {
+    const j = rng.int(0, i);
+    const tmp = tunnelIndices[i];
+    tunnelIndices[i] = tunnelIndices[j];
+    tunnelIndices[j] = tmp;
+  }
+  const targetPackCount = (parentZone?.ringIndex ?? parentZone?.mapIndex ?? 1) >= 3 ? 12 : 10;
+  for (let k = 0; k < tunnelIndices.length && packSpecs.length < targetPackCount; k++) {
+    const seg = caveLayout.tunnels[tunnelIndices[k]];
+    const mx = (seg.ax + seg.bx) * 0.5;
+    const my = (seg.ay + seg.by) * 0.5;
+    if (Math.hypot(mx - defaultSpawn.x, my - defaultSpawn.y) < 12.5) continue;
+    if (sampleCaveSignedDist(caveLayout, mx, my) > -2.3) continue;
+    let tooClose = false;
+    for (let p = 0; p < packSpecs.length; p++) {
+      if (Math.hypot(mx - packSpecs[p].x, my - packSpecs[p].y) < 9.5) {
+        tooClose = true;
+        break;
+      }
+    }
+    if (tooClose) continue;
+    packSpecs.push({
+      x: Number(mx.toFixed(1)),
+      y: Number(my.toFixed(1)),
+      count: 5,
+      isApexPack: false,
+      guaranteeSpecialCount: 1,
+      label: 'Tunnel Ambush Pack',
+    });
   }
 
   const spawnPoints = packSpecs.map((spec, idx) => ({
     id: `den-sp-${den?.id || 'den'}-${idx}`,
     x: spec.x,
     y: spec.y,
-    radius: 2.2,
+    radius: 2.0,
     enemyIds: pool,
     lineagePool: pool,
     count: spec.count,
@@ -1946,20 +2441,24 @@ export function buildDenInstanceZone({ den, parentZone, seed = 1 } = {}) {
     _activeIds: new Set(),
   }));
 
+  const denDisplayName = den?.label
+    ? `${den.label} · ${caveMeta.suffix}`
+    : `${parentZone?.name || 'Biome'} ${caveMeta.suffix}`;
+
   return {
     id: `den_instance:${den?.id || 'den'}`,
     ringIndex: parentZone?.ringIndex ?? parentZone?.mapIndex ?? 1,
     mapIndex: parentZone?.mapIndex ?? 1,
-    name: isSecretPigDen ? 'Secret Pig Pasture' : (den?.label || `${parentZone?.name || 'Zone'} Den`),
-    subtitle: isSecretPigDen
-      ? 'Hidden Level · Transforming Swine & Pentagram Packs'
-      : 'Instanced Elite Den · Multiple Special Packs',
+    name: denDisplayName,
+    subtitle: caveMeta.subtitle,
     mood,
     primaryMood,
     secondaryMood,
     isEndless: Boolean(parentZone?.isEndless),
     isDenInstance: true,
-    isSecretPigDen,
+    isSecretPigDen: false,
+    caveTheme: caveMeta.caveTheme,
+    caveLayout,
     denId: den?.id || 'den',
     parentZoneId: parentZone?.id || 'prontera_hub',
     parentZoneSeed: parentZone?.seed ?? seed,
@@ -1979,7 +2478,10 @@ export function buildDenInstanceZone({ den, parentZone, seed = 1 } = {}) {
     safeCoreRadius: 0,
     denExclusionRadius: 0,
     seed: numericSeed,
-    palette: parentZone?.palette ? { ...parentZone.palette } : {},
+    palette: {
+      ...(parentZone?.palette || {}),
+      bg: '#05060a',
+    },
     baseObstacles: obstacles.slice(),
     obstacles,
     spawnPoints,
@@ -1991,6 +2493,9 @@ export function buildDenInstanceZone({ den, parentZone, seed = 1 } = {}) {
     candidateBossSpots: [],
     bossAnchor: null,
     npcs: [],
-    keepClear: [{ x: 0, y: 12.8, r: 3.4 }, { x: 0, y: 15.6, r: 3.4 }],
+    keepClear: [
+      { x: defaultSpawn.x, y: defaultSpawn.y, r: 3.8 },
+      { x: exitX, y: exitY, r: 3.4 },
+    ],
   };
 }

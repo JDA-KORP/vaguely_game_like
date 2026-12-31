@@ -22,12 +22,12 @@ export const EQUIP_SLOTS = [
 ];
 
 export const RARITIES = {
-  common: { id: 'common', label: 'Common', color: '#cbd5e1', glow: 'rgba(203, 213, 225, 0.32)', mult: 0.90 },
-  magic: { id: 'magic', label: 'Magic', color: '#4cc2ff', glow: 'rgba(76, 194, 255, 0.42)', mult: 1.12 },
-  rare: { id: 'rare', label: 'Rare', color: '#f5c542', glow: 'rgba(245, 197, 66, 0.48)', mult: 1.35 },
-  scanned: { id: 'scanned', label: 'Scanned', color: '#c084fc', glow: 'rgba(192, 132, 252, 0.52)', mult: 1.42 },
-  set: { id: 'set', label: 'Set', color: '#34d399', glow: 'rgba(52, 211, 153, 0.52)', mult: 1.50 },
-  mythic: { id: 'mythic', label: 'Mythic', color: '#ff5e3a', glow: 'rgba(255, 94, 58, 0.58)', mult: 1.70, unbreakable: true },
+  common: { id: 'common', label: 'Common', color: '#cbd5e1', glow: 'rgba(203, 213, 225, 0.32)', mult: 1.05 },
+  magic: { id: 'magic', label: 'Magic', color: '#4cc2ff', glow: 'rgba(76, 194, 255, 0.42)', mult: 1.28 },
+  rare: { id: 'rare', label: 'Rare', color: '#f5c542', glow: 'rgba(245, 197, 66, 0.48)', mult: 1.52 },
+  scanned: { id: 'scanned', label: 'Scanned', color: '#c084fc', glow: 'rgba(192, 132, 252, 0.52)', mult: 1.58 },
+  set: { id: 'set', label: 'Set', color: '#34d399', glow: 'rgba(52, 211, 153, 0.52)', mult: 1.65 },
+  mythic: { id: 'mythic', label: 'Mythic', color: '#ff5e3a', glow: 'rgba(255, 94, 58, 0.58)', mult: 1.85, unbreakable: true },
 };
 
 /**
@@ -92,7 +92,7 @@ const OFFHAND_PROFILES = {
   Shield: { def: 8, hp: 28 },
   Aegis: { def: 9, hp: 24, int: 4 },
   Quiver: { atk: 6, agi: 4, atkSpd: 6 },
-  Focus: { int: 7, agi: 3, crit: 4 },
+  Focus: { int: 7, agi: 3, crit: 4, hp: 12 },
   Grimoire: { int: 8, resEff: 7, hp: 14 },
   Relic: { int: 8, hp: 18, resEff: 6 },
   Dagger: { atk: 7, agi: 3, crit: 3 },
@@ -180,10 +180,10 @@ function resolveSlotArchetypeProfile({ slot, subtype, track, name, spriteKey, ta
     }
     if (isShadowOrEvasion) {
       const capBonus = (n.includes('shadow') || n.includes('zephyr') || n.includes('silent') || n.includes('mire')) ? 5 : 0;
-      return { speed: 12, agi: 4, dodge: 5, ...(capBonus ? { dodgeCap: capBonus } : {}) };
+      return { speed: 12, agi: 4, dodge: 5, hp: 12, ...(capBonus ? { dodgeCap: capBonus } : {}) };
     }
     if (isArcaneStyle) {
-      return { speed: 11, agi: 3, int: 3 };
+      return { speed: 11, agi: 3, int: 3, hp: 14 };
     }
     return { speed: 10, def: 5, hp: 18 };
   }
@@ -871,9 +871,10 @@ export function buildGearItem({
     mythicEffect: resolvedMythicEffect,
   });
 
-  // Apply 1-2 focused tag affixes from the primary traits (never splashing all 11 stats)
+  // Apply 1-2 focused tag affixes from the primary traits (armor rolls bonus HP regardless of caster/physical track)
   const traitIds = (prof.traits || []).slice(0, 2).map((t) => t.id);
   const isArcaneSlot = (arch.int || 0) >= (arch.atk || 0) && (arch.int || 0) > 0;
+  const isArmorSlot = slot === 'Chest' || slot === 'Helmet' || slot === 'Gloves' || slot === 'Boots';
   for (const tid of traitIds) {
     if (tid === 'swift') {
       arch.agi = (arch.agi || 0) + 2;
@@ -887,7 +888,14 @@ export function buildGearItem({
       else arch.atk = (arch.atk || 0) + 2;
       if (slot === 'MainHand' || slot === 'Gloves' || slot === 'OffHand') arch.atkSpd = (arch.atkSpd || 0) + 4;
     } else if (tid === 'colossus' || tid === 'bastion') {
-      if (slot === 'Chest' || slot === 'Helmet' || slot === 'Boots' || resolvedSubtype === 'Shield' || resolvedSubtype === 'Aegis') {
+      if (
+        isArmorSlot ||
+        resolvedSubtype === 'Shield' ||
+        resolvedSubtype === 'Aegis' ||
+        resolvedSubtype === 'Grimoire' ||
+        resolvedSubtype === 'Relic' ||
+        resolvedSubtype === 'Focus'
+      ) {
         arch.hp = (arch.hp || 0) + 8;
         arch.def = (arch.def || 0) + 2;
       } else if (slot === 'MainHand') {
@@ -898,23 +906,32 @@ export function buildGearItem({
       if (slot === 'Helmet' || slot === 'Amulet' || slot === 'OffHand' || resolvedSubtype === 'Staff') {
         arch.resEff = (arch.resEff || 0) + 3;
       }
+      if (isArmorSlot) arch.hp = (arch.hp || 0) + 5;
     } else if (tid === 'regen') {
-      arch.hp = (arch.hp || 0) + 6;
+      arch.hp = (arch.hp || 0) + 8;
       if (slot === 'Helmet' || slot === 'Amulet' || slot === 'OffHand') arch.resEff = (arch.resEff || 0) + 3;
     } else if (tid === 'pyro' || tid === 'cleave' || tid === 'shock' || tid === 'vampiric' || tid === 'noxious') {
-      if (isArcaneSlot) arch.int = (arch.int || 0) + 2;
-      else if (slot === 'MainHand' || slot === 'OffHand' || slot === 'Gloves' || slot === 'Amulet') arch.atk = (arch.atk || 0) + 2;
-      else arch.hp = (arch.hp || 0) + 5;
+      if (isArmorSlot) {
+        arch.hp = (arch.hp || 0) + 6;
+        if (slot === 'Gloves') {
+          if (isArcaneSlot) arch.int = (arch.int || 0) + 2;
+          else arch.atk = (arch.atk || 0) + 2;
+        }
+      } else if (isArcaneSlot) {
+        arch.int = (arch.int || 0) + 2;
+      } else {
+        arch.atk = (arch.atk || 0) + 2;
+      }
     }
   }
 
-  // Linear stats scale cleanly with level, tier, and rarity (~12-16x from Lv1 Common to Lv26 Mythic before upgrades)
-  const lvlScale = 1 + (lvl - 1) * 0.14;
+  // Linear stats start punchy in the opening maps and scale cleanly with level, tier, and rarity
+  const lvlScale = 1.28 + (lvl - 1) * 0.135;
   const tierScale = Math.pow(1.24, resolvedTier - 1);
   const linearScale = lvlScale * tierScale * m;
 
-  // AGI starts modest at Lv1 and scales cleanly to ~210-250 total on T7 endgame AGI builds (RO-style climb to 195 ASPD)
-  const agiScale = (1 + (lvl - 1) * 0.08) * (1 + (resolvedTier - 1) * 0.22) * (0.76 + m * 0.30);
+  // AGI starts noticeable on early gear and scales cleanly to ~210-250 total on T7 endgame AGI builds (RO-style climb to 195 ASPD)
+  const agiScale = (1.18 + (lvl - 1) * 0.08) * (1 + (resolvedTier - 1) * 0.22) * (0.76 + m * 0.30);
 
   // Percentage / rate stats scale gently with rarity & tier ONLY (never level-multiplied!)
   const rateScale = (0.78 + m * 0.28) * (1 + (resolvedTier - 1) * 0.10);
@@ -1042,6 +1059,7 @@ const DROP_TAG_POOL = [
   ['vampiric fang', 'pyro', 'Sanguine'],
   ['chain lightning', 'cryo', 'Stormforged'],
   ['holy shield', 'base', 'Hallowed'],
+  ['vitality regen', 'base', 'Hearty'],
 ];
 
 export const STARTER_CATALOG = [
@@ -1156,8 +1174,8 @@ export function mergeOrAddBagItem(bag, item) {
 }
 
 export function generateRandomDrop(level = 1, classId = 'warrior', forceRarity = null, scannedTemplates = [], zoneMapIndex = null) {
-  // 22% chance on normal enemy kills to drop a stackable consumable/material
-  if (!forceRarity && Math.random() < 0.22) {
+  // 30% chance on normal enemy drops to be a stackable consumable/material instead of gear
+  if (!forceRarity && Math.random() < 0.30) {
     const dropTier = resolveItemTier({ zoneMapIndex, level });
     const stackPool = [
       STACKABLE_ITEMS[0],
@@ -1189,13 +1207,13 @@ export function generateRandomDrop(level = 1, classId = 'warrior', forceRarity =
     } else {
       const r = (roll - scannedChance) / Math.max(0.0001, 1 - scannedChance);
       if (mapIdx <= 2) {
-        rarity = r < 0.82 ? 'common' : r < 0.98 ? 'magic' : 'rare';
+        rarity = r < 0.87 ? 'common' : r < 0.99 ? 'magic' : 'rare';
       } else if (mapIdx <= 4) {
-        rarity = r < 0.56 ? 'common' : r < 0.88 ? 'magic' : r < 0.98 ? 'rare' : 'set';
+        rarity = r < 0.64 ? 'common' : r < 0.93 ? 'magic' : r < 0.99 ? 'rare' : 'set';
       } else if (mapIdx <= 6) {
-        rarity = r < 0.30 ? 'common' : r < 0.70 ? 'magic' : r < 0.92 ? 'rare' : r < 0.98 ? 'set' : 'mythic';
+        rarity = r < 0.40 ? 'common' : r < 0.77 ? 'magic' : r < 0.94 ? 'rare' : r < 0.99 ? 'set' : 'mythic';
       } else {
-        rarity = r < 0.15 ? 'common' : r < 0.53 ? 'magic' : r < 0.83 ? 'rare' : r < 0.95 ? 'set' : 'mythic';
+        rarity = r < 0.22 ? 'common' : r < 0.60 ? 'magic' : r < 0.86 ? 'rare' : r < 0.97 ? 'set' : 'mythic';
       }
     }
   }

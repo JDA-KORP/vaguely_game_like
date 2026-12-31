@@ -630,7 +630,7 @@ export const worldRendererMethods = {
           const ny = sc.y + Math.sin(a) * starRy;
           const vPulse = 0.55 + 0.45 * Math.sin(this.time * 6.8 + k * 1.3 + seed);
           // Rising translucent spectral soul pillar at each point of the star
-          const risePhase = (this.time * 0.72 + k * 0.21 + seed * 0.1) % 1;
+          const risePhase = (((this.time * 0.72 + k * 0.21 + seed * 0.1) % 1) + 1) % 1;
           const ribbonAlpha = Math.sin(risePhase * Math.PI) * (0.42 + pulse * 0.22) * fade;
           const ribbonY = ny - risePhase * 22;
           ctx.globalAlpha = ribbonAlpha;
@@ -792,8 +792,8 @@ export const worldRendererMethods = {
   },
 
   _renderEnemyHazardZone(ctx, z, sc, lifeFrac, age, seed) {
-    const rx = z.radius * (TILE_W * 0.5);
-    const ry = z.radius * (TILE_H * 0.5);
+    const rx = Math.max(1, Math.abs(z.radius || 0) * (TILE_W * 0.5));
+    const ry = Math.max(1, Math.abs(z.radius || 0) * (TILE_H * 0.5));
     const fade = Math.min(1, lifeFrac * 2.5) * Math.min(1, age * 5 + 0.35);
     const pulse = 0.65 + 0.35 * Math.sin(this.time * 6.2 + seed);
     const pal = ENEMY_SKILL_THEMES[z.theme] || ENEMY_SKILL_THEMES.occult;
@@ -895,12 +895,12 @@ export const worldRendererMethods = {
     } else {
       // Bubbling caustic blight mire
       for (let k = 0; k < 6; k++) {
-        const phase = (this.time * 1.4 + k * 0.31 + seed) % 1;
+        const phase = (((this.time * 1.4 + k * 0.31 + seed) % 1) + 1) % 1;
         const a = seed * 1.7 + k * 1.15;
         const distF = 0.22 + (k % 3) * 0.22;
         const bx = sc.x + Math.cos(a) * rx * distF;
         const by = sc.y + Math.sin(a) * ry * distF;
-        const br = 2.5 + phase * 6.5;
+        const br = Math.max(0.5, 2.5 + phase * 6.5);
         ctx.globalAlpha = (1 - phase) * 0.72 * fade;
         ctx.strokeStyle = k % 2 === 0 ? '#a3e635' : '#ecfccb';
         ctx.lineWidth = 1.6;
@@ -968,7 +968,7 @@ export const worldRendererMethods = {
 
     // 2. Rising vertical translucent light curtains hugging the perimeter
     for (let k = 0; k < ribbonCount; k++) {
-      const phase = (this.time * 0.68 + k / ribbonCount + seed * 0.07) % 1;
+      const phase = (((this.time * 0.68 + k / ribbonCount + seed * 0.07) % 1) + 1) % 1;
       const a = seed * 0.5 + (k / ribbonCount) * Math.PI * 2 + this.time * 0.22;
       const px = cx + Math.cos(a) * rx * 0.92;
       const py = cy + Math.sin(a) * ry * 0.92;
@@ -985,7 +985,7 @@ export const worldRendererMethods = {
 
     // 3. Drifting twinkling 4-point RO sparkle stars inside & along the AoE
     for (let k = 0; k < starCount; k++) {
-      const phase = (this.time * 0.85 + k * 0.37 + seed * 0.13) % 1;
+      const phase = (((this.time * 0.85 + k * 0.37 + seed * 0.13) % 1) + 1) % 1;
       const a = seed * 1.9 + k * 2.39996 + this.time * 0.28;
       const radF = 0.22 + ((k * 0.31) % 0.72);
       const sx = cx + Math.cos(a) * rx * radF;
@@ -1952,6 +1952,7 @@ export const worldRendererMethods = {
       const kind = String(obs.kind || '').toLowerCase();
       if (
         kind === 'gate_arch' ||
+        kind === 'bastion_gate' ||
         kind === 'cathedral_arch' ||
         kind === 'ruin_arch' ||
         kind === 'cavern_arch' ||

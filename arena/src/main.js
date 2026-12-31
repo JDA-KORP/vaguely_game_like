@@ -1002,9 +1002,18 @@ function renderSidebarAndTopHud() {
   els.btnControlMode.classList.toggle('btn-secondary', !isClickMove);
   els.controlsLegend.dataset.mode = engine.controlMode;
   if (els.stage) els.stage.dataset.mode = engine.controlMode;
+  const inspectKeyLabel =
+    engine.inspectKey === 'v'
+      ? 'V'
+      : engine.inspectKey === 'ctrl'
+        ? 'Ctrl'
+        : engine.inspectKey === 'alt'
+          ? 'Alt'
+          : 'Shift';
+  const inspectLegend = `<span>Hold <kbd>${inspectKeyLabel}</kbd> / <kbd>Z</kbd> Loot</span>`;
   els.controlsLegend.innerHTML = isClickMove
-    ? '<span class="legend-mode-badge is-click-move">CLICK-MOVE</span><span><kbd>LMB</kbd> Move</span><span><kbd>RMB</kbd> Basic Attack</span><span><kbd>J</kbd> Primary</span><span><kbd>Space</kbd> Dash</span><span><kbd>1-4</kbd>/<kbd>QERF</kbd> Skills</span><span><kbd>Tab</kbd> Target</span><span><kbd>Esc</kbd> Clear</span><span>Hold <kbd>Alt</kbd>/<kbd>Ctrl</kbd> Inspect</span><span><kbd>K</kbd> Skills</span><span><kbd>I</kbd>/<kbd>C</kbd> Gear</span><span><kbd>M</kbd> Mode</span>'
-    : '<span class="legend-mode-badge">WASD</span><span><kbd>WASD</kbd> Move</span><span><kbd>Space</kbd> Dash</span><span><kbd>LMB</kbd>/<kbd>J</kbd> Primary</span><span><kbd>RMB</kbd> Basic Attack</span><span><kbd>1-4</kbd>/<kbd>QERF</kbd> Skills</span><span><kbd>Tab</kbd> Target</span><span><kbd>Esc</kbd> Clear</span><span>Hold <kbd>Alt</kbd>/<kbd>Ctrl</kbd> Inspect</span><span><kbd>K</kbd> Skills</span><span><kbd>I</kbd>/<kbd>C</kbd> Gear</span><span><kbd>M</kbd> Mode</span>';
+    ? `<span class="legend-mode-badge is-click-move">CLICK-MOVE</span><span><kbd>LMB</kbd> Move</span><span><kbd>RMB</kbd> Basic Attack</span><span><kbd>J</kbd> Primary</span><span><kbd>Space</kbd> Dash</span><span><kbd>1-4</kbd>/<kbd>QERF</kbd> Skills</span><span><kbd>Tab</kbd> Target</span><span><kbd>Esc</kbd> Clear</span>${inspectLegend}<span><kbd>K</kbd> Skills</span><span><kbd>I</kbd>/<kbd>C</kbd> Gear</span><span><kbd>M</kbd> Mode</span>`
+    : `<span class="legend-mode-badge">WASD</span><span><kbd>WASD</kbd> Move</span><span><kbd>Space</kbd> Dash</span><span><kbd>LMB</kbd>/<kbd>J</kbd> Primary</span><span><kbd>RMB</kbd> Basic Attack</span><span><kbd>1-4</kbd>/<kbd>QERF</kbd> Skills</span><span><kbd>Tab</kbd> Target</span><span><kbd>Esc</kbd> Clear</span>${inspectLegend}<span><kbd>K</kbd> Skills</span><span><kbd>I</kbd>/<kbd>C</kbd> Gear</span><span><kbd>M</kbd> Mode</span>`;
 
   if (els.btnOpenSkills) {
     const availPts = engine.getAvailableSkillPoints();
@@ -2951,6 +2960,7 @@ document.getElementById('btn-coop-leave')?.addEventListener('click', () => {
 els.inspectKeySelect.addEventListener('change', () => {
   engine.setInspectKey(els.inspectKeySelect.value);
   els.inspectKeySelect.blur();
+  renderSidebarAndTopHud();
 });
 
 window.addEventListener('keydown', (e) => {
