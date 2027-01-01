@@ -45,6 +45,7 @@ export const DURABILITY_CONFIG = Object.freeze({
     rare: 100,
     scanned: 110,
     set: 120,
+    unique: 130,
     mythic: 150,
   }),
   tierDurabilityBonus: 10,
@@ -202,6 +203,7 @@ export const SALVAGE_YIELD_BY_RARITY = Object.freeze({
   rare: Object.freeze([2, 3]),
   scanned: Object.freeze([2, 4]),
   set: Object.freeze([3, 5]),
+  unique: Object.freeze([3, 5]),
   mythic: Object.freeze([4, 6]),
 });
 
@@ -293,7 +295,7 @@ export function resolveItemTier({ zoneMapIndex = null, level = 1, rarity = null 
     }
   }
 
-  if (inTransition && (rarity === 'rare' || rarity === 'scanned')) {
+  if (inTransition && (rarity === 'rare' || rarity === 'scanned' || rarity === 'unique')) {
     tier += 1;
   }
 
@@ -404,7 +406,7 @@ const MERCHANT_GEAR_STOCK_TEMPLATES = Object.freeze([
 ]);
 
 const TIER_PRICE_MULT = Object.freeze({ 1: 1, 2: 2.1, 3: 4.0, 4: 7.2 });
-const RARITY_PRICE_MULT = Object.freeze({ common: 1.0, magic: 1.45, rare: 2.2, scanned: 2.5, set: 3.2, mythic: 4.5 });
+const RARITY_PRICE_MULT = Object.freeze({ common: 1.0, magic: 1.45, rare: 2.2, scanned: 2.5, set: 3.2, unique: 3.6, mythic: 4.5 });
 const TIER_BASE_LEVEL = Object.freeze({ 1: 1, 2: 4, 3: 7, 4: 11 });
 
 /**

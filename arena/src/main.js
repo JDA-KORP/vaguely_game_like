@@ -135,6 +135,9 @@ const els = {
   btnSpawnCustom: document.getElementById('btn-spawn-custom'),
   btnOpenDrawer: document.getElementById('btn-open-drawer'),
   btnOpenSplash: document.getElementById('btn-open-splash'),
+  btnPerfMode: document.getElementById('btn-perf-mode'),
+  btnMouseLock: document.getElementById('btn-mouse-lock'),
+  virtualCursor: document.getElementById('virtual-cursor'),
   btnPause: document.getElementById('btn-pause'),
 
   toggleProgression: document.getElementById('toggle-progression-mode'),
@@ -264,6 +267,13 @@ let lastZoneSummarySig = '';
 let lastEnemyInspSig = '';
 let lastHeroStatsSig = '';
 let lastCompanionStatsSig = '';
+let lastControlsLegendSig = '';
+let lastHotbarSig = '';
+let lastLoadoutSig = '';
+let lastSandboxCompSig = '';
+let lastPartnerPanelSig = '';
+let lastEquipListSig = '';
+let lastRosterListSig = '';
 
 const LOADOUT_CLASS_CONFIG = {
   warrior: {
@@ -489,8 +499,24 @@ const engine = new ArenaEngine(els.canvas, {
     saveActiveCharacter(false);
   },
   onHoverDrop: (drop, clientX, clientY) => renderLootTooltip(drop?.item || null, clientX, clientY, Boolean(drop)),
+  canLockMouse: () =>
+    (!els.gearDrawer || els.gearDrawer.classList.contains('hidden')) &&
+    (!els.serviceDrawer || els.serviceDrawer.classList.contains('hidden')) &&
+    (!els.drawer || els.drawer.classList.contains('hidden')),
+  onMouseLockChange: () => syncMouseLockButton(),
+  onVirtualCursor: ({ visible, x, y, state }) => {
+    if (!els.virtualCursor) return;
+    if (!visible) {
+      els.virtualCursor.classList.add('hidden');
+      return;
+    }
+    els.virtualCursor.classList.remove('hidden');
+    els.virtualCursor.dataset.state = state || 'default';
+    els.virtualCursor.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+  },
   onBanner: (msg) => showBanner(msg),
   onGameOver: (wave, level, kills) => {
+    engine.releaseMouseLock();
     saveActiveCharacter(true);
     const ring = engine.currentZone?.ringIndex || 1;
     const heroLabel = activeCharacter?.name ? `${activeCharacter.name} · ` : '';
@@ -537,11 +563,69 @@ const splashScreen = createSplashScreen({
   },
 });
 
+function syncPerfModeButton() {
+  if (!els.btnPerfMode) return;
+  const on = Boolean(engine.performanceMode);
+  els.btnPerfMode.textContent = on ? 'Perf: On' : 'Perf: Off';
+  els.btnPerfMode.setAttribute('aria-pressed', String(on));
+  els.btnPerfMode.classList.toggle('btn-accent', on);
+  els.btnPerfMode.classList.toggle('btn-secondary', !on);
+  if (els.canvas) {
+    els.canvas.style.imageRendering = on ? 'pixelated' : '';
+  }
+}
+
+function syncMouseLockButton() {
+  if (!els.btnMouseLock) return;
+  const enabled = Boolean(engine.mouseLockEnabled);
+  const locked = Boolean(engine.mouseLocked);
+  els.btnMouseLock.textContent = locked
+    ? 'Mouse: Locked [L]'
+    : enabled
+      ? 'Mouse Lock: Armed [L]'
+      : 'Lock Mouse [L]';
+  els.btnMouseLock.setAttribute('aria-pressed', String(enabled));
+  els.btnMouseLock.classList.toggle('btn-accent', enabled);
+  els.btnMouseLock.classList.toggle('btn-secondary', !enabled);
+}
+
+function toggleMouseLock() {
+  if (splashScreen.isVisible()) return;
+  const next = !engine.mouseLockEnabled;
+  const hasOverlayOpen =
+    Boolean(engine.paused) ||
+    Boolean(engine.modalOpen) ||
+    Boolean(engine.gameOver) ||
+    (els.gearDrawer && !els.gearDrawer.classList.contains('hidden')) ||
+    (els.serviceDrawer && !els.serviceDrawer.classList.contains('hidden')) ||
+    (els.drawer && !els.drawer.classList.contains('hidden'));
+  engine.setMouseLockEnabled(next, { engageNow: next && !hasOverlayOpen });
+  try {
+    localStorage.setItem('sf16_mouse_lock', next ? '1' : '0');
+  } catch {}
+  syncMouseLockButton();
+  showBanner(
+    next
+      ? 'MOUSE LOCK ON · ESC TO RELEASE, CLICK ARENA TO RELOCK'
+      : 'MOUSE LOCK OFF · FREE CURSOR'
+  );
+}
+
 function resizeCanvas() {
   const rect = els.stage.getBoundingClientRect();
-  els.canvas.width = Math.max(320, Math.floor(rect.width));
-  els.canvas.height = Math.max(320, Math.floor(rect.height));
+  engine.resizeViewport(rect.width, rect.height);
 }
+
+try {
+  if (localStorage.getItem('sf16_perf_mode') === '1') {
+    engine.setPerformanceMode(true);
+  }
+  if (localStorage.getItem('sf16_mouse_lock') === '1') {
+    engine.setMouseLockEnabled(true, { engageNow: false });
+  }
+} catch {}
+syncPerfModeButton();
+syncMouseLockButton();
 
 new ResizeObserver(resizeCanvas).observe(els.stage);
 resizeCanvas();
@@ -933,9 +1017,17 @@ function renderEnemyInspectionBox(force = false) {
   `;
 }
 
-function renderHotbarClassConfig() {
+function renderHotbarClassConfig(force = false) {
   const cls = CLASS_DEFS[engine.classId];
   if (!cls) return;
+  const hotbarSig = [
+    engine.classId,
+    engine.progressionMode ? 1 : 0,
+    engine.player?.level || 1,
+    cls.skills.map((s, idx) => `${s.id}:${engine.isSkillUnlocked(idx) ? 1 : 0}`).join(','),
+  ].join('|');
+  if (!force && hotbarSig === lastHotbarSig) return;
+  lastHotbarSig = hotbarSig;
   els.nameAttack.textContent = cls.primary.name;
   els.nameDash.textContent = cls.dash.name;
   if (els.costAttack) els.costAttack.textContent = getActionCostBadge(cls.primary);
@@ -994,26 +1086,30 @@ function renderSidebarAndTopHud() {
 
   renderHotbarClassConfig();
 
-  const isClickMove = engine.controlMode === 'click_move';
-  els.btnControlMode.textContent = isClickMove ? 'Controls: Click-Move [M]' : 'Controls: WASD [M]';
-  els.btnControlMode.setAttribute('aria-pressed', String(isClickMove));
-  els.btnControlMode.dataset.mode = engine.controlMode;
-  els.btnControlMode.classList.toggle('btn-accent', isClickMove);
-  els.btnControlMode.classList.toggle('btn-secondary', !isClickMove);
-  els.controlsLegend.dataset.mode = engine.controlMode;
-  if (els.stage) els.stage.dataset.mode = engine.controlMode;
-  const inspectKeyLabel =
-    engine.inspectKey === 'v'
-      ? 'V'
-      : engine.inspectKey === 'ctrl'
-        ? 'Ctrl'
-        : engine.inspectKey === 'alt'
-          ? 'Alt'
-          : 'Shift';
-  const inspectLegend = `<span>Hold <kbd>${inspectKeyLabel}</kbd> / <kbd>Z</kbd> Loot</span>`;
-  els.controlsLegend.innerHTML = isClickMove
-    ? `<span class="legend-mode-badge is-click-move">CLICK-MOVE</span><span><kbd>LMB</kbd> Move</span><span><kbd>RMB</kbd> Basic Attack</span><span><kbd>J</kbd> Primary</span><span><kbd>Space</kbd> Dash</span><span><kbd>1-4</kbd>/<kbd>QERF</kbd> Skills</span><span><kbd>Tab</kbd> Target</span><span><kbd>Esc</kbd> Clear</span>${inspectLegend}<span><kbd>K</kbd> Skills</span><span><kbd>I</kbd>/<kbd>C</kbd> Gear</span><span><kbd>M</kbd> Mode</span>`
-    : `<span class="legend-mode-badge">WASD</span><span><kbd>WASD</kbd> Move</span><span><kbd>Space</kbd> Dash</span><span><kbd>LMB</kbd>/<kbd>J</kbd> Primary</span><span><kbd>RMB</kbd> Basic Attack</span><span><kbd>1-4</kbd>/<kbd>QERF</kbd> Skills</span><span><kbd>Tab</kbd> Target</span><span><kbd>Esc</kbd> Clear</span>${inspectLegend}<span><kbd>K</kbd> Skills</span><span><kbd>I</kbd>/<kbd>C</kbd> Gear</span><span><kbd>M</kbd> Mode</span>`;
+  const legendSig = `${engine.controlMode}|${engine.inspectKey}`;
+  if (legendSig !== lastControlsLegendSig) {
+    lastControlsLegendSig = legendSig;
+    const isClickMove = engine.controlMode === 'click_move';
+    els.btnControlMode.textContent = isClickMove ? 'Controls: Click-Move [M]' : 'Controls: WASD [M]';
+    els.btnControlMode.setAttribute('aria-pressed', String(isClickMove));
+    els.btnControlMode.dataset.mode = engine.controlMode;
+    els.btnControlMode.classList.toggle('btn-accent', isClickMove);
+    els.btnControlMode.classList.toggle('btn-secondary', !isClickMove);
+    els.controlsLegend.dataset.mode = engine.controlMode;
+    if (els.stage) els.stage.dataset.mode = engine.controlMode;
+    const inspectKeyLabel =
+      engine.inspectKey === 'v'
+        ? 'V'
+        : engine.inspectKey === 'ctrl'
+          ? 'Ctrl'
+          : engine.inspectKey === 'alt'
+            ? 'Alt'
+            : 'Shift';
+    const inspectLegend = `<span>Hold <kbd>${inspectKeyLabel}</kbd> / <kbd>Z</kbd> Loot</span>`;
+    els.controlsLegend.innerHTML = isClickMove
+      ? `<span class="legend-mode-badge is-click-move">CLICK-MOVE</span><span><kbd>LMB</kbd> Move</span><span><kbd>RMB</kbd> Basic Attack</span><span><kbd>J</kbd> Primary</span><span><kbd>Space</kbd> Dash</span><span><kbd>1-4</kbd>/<kbd>QERF</kbd> Skills</span><span><kbd>Tab</kbd> Target</span><span><kbd>Esc</kbd> Clear</span>${inspectLegend}<span><kbd>K</kbd> Skills</span><span><kbd>I</kbd>/<kbd>C</kbd> Gear</span><span><kbd>M</kbd> Mode</span><span><kbd>L</kbd> Mouse Lock</span>`
+      : `<span class="legend-mode-badge">WASD</span><span><kbd>WASD</kbd> Move</span><span><kbd>Space</kbd> Dash</span><span><kbd>LMB</kbd>/<kbd>J</kbd> Primary</span><span><kbd>RMB</kbd> Basic Attack</span><span><kbd>1-4</kbd>/<kbd>QERF</kbd> Skills</span><span><kbd>Tab</kbd> Target</span><span><kbd>Esc</kbd> Clear</span>${inspectLegend}<span><kbd>K</kbd> Skills</span><span><kbd>I</kbd>/<kbd>C</kbd> Gear</span><span><kbd>M</kbd> Mode</span><span><kbd>L</kbd> Mouse Lock</span>`;
+  }
 
   if (els.btnOpenSkills) {
     const availPts = engine.getAvailableSkillPoints();
@@ -1022,18 +1118,20 @@ function renderSidebarAndTopHud() {
     els.btnOpenSkills.classList.toggle('btn-secondary', !(availPts > 0 && engine.progressionMode));
   }
 
-  renderHeroStatsGrid(true);
-  renderClassLoadoutPanel();
-  renderSandboxCompanionBox();
-  renderMapInspector(true);
-  renderPartnerPanel();
-  renderEquipmentList();
-  renderRosterList();
+  renderHeroStatsGrid(false);
+  renderClassLoadoutPanel(false);
+  renderSandboxCompanionBox(false);
+  renderMapInspector(false);
+  renderPartnerPanel(false);
+  renderEquipmentList(false);
+  renderRosterList(false);
   updateLiveBarsAndCooldowns();
   if (!els.gearDrawer.classList.contains('hidden')) {
     renderGearDrawer();
   }
-  skillTreeModal.refresh();
+  if (els.skillTreeModal && !els.skillTreeModal.classList.contains('hidden')) {
+    skillTreeModal.refresh();
+  }
   if (els.serviceGoldLabel) {
     els.serviceGoldLabel.textContent = `${engine.gold ?? 0} G`;
   }
@@ -1146,6 +1244,17 @@ function renderLootTooltip(item, clientX, clientY, isFloorDrop = true) {
       </div>`
     : '';
 
+  const uniqueHtml = item.uniqueEffect
+    ? `<div class="tt-unique">
+        <div class="tt-unique-title">Unique · ${item.uniqueEffect.label}</div>
+        <div class="tt-unique-desc">${item.uniqueEffect.desc}</div>
+      </div>`
+    : '';
+
+  const flavorHtml = item.flavorText
+    ? `<div class="tt-flavor">"${item.flavorText}"</div>`
+    : '';
+
   let setHtml = '';
   if (item.setId && SET_DEFS[item.setId]) {
     const def = SET_DEFS[item.setId];
@@ -1219,7 +1328,9 @@ function renderLootTooltip(item, clientX, clientY, isFloorDrop = true) {
     <div class="tt-deltas">${deltaRows || '<div class="tt-row"><span>Base Gear</span></div>'}</div>
     ${procsHtml}
     ${mythicHtml}
+    ${uniqueHtml}
     ${setHtml}
+    ${flavorHtml}
     ${warnHtml}
     <div class="tt-hint">${vsLabel} · ${actionHint}</div>
   `;
@@ -1240,6 +1351,7 @@ function renderLootTooltip(item, clientX, clientY, isFloorDrop = true) {
 // --- 7-Slot Character Equipment & Bag Drawer ---
 
 function openGearDrawer() {
+  engine.releaseMouseLock();
   if (els.serviceDrawer && !els.serviceDrawer.classList.contains('hidden')) {
     closeServiceDrawer();
   }
@@ -1261,8 +1373,9 @@ function formatItemMetaBadges(item) {
   const upg = (item.upgradeLevel || 0) > 0 ? `<span class="meta-pill is-upg">+${item.upgradeLevel}</span>` : '';
   const tierPill = track ? `<span class="meta-pill ${trackCls}">T${tier} ${trackShort}</span>` : '';
   const mythicPill = (item.rarity === 'mythic' || item.unbreakable) ? '<span class="meta-pill is-mythic">MYTHIC</span>' : '';
+  const uniquePill = item.rarity === 'unique' ? '<span class="meta-pill is-unique">UNIQUE</span>' : '';
   const setPill = item.setId ? '<span class="meta-pill is-set">SET</span>' : '';
-  return `${upg}${tierPill}${mythicPill}${setPill}`;
+  return `${upg}${tierPill}${mythicPill}${uniquePill}${setPill}`;
 }
 
 function getBagMaterialCount(track, tier) {
@@ -1335,6 +1448,7 @@ function createServiceIconSocket(item, rarityColor) {
 
 function openServiceDrawer(npc, sessionOverride = null) {
   if (!npc) return;
+  engine.releaseMouseLock();
   if (els.gearDrawer && !els.gearDrawer.classList.contains('hidden')) {
     closeGearDrawer();
   }
@@ -1933,10 +2047,14 @@ function renderGearStatsBox(force = false) {
     }
   }
   const mythicPassives = [];
+  const uniquePassives = [];
   for (const slot of EQUIP_SLOTS) {
     const it = engine.equipment[slot];
     if (it && it.mythicEffect?.label) {
       mythicPassives.push(it.mythicEffect.label);
+    }
+    if (it && it.uniqueEffect?.label) {
+      uniquePassives.push(it.uniqueEffect.label);
     }
   }
   const immunities = p.immunities
@@ -1965,6 +2083,7 @@ function renderGearStatsBox(force = false) {
     activeSets.map((s) => `${s.setId}:${s.count}`).join(','),
     uniqueProcs.join(','),
     mythicPassives.join(','),
+    uniquePassives.join(','),
     immunities.join(','),
   ].join('|');
 
@@ -2110,6 +2229,11 @@ function renderGearStatsBox(force = false) {
         `<div class="active-effect-line is-mythic"><span class="ae-kind">MYTHIC</span><span class="ae-text">${m}</span></div>`
       );
     }
+    for (const u of uniquePassives) {
+      effectRows.push(
+        `<div class="active-effect-line is-unique"><span class="ae-kind">UNIQUE</span><span class="ae-text">${u}</span></div>`
+      );
+    }
     if (uniqueProcs.length > 0) {
       effectRows.push(
         `<div class="active-effect-line is-proc"><span class="ae-kind">PROCS</span><span class="ae-text">${uniqueProcs.join(' · ')}</span></div>`
@@ -2206,10 +2330,11 @@ function renderGearDrawer() {
         slotBtn.appendChild(upg);
       }
 
-      if (item.rarity === 'mythic' || item.setId) {
+      if (item.rarity === 'mythic' || item.rarity === 'unique' || item.setId) {
         const mark = document.createElement('span');
-        mark.className = `pd-special-mark ${item.rarity === 'mythic' ? 'is-mythic' : 'is-set'}`;
-        mark.textContent = item.rarity === 'mythic' ? 'M' : 'S';
+        const cls = item.rarity === 'mythic' ? 'is-mythic' : item.rarity === 'unique' ? 'is-unique' : 'is-set';
+        mark.className = `pd-special-mark ${cls}`;
+        mark.textContent = item.rarity === 'mythic' ? 'M' : item.rarity === 'unique' ? 'U' : 'S';
         slotBtn.appendChild(mark);
       }
 
@@ -2307,10 +2432,11 @@ function renderGearDrawer() {
         cell.appendChild(upg);
       }
 
-      if (item.rarity === 'mythic' || item.setId) {
+      if (item.rarity === 'mythic' || item.rarity === 'unique' || item.setId) {
         const mark = document.createElement('span');
-        mark.className = `bag-cell-mark ${item.rarity === 'mythic' ? 'is-mythic' : 'is-set'}`;
-        mark.textContent = item.rarity === 'mythic' ? 'M' : 'S';
+        const cls = item.rarity === 'mythic' ? 'is-mythic' : item.rarity === 'unique' ? 'is-unique' : 'is-set';
+        mark.className = `bag-cell-mark ${cls}`;
+        mark.textContent = item.rarity === 'mythic' ? 'M' : item.rarity === 'unique' ? 'U' : 'S';
         cell.appendChild(mark);
       }
 
@@ -2461,13 +2587,19 @@ function createRangerPetSelectorRow(rowClass, btnClass) {
   return petRow;
 }
 
-function renderClassLoadoutPanel() {
+function renderClassLoadoutPanel(force = false) {
   if (!els.classLoadoutCard) return;
   const cfg = LOADOUT_CLASS_CONFIG[engine.classId];
   els.classLoadoutCard.classList.toggle('hidden', !cfg);
-  if (!cfg) return;
+  if (!cfg) {
+    lastLoadoutSig = '';
+    return;
+  }
 
   const activeIds = cfg.getLoadout();
+  const loadoutSig = `${engine.classId}|${activeIds.join(',')}|${engine.rangerPetId || ''}|${engine.player?.level || 1}|${engine.progressionMode ? 1 : 0}`;
+  if (!force && loadoutSig === lastLoadoutSig) return;
+  lastLoadoutSig = loadoutSig;
   if (els.classLoadoutTitle) {
     els.classLoadoutTitle.textContent = cfg.title;
   }
@@ -2581,14 +2713,17 @@ function updateLiveCompanionStats() {
   if (partnerStatsEl) partnerStatsEl.textContent = info.statsLine;
 }
 
-function renderSandboxCompanionBox() {
+function renderSandboxCompanionBox(force = false) {
   if (!els.sandboxCompanionBox) return;
-  els.sandboxCompanionBox.innerHTML = '';
-  lastCompanionStatsSig = '';
-
   const classId = engine.classId;
   const activeDef = engine.partnerDef;
   const m = engine.partner;
+  const isRevivingNow = Boolean(m && m.reviveTimer > 0);
+  const compSig = `${classId}|${activeDef?.id || activeDef?.name || 'none'}|${isRevivingNow ? 1 : 0}|${engine.rangerPetId || ''}`;
+  if (!force && compSig === lastSandboxCompSig) return;
+  lastSandboxCompSig = compSig;
+  els.sandboxCompanionBox.innerHTML = '';
+  lastCompanionStatsSig = '';
 
   const topRow = document.createElement('div');
   topRow.className = 'companion-status-row';
@@ -2630,11 +2765,13 @@ function renderSandboxCompanionBox() {
   els.sandboxCompanionBox.appendChild(statsEl);
 }
 
-function renderPartnerPanel() {
+function renderPartnerPanel(force = false) {
+  const activeDef = engine.partnerDef;
+  const partnerSig = `${engine.classId}|${activeDef?.id || activeDef?.name || 'none'}|${activeDef?.stance || ''}|${engine.rangerPetId || ''}`;
+  if (!force && partnerSig === lastPartnerPanelSig) return;
+  lastPartnerPanelSig = partnerSig;
   els.partnerPanel.innerHTML = '';
   lastCompanionStatsSig = '';
-
-  const activeDef = engine.partnerDef;
   if (!activeDef) {
     const none = document.createElement('div');
     none.className = 'partner-locked';
@@ -2694,12 +2831,14 @@ function renderPartnerPanel() {
   els.partnerPanel.appendChild(stanceRow);
 }
 
-function renderEquipmentList() {
+function renderEquipmentList(force = false) {
+  const lvl = engine.player.level;
+  const eqSig = `${lvl}|${itemDefs.map((it) => `${it.id}:${it.equipped ? 1 : 0}:${it.name}`).join(',')}`;
+  if (!force && eqSig === lastEquipListSig) return;
+  lastEquipListSig = eqSig;
   const equippedTotal = itemDefs.filter((it) => it.equipped).length;
   els.equippedCount.textContent = `${equippedTotal} / ${MAX_EQUIPPED}`;
   els.equipmentList.innerHTML = '';
-
-  const lvl = engine.player.level;
   for (const item of itemDefs) {
     const prof = resolveTagProfile(item.tags, 'equippable', lvl, item.variant);
     const row = document.createElement('div');
@@ -2738,11 +2877,13 @@ function renderEquipmentList() {
   }
 }
 
-function renderRosterList() {
+function renderRosterList(force = false) {
+  const lvl = engine.player.level;
+  const rosterSig = `${lvl}|${enemyDefs.map((d) => `${d.id}:${d.name}:${d.variant || ''}`).join(',')}`;
+  if (!force && rosterSig === lastRosterListSig) return;
+  lastRosterListSig = rosterSig;
   els.rosterCount.textContent = `${enemyDefs.length} ENEMIES`;
   els.rosterList.innerHTML = '';
-
-  const lvl = engine.player.level;
   for (const def of enemyDefs) {
     const prof = resolveTagProfile(def.tags, 'enemy', lvl, def.variant);
     const row = document.createElement('div');
@@ -2976,6 +3117,8 @@ window.addEventListener('keydown', (e) => {
     skillTreeModal.close();
   } else if (e.code === 'KeyI' || e.code === 'KeyC') {
     toggleGearDrawer();
+  } else if (e.code === 'KeyL') {
+    toggleMouseLock();
   } else if (e.code === 'KeyG' || e.code === 'Enter') {
     engine.interactNearbyDen();
   } else if (e.code === 'Escape' && !els.serviceDrawer.classList.contains('hidden')) {
@@ -2986,6 +3129,23 @@ window.addEventListener('keydown', (e) => {
 els.btnOpenSplash?.addEventListener('click', () => {
   openCharacterSplash();
   els.btnOpenSplash.blur();
+});
+
+els.btnPerfMode?.addEventListener('click', () => {
+  const next = !engine.performanceMode;
+  engine.setPerformanceMode(next);
+  try {
+    localStorage.setItem('sf16_perf_mode', next ? '1' : '0');
+  } catch {}
+  syncPerfModeButton();
+  resizeCanvas();
+  showBanner(next ? 'PERFORMANCE MODE ON · 0.75X PIXEL SCALE' : 'PERFORMANCE MODE OFF · FULL RESOLUTION');
+  els.btnPerfMode.blur();
+});
+
+els.btnMouseLock?.addEventListener('click', () => {
+  toggleMouseLock();
+  els.btnMouseLock.blur();
 });
 
 els.btnPause.addEventListener('click', () => {

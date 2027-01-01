@@ -8,6 +8,7 @@
  */
 
 import { HERO_HEIGHT_M, RENDER_PX_PER_METER } from './renderScale.js';
+import { bumpAssetVersion } from './assetVersion.js';
 
 import pronteraEquipUrl from '../../assets/sprites/npcs/prontera_hub_equipment_merchant.webp';
 import pronteraSmithUrl from '../../assets/sprites/npcs/prontera_hub_blacksmith.webp';
@@ -96,7 +97,10 @@ function getLoadedNpcSprite(npc) {
     entry = { img, loaded: false, highlightCanvas: null };
     img.onload = () => {
       entry.loaded = img.naturalWidth > 0 && img.naturalHeight > 0;
-      if (entry.loaded) entry.highlightCanvas = buildHighlightCanvas(img);
+      if (entry.loaded) {
+        entry.highlightCanvas = buildHighlightCanvas(img);
+        bumpAssetVersion('npc');
+      }
     };
     img.src = url;
     npcSpriteCache.set(key, entry);

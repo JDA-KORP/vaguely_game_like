@@ -27,6 +27,7 @@ export const RARITIES = {
   rare: { id: 'rare', label: 'Rare', color: '#f5c542', glow: 'rgba(245, 197, 66, 0.48)', mult: 1.52 },
   scanned: { id: 'scanned', label: 'Scanned', color: '#c084fc', glow: 'rgba(192, 132, 252, 0.52)', mult: 1.58 },
   set: { id: 'set', label: 'Set', color: '#34d399', glow: 'rgba(52, 211, 153, 0.52)', mult: 1.65 },
+  unique: { id: 'unique', label: 'Unique', color: '#ff9f2e', glow: 'rgba(255, 159, 46, 0.56)', mult: 1.74 },
   mythic: { id: 'mythic', label: 'Mythic', color: '#ff5e3a', glow: 'rgba(255, 94, 58, 0.58)', mult: 1.85, unbreakable: true },
 };
 
@@ -230,6 +231,9 @@ export function getDefaultSubtypeForSlot(slot, classId = 'warrior') {
 export function isItemCompatibleWithClass(item, classId) {
   if (!item) return true;
   if (item.slot !== 'MainHand' && item.slot !== 'OffHand') return true;
+  if (Array.isArray(item.allowedClasses) && item.allowedClasses.length > 0) {
+    return item.allowedClasses.includes(classId);
+  }
   const rules = CLASS_HAND_RULES[classId];
   if (!rules) return true;
   const allowed = rules[item.slot] || [];
@@ -312,6 +316,315 @@ export const MYTHIC_EFFECT_POOL = Object.freeze([
     desc: 'Kills shave 0.6s off all active skill cooldowns',
     onKillCdShave: 0.6,
   }),
+  // Mythic Weapon Effects
+  Object.freeze({
+    id: 'solar_cataclysm',
+    label: 'Solar Cataclysm',
+    desc: 'Every 4th hit calls a falling solar pillar (3.2m, 210% ATK + Burn)',
+    everyNthHit: Object.freeze({ n: 4, kind: 'solar_pillar', radius: 3.2, powerMult: 2.10, scaleStat: 'atk', status: 'burn', callout: 'SOLAR CATACLYSM!', color: '#fbbf24' }),
+  }),
+  Object.freeze({
+    id: 'reapers_winter',
+    label: "Reaper's Winter",
+    desc: 'Hits Chill foes; kills erupt a Frost-Soul Nova (3.2m, 145% INT) & restore 10% resource',
+    onHit: Object.freeze({ kind: 'chill', chance: 1.0, slowDur: 2.8 }),
+    onKill: Object.freeze({ kind: 'frost_nova', radius: 3.2, powerMult: 1.45, scaleStat: 'int', restoreResPct: 0.10, callout: 'SOUL FROST!', color: '#38bdf8' }),
+  }),
+  Object.freeze({
+    id: 'meteor_volley',
+    label: 'Meteor Volley',
+    desc: 'Crits call a falling star (2.8m, 165% ATK) & grant 3.5s Pace',
+    onCrit: Object.freeze({ kind: 'starfall', chance: 1.0, radius: 2.8, powerMult: 1.65, scaleStat: 'atk', paceDur: 3.5, callout: 'STARFALL!', color: '#fde047' }),
+  }),
+  Object.freeze({
+    id: 'phantom_echo',
+    label: 'Phantom Echo',
+    desc: '30% chance on hit for a shadow clone strike (125% ATK crit + Bleed)',
+    onHit: Object.freeze({ kind: 'shadow_echo', chance: 0.30, powerMult: 1.25, scaleStat: 'atk', status: 'bleed', callout: 'PHANTOM ECHO!', color: '#c084fc' }),
+  }),
+  Object.freeze({
+    id: 'judgment_beam',
+    label: 'Judgment Beam',
+    desc: 'Every 4th hit fires a 5.5m golden lance (185% hybrid dmg) & grants 10% HP barrier',
+    everyNthHit: Object.freeze({ n: 4, kind: 'pierce_wave', length: 5.5, width: 1.35, powerMult: 1.85, scaleStat: 'hybrid', barrierPct: 0.10, callout: 'JUDGMENT!', color: '#fde047' }),
+  }),
+  Object.freeze({
+    id: 'divine_choir',
+    label: 'Divine Choir',
+    desc: 'Crits & kills pulse 4.0m radiant light (130% INT) & heal 7% max HP',
+    onCrit: Object.freeze({ kind: 'holy_pulse', chance: 0.55, radius: 4.0, powerMult: 1.30, scaleStat: 'int', healPct: 0.07, callout: 'DIVINE CHOIR!', color: '#fef08a' }),
+    onKill: Object.freeze({ kind: 'holy_pulse', radius: 4.0, powerMult: 1.30, scaleStat: 'int', healPct: 0.07, callout: 'DIVINE CHOIR!', color: '#fef08a' }),
+  }),
+  Object.freeze({
+    id: 'tectonic_rend',
+    label: 'Tectonic Rend',
+    desc: 'Every 3rd hit cracks the earth (3.5m lava fissure, 195% ATK + Burn)',
+    everyNthHit: Object.freeze({ n: 3, kind: 'lava_fissure', radius: 3.5, powerMult: 1.95, scaleStat: 'atk', status: 'burn', shake: 0.24, callout: 'TECTONIC REND!', color: '#f97316' }),
+  }),
+]);
+
+export const UNIQUE_WEAPON_EFFECTS = Object.freeze([
+  Object.freeze({
+    id: 'home_run_derby',
+    label: 'Home Run Derby',
+    desc: 'Crits launch foes 5.2m backward ("HOME RUN!") & smash nearby mobs for 135% ATK',
+    onCrit: Object.freeze({ kind: 'home_run', chance: 1.0, knockback: 5.2, splashRadius: 2.4, powerMult: 1.35, scaleStat: 'atk', shake: 0.22, callout: 'HOME RUN!', color: '#fbbf24' }),
+  }),
+  Object.freeze({
+    id: 'by_gawd_chair',
+    label: 'BY GAWD!',
+    desc: 'Every 4th hit slams the steel chair down (2.8m AoE, 185% ATK, 1.4s Stun)',
+    everyNthHit: Object.freeze({ n: 4, kind: 'chair_slam', radius: 2.8, powerMult: 1.85, scaleStat: 'atk', stunDur: 1.4, shake: 0.30, callout: 'BY GAWD!', color: '#e2e8f0' }),
+  }),
+  Object.freeze({
+    id: 'slap_of_the_deep',
+    label: 'Slap of the Deep',
+    desc: 'Hits Chill foes (40% slow); 25% chance to burst a 2.6m frost wave (95% ATK)',
+    onHit: Object.freeze({ kind: 'fish_splash', chance: 0.25, radius: 2.6, powerMult: 0.95, scaleStat: 'atk', alwaysChill: true, slowDur: 3.0, callout: 'FRESH CATCH!', color: '#38bdf8' }),
+  }),
+  Object.freeze({
+    id: 'searing_pan_bong',
+    label: 'Searing Pan-Bong',
+    desc: 'Hits Burn; 22% chance to ring "BONG!" (1.0s Stun + heal 5% max HP)',
+    onHit: Object.freeze({ kind: 'pan_bong', chance: 0.22, alwaysBurn: true, stunDur: 1.0, healPct: 0.05, shake: 0.14, callout: 'BONG!', color: '#fb923c' }),
+  }),
+  Object.freeze({
+    id: 'iaijutsu_draw',
+    label: 'Iaijutsu Draw',
+    desc: 'Every 5th hit unleashes a 4.8m crimson crescent slash (190% ATK + Bleed)',
+    everyNthHit: Object.freeze({ n: 5, kind: 'pierce_wave', length: 4.8, width: 1.45, powerMult: 1.90, scaleStat: 'atk', status: 'bleed', callout: 'IAIJUTSU!', color: '#f43f5e' }),
+  }),
+  Object.freeze({
+    id: 'hemorrhage_rip',
+    label: 'Hemorrhage Rip',
+    desc: 'Hits apply Bleed; killing bleeding foes triggers a 2.6m gore burst (115% ATK) & 2.5s Bloodlust',
+    onHit: Object.freeze({ kind: 'always_bleed', chance: 1.0 }),
+    onKill: Object.freeze({ kind: 'gore_burst', radius: 2.6, powerMult: 1.15, scaleStat: 'atk', bloodlustDur: 2.5, callout: 'RIP & TEAR!', color: '#ef4444' }),
+  }),
+  Object.freeze({
+    id: 'ricochet_pebble',
+    label: 'Ricochet Pebble',
+    desc: '35% chance on hit to bounce a rock to 2 nearby foes (110% ATK + 0.5s Stun)',
+    onHit: Object.freeze({ kind: 'pebble_bounce', chance: 0.35, bounces: 2, radius: 4.8, powerMult: 1.10, scaleStat: 'atk', stunDur: 0.5, callout: 'BONK!', color: '#d6d3d1' }),
+  }),
+  Object.freeze({
+    id: 'overwound_drum',
+    label: 'Overwound Drum',
+    desc: '+20% Attack Speed; every 6th hit fires a 3-bolt rapid fan (75% ATK each)',
+    statBonus: Object.freeze({ attackSpeedBonus: 20 }),
+    everyNthHit: Object.freeze({ n: 6, kind: 'bolt_barrage', bolts: 3, radius: 5.8, powerMult: 0.75, scaleStat: 'atk', callout: 'RAPID FIRE!', color: '#f59e0b' }),
+  }),
+  Object.freeze({
+    id: 'hard_stop',
+    label: 'HARD STOP',
+    desc: 'Hits slow foes; every 5th hit slams the sign (3.0m, 165% ATK, 1.5s Stun)',
+    onHit: Object.freeze({ kind: 'chill', chance: 1.0, slowDur: 2.2 }),
+    everyNthHit: Object.freeze({ n: 5, kind: 'chair_slam', radius: 3.0, powerMult: 1.65, scaleStat: 'atk', stunDur: 1.5, shake: 0.24, callout: 'STOP!', color: '#ef4444' }),
+  }),
+  Object.freeze({
+    id: 'clean_sweep',
+    label: 'Clean Sweep',
+    desc: '+14% Move Speed; kills sweep foes in a 2.8m arcane dust-devil (115% INT)',
+    statBonus: Object.freeze({ speedBonus: 14 }),
+    onKill: Object.freeze({ kind: 'arcane_sweep', radius: 2.8, powerMult: 1.15, scaleStat: 'int', knockback: 2.6, callout: 'SWEEP!', color: '#a855f7' }),
+  }),
+  Object.freeze({
+    id: 'quack_of_doom',
+    label: 'QUACK OF DOOM',
+    desc: '25% chance on hit for a sonic lightning "QUACK!" chaining to 2 foes (125% INT)',
+    onHit: Object.freeze({ kind: 'quack_chain', chance: 0.25, bounces: 2, radius: 4.5, powerMult: 1.25, scaleStat: 'int', callout: 'QUACK!', color: '#fde047' }),
+  }),
+  Object.freeze({
+    id: 'snip_snip',
+    label: 'Snip-Snip',
+    desc: '+35% Crit Dmg; crits have 30% chance to execute foes <20% HP or bleed bosses (160% ATK)',
+    statBonus: Object.freeze({ critDmgBonus: 35 }),
+    onCrit: Object.freeze({ kind: 'snip_cull', chance: 0.30, cullPct: 0.20, powerMult: 1.60, scaleStat: 'atk', callout: 'SNIP!', color: '#f472b6' }),
+  }),
+  Object.freeze({
+    id: 'toll_of_judgment',
+    label: 'Toll of Judgment',
+    desc: 'Crits ring "DONG!" — blasting a 3.6m holy shockwave (140% INT) & healing 6% HP',
+    onCrit: Object.freeze({ kind: 'holy_pulse', chance: 1.0, radius: 3.6, powerMult: 1.40, scaleStat: 'int', healPct: 0.06, shake: 0.16, callout: 'DONG!', color: '#facc15' }),
+  }),
+  Object.freeze({
+    id: 'full_auto_gold',
+    label: 'Full-Auto Mag Dump',
+    desc: 'Fires rapid full-auto 24K rounds (+35% Atk Spd); every 10th hit sprays a 5-round shredding burst',
+    statBonus: Object.freeze({ attackSpeedBonus: 35 }),
+    everyNthHit: Object.freeze({ n: 10, kind: 'bolt_barrage', bolts: 5, radius: 6.8, powerMult: 0.72, scaleStat: 'atk', status: 'shred', muzzleFlash: true, shake: 0.20, callout: 'BRRRRT!', color: '#fde047' }),
+  }),
+]);
+
+export const UNIQUE_WEAPON_CATALOG = Object.freeze([
+  Object.freeze({
+    name: 'Grand Slam Slugger',
+    slot: 'MainHand',
+    subtype: '1H Axe',
+    artKey: 'wpn_u_bat',
+    allowedClasses: Object.freeze(['warrior', 'paladin', 'cleric']),
+    track: 'physical',
+    variant: 'base',
+    tags: 'unique bat heavy crit knockback',
+    effectId: 'home_run_derby',
+    flavorText: '"Signed by the 3rd Prontera Municipal League. Nails sold separately."',
+  }),
+  Object.freeze({
+    name: 'Unsanctioned Steel Chair',
+    slot: 'MainHand',
+    subtype: 'Mace',
+    artKey: 'wpn_u_chair',
+    allowedClasses: Object.freeze(['warrior', 'paladin', 'cleric']),
+    track: 'physical',
+    variant: 'base',
+    tags: 'unique chair heavy iron slam',
+    effectId: 'by_gawd_chair',
+    flavorText: '"Banned from the Prontera Colosseum since the incident of \'04."',
+  }),
+  Object.freeze({
+    name: 'Frozen King Marlin',
+    slot: 'MainHand',
+    subtype: '1H Sword',
+    artKey: 'wpn_u_marlin',
+    allowedClasses: Object.freeze(['warrior', 'paladin']),
+    track: 'physical',
+    variant: 'cryo',
+    tags: 'unique fish frost cleave chill',
+    effectId: 'slap_of_the_deep',
+    flavorText: '"Still oddly stiff. Smells faintly of victory and low tide."',
+  }),
+  Object.freeze({
+    name: "Grandma's Cast-Iron Skillet",
+    slot: 'MainHand',
+    subtype: 'Mace',
+    artKey: 'wpn_u_skillet',
+    allowedClasses: Object.freeze(['cleric', 'paladin', 'warrior']),
+    track: 'physical',
+    variant: 'pyro',
+    tags: 'unique pan flame iron bonk',
+    effectId: 'searing_pan_bong',
+    flavorText: '"Seasoned over forty winters. Never wash with soap."',
+  }),
+  Object.freeze({
+    name: 'Muramasa, Whisper of Ash',
+    slot: 'MainHand',
+    subtype: '1H Sword',
+    artKey: 'wpn_u_katana',
+    allowedClasses: Object.freeze(['warrior', 'paladin', 'assassin']),
+    track: 'physical',
+    variant: 'pyro',
+    tags: 'unique katana swift crit cleave',
+    effectId: 'iaijutsu_draw',
+    flavorText: '"A razor-curved eastern blade that hums before blood is drawn."',
+  }),
+  Object.freeze({
+    name: "Butcher's Saw-Cleaver",
+    slot: 'MainHand',
+    subtype: '1H Axe',
+    artKey: 'wpn_u_cleaver',
+    allowedClasses: Object.freeze(['warrior', 'paladin']),
+    track: 'physical',
+    variant: 'pyro',
+    tags: 'unique cleaver savage rabid bleed',
+    effectId: 'hemorrhage_rip',
+    flavorText: '"Notched along the spine for stubborn bones and louder screams."',
+  }),
+  Object.freeze({
+    name: 'Goblin Y-Slingshot',
+    slot: 'MainHand',
+    subtype: 'Bow',
+    artKey: 'wpn_u_slingshot',
+    allowedClasses: Object.freeze(['ranger']),
+    track: 'physical',
+    variant: 'base',
+    tags: 'unique slingshot swift crit bonk',
+    effectId: 'ricochet_pebble',
+    flavorText: '"Who needs mithril arrows when you have a really smooth river rock?"',
+  }),
+  Object.freeze({
+    name: 'Clockwork Repeating Crossbow',
+    slot: 'MainHand',
+    subtype: 'Bow',
+    artKey: 'wpn_u_crossbow',
+    allowedClasses: Object.freeze(['ranger']),
+    track: 'physical',
+    variant: 'base',
+    tags: 'unique crossbow swift wind crit',
+    effectId: 'overwound_drum',
+    flavorText: '"Over-engineered in Einbroch. Keep fingers clear of the drum."',
+  }),
+  Object.freeze({
+    name: 'Guild Hall Stop-Sign',
+    slot: 'MainHand',
+    subtype: 'Spear',
+    artKey: 'wpn_u_stopsign',
+    allowedClasses: Object.freeze(['paladin', 'warrior']),
+    track: 'physical',
+    variant: 'base',
+    tags: 'unique sign heavy bastion iron',
+    effectId: 'hard_stop',
+    flavorText: '"Ripped cleanly from the South Gate crossroads during a guild war."',
+  }),
+  Object.freeze({
+    name: "Witch's Turbo Broomstick",
+    slot: 'MainHand',
+    subtype: 'Staff',
+    artKey: 'wpn_u_broom',
+    allowedClasses: Object.freeze(['witch', 'necromancer']),
+    track: 'arcane',
+    variant: 'arcane',
+    tags: 'unique broom arcane swift nova',
+    effectId: 'clean_sweep',
+    flavorText: '"Strapped with three illegal Geffen thruster runes."',
+  }),
+  Object.freeze({
+    name: 'Archmage Duck-Scepter',
+    slot: 'MainHand',
+    subtype: 'Wand',
+    artKey: 'wpn_u_duckwand',
+    allowedClasses: Object.freeze(['witch', 'necromancer']),
+    track: 'arcane',
+    variant: 'holy',
+    tags: 'unique duck chain lightning arcane',
+    effectId: 'quack_of_doom',
+    flavorText: '"The High Council swears it is an ancient thunder-totem. It squeaks."',
+  }),
+  Object.freeze({
+    name: "Tailor's Giant Shears",
+    slot: 'MainHand',
+    subtype: 'Dagger',
+    artKey: 'wpn_u_shears',
+    allowedClasses: Object.freeze(['assassin']),
+    track: 'physical',
+    variant: 'base',
+    tags: 'unique shears swift crit sharp',
+    effectId: 'snip_snip',
+    flavorText: '"Measures twice. Cuts straight through plate mail."',
+  }),
+  Object.freeze({
+    name: 'Cathedral Brass Bell-Mace',
+    slot: 'MainHand',
+    subtype: 'Scepter',
+    artKey: 'wpn_u_bell',
+    allowedClasses: Object.freeze(['cleric', 'paladin']),
+    track: 'arcane',
+    variant: 'holy',
+    tags: 'unique bell holy radiant nova',
+    effectId: 'toll_of_judgment',
+    flavorText: '"Forged from the cracked bell of the old Sanctuary belfry."',
+  }),
+  Object.freeze({
+    name: '24K Gilded Assault Rifle',
+    slot: 'MainHand',
+    subtype: 'Bow',
+    artKey: 'wpn_u_goldrifle',
+    allowedClasses: Object.freeze(['ranger']),
+    track: 'physical',
+    variant: 'holy',
+    tags: 'unique rifle gold swift crit shred',
+    effectId: 'full_auto_gold',
+    flavorText: '"Unlocked after 10,000 headshots in a completely different game. Ranger-certified."',
+  }),
 ]);
 
 export const MYTHIC_CATALOG = Object.freeze([
@@ -325,6 +638,91 @@ export const MYTHIC_CATALOG = Object.freeze([
   Object.freeze({ name: "Soulreaver's Grasp", slot: 'Gloves', track: 'arcane', variant: 'corrupt', tags: 'mythic blood nova harvest', effectId: 'kill_blood_nova' }),
   Object.freeze({ name: 'Galewing Striders', slot: 'Boots', track: 'physical', variant: 'base', tags: 'mythic dodge swift pace', effectId: 'dodge_haste_surge' }),
   Object.freeze({ name: 'Chronoweave Pendant', slot: 'Amulet', track: 'arcane', variant: 'arcane', tags: 'mythic chrono haste cooldown', effectId: 'kill_cd_shave' }),
+  // 7 Endgame Mythic Weapons
+  Object.freeze({
+    name: 'Ragnarok, Twin-Sun Greatsword',
+    slot: 'MainHand',
+    subtype: '1H Sword',
+    artKey: 'wpn_m_ragnarok',
+    allowedClasses: Object.freeze(['warrior', 'paladin']),
+    track: 'physical',
+    variant: 'pyro',
+    tags: 'mythic solar flame cleave crit',
+    effectId: 'solar_cataclysm',
+    flavorText: '"A relic of the shattered heavens that burns brighter with every clash."',
+  }),
+  Object.freeze({
+    name: 'Boreal Soul-Scythe',
+    slot: 'MainHand',
+    subtype: 'Staff',
+    artKey: 'wpn_m_scythe',
+    allowedClasses: Object.freeze(['necromancer', 'witch']),
+    track: 'arcane',
+    variant: 'cryo',
+    tags: 'mythic scythe frost arcane soul',
+    effectId: 'reapers_winter',
+    flavorText: '"Reaps breath and marrow alike in a single frozen arc."',
+  }),
+  Object.freeze({
+    name: 'Starfall Greatbow',
+    slot: 'MainHand',
+    subtype: 'Bow',
+    artKey: 'wpn_m_starfall',
+    allowedClasses: Object.freeze(['ranger']),
+    track: 'physical',
+    variant: 'arcane',
+    tags: 'mythic starfall swift crit cosmic',
+    effectId: 'meteor_volley',
+    flavorText: '"Strung with comet-silk; every true shot pulls down a falling star."',
+  }),
+  Object.freeze({
+    name: 'Voidfang Twin-Katar',
+    slot: 'MainHand',
+    subtype: 'Dagger',
+    artKey: 'wpn_m_voidfang',
+    allowedClasses: Object.freeze(['assassin']),
+    track: 'physical',
+    variant: 'arcane',
+    tags: 'mythic void swift crit shadow',
+    effectId: 'phantom_echo',
+    flavorText: '"Even after the blade passes, its shadow finishes the cut."',
+  }),
+  Object.freeze({
+    name: 'Aurelia, Dawnbreaker Halberd',
+    slot: 'MainHand',
+    subtype: 'Spear',
+    artKey: 'wpn_m_halberd',
+    allowedClasses: Object.freeze(['paladin']),
+    track: 'physical',
+    variant: 'holy',
+    tags: 'mythic halberd holy bastion radiant',
+    effectId: 'judgment_beam',
+    flavorText: '"Borne by the First High Templar at the Siege of Glast Heim."',
+  }),
+  Object.freeze({
+    name: "Seraphim's Astral Scepter",
+    slot: 'MainHand',
+    subtype: 'Scepter',
+    artKey: 'wpn_m_seraphim',
+    allowedClasses: Object.freeze(['cleric']),
+    track: 'arcane',
+    variant: 'holy',
+    tags: 'mythic seraphim holy radiant arcane',
+    effectId: 'divine_choir',
+    flavorText: '"Winged gold that sings in chorus whenever darkness yields."',
+  }),
+  Object.freeze({
+    name: 'World-Ender Obsidian Cleaver',
+    slot: 'MainHand',
+    subtype: '1H Axe',
+    artKey: 'wpn_m_worldender',
+    allowedClasses: Object.freeze(['warrior']),
+    track: 'physical',
+    variant: 'pyro',
+    tags: 'mythic obsidian heavy flame cleave',
+    effectId: 'tectonic_rend',
+    flavorText: '"Quenched in Hellforge magma. The ground remembers every swing."',
+  }),
 ]);
 
 export function collectEquipmentMythicHooks(equipment) {
@@ -332,38 +730,59 @@ export function collectEquipmentMythicHooks(equipment) {
   const onDamagedProcs = [];
   const onCritArcs = [];
   const onKillNovas = [];
+  const onHitEffects = [];
+  const onCritEffects = [];
+  const onKillEffects = [];
+  const everyNthHitEffects = [];
   let executeBelowPct = 0;
   let onDodgePace = 0;
   let onKillCdShave = 0;
   if (!equipment || typeof equipment !== 'object') {
-    return { immunities, onDamagedProcs, onCritArcs, onKillNovas, executeBelowPct, onDodgePace, onKillCdShave };
+    return {
+      immunities,
+      onDamagedProcs,
+      onCritArcs,
+      onKillNovas,
+      onHitEffects,
+      onCritEffects,
+      onKillEffects,
+      everyNthHitEffects,
+      executeBelowPct,
+      onDodgePace,
+      onKillCdShave,
+    };
   }
   for (const item of Object.values(equipment)) {
-    const eff = item?.mythicEffect;
-    if (!eff) continue;
-    if (Array.isArray(eff.immunities)) {
-      for (const s of eff.immunities) immunities.add(s);
-    }
-    if (eff.onDamagedProc) {
-      onDamagedProcs.push(eff);
-    }
-    if (eff.onCritArc) {
-      onCritArcs.push(eff.onCritArc);
-    }
-    if (eff.onKillNova) {
-      onKillNovas.push(eff.onKillNova);
-    }
-    if (eff.executeBelowPct) {
-      executeBelowPct = Math.max(executeBelowPct, eff.executeBelowPct);
-    }
-    if (eff.onDodgePace) {
-      onDodgePace = Math.max(onDodgePace, eff.onDodgePace);
-    }
-    if (eff.onKillCdShave) {
-      onKillCdShave += eff.onKillCdShave;
+    const effects = [item?.mythicEffect, item?.uniqueEffect].filter(Boolean);
+    for (const eff of effects) {
+      if (Array.isArray(eff.immunities)) {
+        for (const s of eff.immunities) immunities.add(s);
+      }
+      if (eff.onDamagedProc) onDamagedProcs.push(eff);
+      if (eff.onCritArc) onCritArcs.push(eff.onCritArc);
+      if (eff.onKillNova) onKillNovas.push(eff.onKillNova);
+      if (eff.onHit) onHitEffects.push({ ...eff.onHit, effectId: eff.id, label: eff.label });
+      if (eff.onCrit) onCritEffects.push({ ...eff.onCrit, effectId: eff.id, label: eff.label });
+      if (eff.onKill) onKillEffects.push({ ...eff.onKill, effectId: eff.id, label: eff.label });
+      if (eff.everyNthHit) everyNthHitEffects.push({ ...eff.everyNthHit, effectId: eff.id, label: eff.label });
+      if (eff.executeBelowPct) executeBelowPct = Math.max(executeBelowPct, eff.executeBelowPct);
+      if (eff.onDodgePace) onDodgePace = Math.max(onDodgePace, eff.onDodgePace);
+      if (eff.onKillCdShave) onKillCdShave += eff.onKillCdShave;
     }
   }
-  return { immunities, onDamagedProcs, onCritArcs, onKillNovas, executeBelowPct, onDodgePace, onKillCdShave };
+  return {
+    immunities,
+    onDamagedProcs,
+    onCritArcs,
+    onKillNovas,
+    onHitEffects,
+    onCritEffects,
+    onKillEffects,
+    everyNthHitEffects,
+    executeBelowPct,
+    onDodgePace,
+    onKillCdShave,
+  };
 }
 
 export const SET_DEFS = Object.freeze({
@@ -376,6 +795,7 @@ export const SET_DEFS = Object.freeze({
       Object.freeze({ slot: 'Chest', name: 'Astral Vestments', track: 'arcane', variant: 'arcane', tags: 'astral arcane ward spirit' }),
       Object.freeze({ slot: 'Gloves', name: 'Astral Grips', track: 'arcane', variant: 'arcane', tags: 'astral arcane haste precision' }),
       Object.freeze({ slot: 'Amulet', name: 'Astral Conduit Pendant', track: 'arcane', variant: 'arcane', tags: 'astral arcane surge power' }),
+      Object.freeze({ slot: 'MainHand', subtype: '1H Sword', artKey: 'wpn_set_astral', allowedClasses: Object.freeze(['warrior', 'paladin', 'witch', 'necromancer', 'cleric', 'assassin', 'ranger']), name: 'Astral Starblade', track: 'arcane', variant: 'arcane', tags: 'astral arcane blade surge crit' }),
     ]),
     bonuses: Object.freeze({
       2: Object.freeze({
@@ -401,6 +821,7 @@ export const SET_DEFS = Object.freeze({
       Object.freeze({ slot: 'Chest', name: 'Ribcage of the Sovereign', track: 'arcane', variant: 'corrupt', tags: 'necromancer bone ward plate' }),
       Object.freeze({ slot: 'Gloves', name: 'Grasp of the Ossuary', track: 'arcane', variant: 'corrupt', tags: 'necromancer bone command grasp' }),
       Object.freeze({ slot: 'Boots', name: 'Treads of the Sovereign', track: 'arcane', variant: 'corrupt', tags: 'necromancer bone march swift' }),
+      Object.freeze({ slot: 'MainHand', subtype: 'Staff', artKey: 'wpn_set_ossuary', name: "Sovereign's Marrow Staff", track: 'arcane', variant: 'corrupt', tags: 'necromancer bone staff sovereign arcane' }),
     ]),
     bonuses: Object.freeze({
       2: Object.freeze({
@@ -425,6 +846,7 @@ export const SET_DEFS = Object.freeze({
       Object.freeze({ slot: 'Chest', name: 'Marrow-Stitched Coat', track: 'arcane', variant: 'corrupt', tags: 'necromancer marrow death ward' }),
       Object.freeze({ slot: 'Gloves', name: 'Bonecarver Gloves', track: 'arcane', variant: 'corrupt', tags: 'necromancer bone crit sharp' }),
       Object.freeze({ slot: 'Boots', name: 'Sepulcher Boots', track: 'arcane', variant: 'corrupt', tags: 'necromancer grave swift dread' }),
+      Object.freeze({ slot: 'MainHand', subtype: 'Wand', artKey: 'wpn_set_marrow', name: 'Bonecarver Spine-Wand', track: 'arcane', variant: 'corrupt', tags: 'necromancer marrow bone wand crit' }),
     ]),
     bonuses: Object.freeze({
       2: Object.freeze({
@@ -447,6 +869,7 @@ export const SET_DEFS = Object.freeze({
       Object.freeze({ slot: 'Chest', name: "Titan's Fortress Plate", track: 'physical', variant: 'base', tags: 'warrior titan heavy iron' }),
       Object.freeze({ slot: 'Gloves', name: "Titan's Crushers", track: 'physical', variant: 'base', tags: 'warrior titan strength slam' }),
       Object.freeze({ slot: 'Boots', name: "Titan's Sabatons", track: 'physical', variant: 'base', tags: 'warrior titan sturdy iron' }),
+      Object.freeze({ slot: 'MainHand', subtype: '1H Sword', artKey: 'wpn_set_titan', name: "Titan's Siegeblade", track: 'physical', variant: 'base', tags: 'warrior titan heavy iron bastion' }),
     ]),
     bonuses: Object.freeze({
       2: Object.freeze({
@@ -469,6 +892,7 @@ export const SET_DEFS = Object.freeze({
       Object.freeze({ slot: 'Chest', name: "Bloodreaver's Harness", track: 'physical', variant: 'corrupt', tags: 'warrior berserker blood rage' }),
       Object.freeze({ slot: 'Gloves', name: "Bloodreaver's Claws", track: 'physical', variant: 'corrupt', tags: 'warrior berserker savage haste' }),
       Object.freeze({ slot: 'Boots', name: "Bloodreaver's Striders", track: 'physical', variant: 'corrupt', tags: 'warrior berserker relentless swift' }),
+      Object.freeze({ slot: 'MainHand', subtype: '1H Axe', artKey: 'wpn_set_bloodreaver', name: "Bloodreaver's Waraxe", track: 'physical', variant: 'pyro', tags: 'warrior berserker blood cleave crit' }),
     ]),
     bonuses: Object.freeze({
       2: Object.freeze({
@@ -492,6 +916,7 @@ export const SET_DEFS = Object.freeze({
       Object.freeze({ slot: 'Chest', name: "Alpha's Pelt Jerkin", track: 'physical', variant: 'base', tags: 'ranger wolf wild sturdy' }),
       Object.freeze({ slot: 'Gloves', name: 'Packrunner Bracers', track: 'physical', variant: 'base', tags: 'ranger wolf haste keen' }),
       Object.freeze({ slot: 'Boots', name: "Stalker's Treads", track: 'physical', variant: 'base', tags: 'ranger wolf swift chase' }),
+      Object.freeze({ slot: 'MainHand', subtype: 'Bow', artKey: 'wpn_set_alphas', name: 'Fangwood Greatbow', track: 'physical', variant: 'base', tags: 'ranger wolf bow crit hunt' }),
     ]),
     bonuses: Object.freeze({
       2: Object.freeze({
@@ -514,6 +939,7 @@ export const SET_DEFS = Object.freeze({
       Object.freeze({ slot: 'Chest', name: 'Tempest Brigandine', track: 'physical', variant: 'ice', tags: 'ranger wind agile dodge' }),
       Object.freeze({ slot: 'Gloves', name: 'Windstring Gloves', track: 'physical', variant: 'ice', tags: 'ranger wind haste draw' }),
       Object.freeze({ slot: 'Boots', name: 'Zephyr Boots', track: 'physical', variant: 'ice', tags: 'ranger wind swift glide' }),
+      Object.freeze({ slot: 'MainHand', subtype: 'Bow', artKey: 'wpn_set_tempest', name: 'Gale-Striker Recurve', track: 'physical', variant: 'cryo', tags: 'ranger wind bow swift crit' }),
     ]),
     bonuses: Object.freeze({
       2: Object.freeze({
@@ -536,6 +962,7 @@ export const SET_DEFS = Object.freeze({
       Object.freeze({ slot: 'Chest', name: 'Shroud of the Coven', track: 'arcane', variant: 'blight', tags: 'witch hex blight ward' }),
       Object.freeze({ slot: 'Gloves', name: 'Hexweaver Mitts', track: 'arcane', variant: 'blight', tags: 'witch hex venom weave' }),
       Object.freeze({ slot: 'Boots', name: 'Blightstep Slippers', track: 'arcane', variant: 'blight', tags: 'witch hex blight swift' }),
+      Object.freeze({ slot: 'MainHand', subtype: 'Staff', artKey: 'wpn_set_coven', name: 'Blightbloom Hex-Staff', track: 'arcane', variant: 'venom', tags: 'witch hex blight staff venom' }),
     ]),
     bonuses: Object.freeze({
       2: Object.freeze({
@@ -558,6 +985,7 @@ export const SET_DEFS = Object.freeze({
       Object.freeze({ slot: 'Chest', name: 'Regalia of the Tempest', track: 'arcane', variant: 'ice', tags: 'witch frost arcane ward' }),
       Object.freeze({ slot: 'Gloves', name: 'Conductive Wraps', track: 'arcane', variant: 'ice', tags: 'witch lightning haste spark' }),
       Object.freeze({ slot: 'Boots', name: 'Froststride Boots', track: 'arcane', variant: 'ice', tags: 'witch frost swift glide' }),
+      Object.freeze({ slot: 'MainHand', subtype: 'Wand', artKey: 'wpn_set_stormweaver', name: 'Tempest-Coil Wand', track: 'arcane', variant: 'cryo', tags: 'witch frost lightning wand focus' }),
     ]),
     bonuses: Object.freeze({
       2: Object.freeze({
@@ -580,6 +1008,7 @@ export const SET_DEFS = Object.freeze({
       Object.freeze({ slot: 'Chest', name: 'Shadowveil Cuirass', track: 'physical', variant: 'corrupt', tags: 'assassin shadow dodge veil' }),
       Object.freeze({ slot: 'Gloves', name: 'Phantom Grips', track: 'physical', variant: 'corrupt', tags: 'assassin shadow haste lethal' }),
       Object.freeze({ slot: 'Boots', name: 'Silentstep Boots', track: 'physical', variant: 'corrupt', tags: 'assassin shadow swift stealth' }),
+      Object.freeze({ slot: 'MainHand', subtype: 'Dagger', artKey: 'wpn_set_nightmare', name: 'Nightmare Kris', track: 'physical', variant: 'arcane', tags: 'assassin shadow dagger crit lethal' }),
     ]),
     bonuses: Object.freeze({
       2: Object.freeze({
@@ -603,6 +1032,7 @@ export const SET_DEFS = Object.freeze({
       Object.freeze({ slot: 'Chest', name: 'Scalehide Vest', track: 'physical', variant: 'blight', tags: 'assassin venom agile dodge' }),
       Object.freeze({ slot: 'Gloves', name: 'Venom-Dipped Gloves', track: 'physical', variant: 'blight', tags: 'assassin venom poison bleed' }),
       Object.freeze({ slot: 'Boots', name: 'Mirewalker Boots', track: 'physical', variant: 'blight', tags: 'assassin venom mire swift' }),
+      Object.freeze({ slot: 'MainHand', subtype: 'Dagger', artKey: 'wpn_set_viper', name: 'Viperfang Kukri', track: 'physical', variant: 'venom', tags: 'assassin venom dagger poison bleed' }),
     ]),
     bonuses: Object.freeze({
       2: Object.freeze({
@@ -625,6 +1055,7 @@ export const SET_DEFS = Object.freeze({
       Object.freeze({ slot: 'Chest', name: 'Sanctum Raiment', track: 'arcane', variant: 'base', tags: 'cleric radiant ward shelter' }),
       Object.freeze({ slot: 'Gloves', name: 'Hands of Dawn', track: 'arcane', variant: 'base', tags: 'cleric radiant mend grace' }),
       Object.freeze({ slot: 'Boots', name: "Pilgrim's Greaves", track: 'arcane', variant: 'base', tags: 'cleric radiant steady swift' }),
+      Object.freeze({ slot: 'MainHand', subtype: 'Scepter', artKey: 'wpn_set_dawn', name: 'Dawnbreaker Scepter', track: 'arcane', variant: 'holy', tags: 'cleric radiant scepter heal holy' }),
     ]),
     bonuses: Object.freeze({
       2: Object.freeze({
@@ -647,6 +1078,7 @@ export const SET_DEFS = Object.freeze({
       Object.freeze({ slot: 'Chest', name: 'Solar Vestments', track: 'arcane', variant: 'base', tags: 'cleric solar radiant zeal' }),
       Object.freeze({ slot: 'Gloves', name: 'Cinder-Blessed Gauntlets', track: 'arcane', variant: 'base', tags: 'cleric solar fire smite' }),
       Object.freeze({ slot: 'Boots', name: 'Sunstride Greaves', track: 'arcane', variant: 'base', tags: 'cleric solar march swift' }),
+      Object.freeze({ slot: 'MainHand', subtype: 'Mace', artKey: 'wpn_set_solar', name: "Inquisitor's Sun-Flail", track: 'arcane', variant: 'pyro', tags: 'cleric solar flame mace smite' }),
     ]),
     bonuses: Object.freeze({
       2: Object.freeze({
@@ -670,6 +1102,7 @@ export const SET_DEFS = Object.freeze({
       Object.freeze({ slot: 'Chest', name: 'Bastion Plate', track: 'physical', variant: 'base', tags: 'paladin bastion shield plate' }),
       Object.freeze({ slot: 'Gloves', name: 'Gauntlets of the Oath', track: 'physical', variant: 'base', tags: 'paladin bastion guard steel' }),
       Object.freeze({ slot: 'Boots', name: 'Bulwark Greaves', track: 'physical', variant: 'base', tags: 'paladin bastion sturdy steel' }),
+      Object.freeze({ slot: 'MainHand', subtype: 'Spear', artKey: 'wpn_set_oath', name: "Oathkeeper's Lance", track: 'physical', variant: 'holy', tags: 'paladin bastion lance shield holy' }),
     ]),
     bonuses: Object.freeze({
       2: Object.freeze({
@@ -692,6 +1125,7 @@ export const SET_DEFS = Object.freeze({
       Object.freeze({ slot: 'Chest', name: 'Verdict Breastplate', track: 'physical', variant: 'base', tags: 'paladin crusade radiant steel' }),
       Object.freeze({ slot: 'Gloves', name: 'Hammer-Bearer Gauntlets', track: 'physical', variant: 'base', tags: 'paladin crusade hammer strike' }),
       Object.freeze({ slot: 'Boots', name: 'March of the Verdict', track: 'physical', variant: 'base', tags: 'paladin crusade swift zeal' }),
+      Object.freeze({ slot: 'MainHand', subtype: 'Mace', artKey: 'wpn_set_verdict', name: 'Verdict Warhammer', track: 'physical', variant: 'holy', tags: 'paladin crusade hammer verdict holy' }),
     ]),
     bonuses: Object.freeze({
       2: Object.freeze({
@@ -825,6 +1259,10 @@ export function buildGearItem({
   upgradeLevel = 0,
   durability = null,
   mythicEffect = null,
+  uniqueEffect = null,
+  artKey = null,
+  flavorText = null,
+  allowedClasses = null,
   setId = null,
   classId = null,
 }) {
@@ -859,6 +1297,10 @@ export function buildGearItem({
   const resolvedMythicEffect =
     rarity === 'mythic'
       ? (mythicEffect || MYTHIC_EFFECT_POOL[Math.floor(Math.random() * MYTHIC_EFFECT_POOL.length)])
+      : null;
+  const resolvedUniqueEffect =
+    rarity === 'unique'
+      ? (uniqueEffect || UNIQUE_WEAPON_EFFECTS[Math.floor(Math.random() * UNIQUE_WEAPON_EFFECTS.length)])
       : null;
 
   const arch = resolveSlotArchetypeProfile({
@@ -950,6 +1392,12 @@ export function buildGearItem({
     dodgeCapBonus: arch.dodgeCap || 0,
     resourceEffBonus: arch.resEff ? Math.min(14, Math.round(arch.resEff * rateScale)) : 0,
   };
+  const extraStatBonus = resolvedUniqueEffect?.statBonus || resolvedMythicEffect?.statBonus || null;
+  if (extraStatBonus) {
+    for (const [k, v] of Object.entries(extraStatBonus)) {
+      stats[k] = (stats[k] || 0) + v;
+    }
+  }
   let resolvedSetId = null;
   if (rarity === 'set') {
     if (setId) {
@@ -974,6 +1422,9 @@ export function buildGearItem({
     subtype: resolvedSubtype,
     rarity,
     spriteKey: resolvedSprite,
+    artKey: artKey || null,
+    flavorText: flavorText || null,
+    allowedClasses: Array.isArray(allowedClasses) ? [...allowedClasses] : null,
     variant,
     tags,
     level,
@@ -984,6 +1435,7 @@ export function buildGearItem({
     maxDurability,
     unbreakable: Boolean(rarityDef.unbreakable),
     mythicEffect: resolvedMythicEffect,
+    uniqueEffect: resolvedUniqueEffect,
     setId: resolvedSetId,
     setName: resolvedSetId ? (SET_DEFS[resolvedSetId]?.name || resolvedSetId) : null,
     stats,
@@ -1207,13 +1659,13 @@ export function generateRandomDrop(level = 1, classId = 'warrior', forceRarity =
     } else {
       const r = (roll - scannedChance) / Math.max(0.0001, 1 - scannedChance);
       if (mapIdx <= 2) {
-        rarity = r < 0.87 ? 'common' : r < 0.99 ? 'magic' : 'rare';
+        rarity = r < 0.855 ? 'common' : r < 0.965 ? 'magic' : r < 0.985 ? 'rare' : 'unique';
       } else if (mapIdx <= 4) {
-        rarity = r < 0.64 ? 'common' : r < 0.93 ? 'magic' : r < 0.99 ? 'rare' : 'set';
+        rarity = r < 0.62 ? 'common' : r < 0.89 ? 'magic' : r < 0.95 ? 'rare' : r < 0.985 ? 'unique' : 'set';
       } else if (mapIdx <= 6) {
-        rarity = r < 0.40 ? 'common' : r < 0.77 ? 'magic' : r < 0.94 ? 'rare' : r < 0.99 ? 'set' : 'mythic';
+        rarity = r < 0.38 ? 'common' : r < 0.72 ? 'magic' : r < 0.88 ? 'rare' : r < 0.94 ? 'unique' : r < 0.985 ? 'set' : 'mythic';
       } else {
-        rarity = r < 0.22 ? 'common' : r < 0.60 ? 'magic' : r < 0.86 ? 'rare' : r < 0.97 ? 'set' : 'mythic';
+        rarity = r < 0.20 ? 'common' : r < 0.54 ? 'magic' : r < 0.78 ? 'rare' : r < 0.87 ? 'unique' : r < 0.95 ? 'set' : 'mythic';
       }
     }
   }
@@ -1235,13 +1687,41 @@ export function generateRandomDrop(level = 1, classId = 'warrior', forceRarity =
     });
   }
 
+  if (rarity === 'unique') {
+    const compatUniques = UNIQUE_WEAPON_CATALOG.filter((u) => isItemCompatibleWithClass(u, classId));
+    const pool = (compatUniques.length > 0 && Math.random() < 0.72) ? compatUniques : UNIQUE_WEAPON_CATALOG;
+    const uniq = pool[Math.floor(Math.random() * pool.length)];
+    const uniqueEffect = UNIQUE_WEAPON_EFFECTS.find((e) => e.id === uniq.effectId) || UNIQUE_WEAPON_EFFECTS[0];
+    return buildGearItem({
+      name: uniq.name,
+      slot: uniq.slot,
+      subtype: uniq.subtype,
+      artKey: uniq.artKey,
+      flavorText: uniq.flavorText,
+      allowedClasses: uniq.allowedClasses,
+      rarity: 'unique',
+      variant: uniq.variant,
+      tags: uniq.tags,
+      track: uniq.track,
+      uniqueEffect,
+      level,
+      tier,
+      classId,
+    });
+  }
+
   if (rarity === 'mythic') {
-    const uniq = MYTHIC_CATALOG[Math.floor(Math.random() * MYTHIC_CATALOG.length)];
+    const compatMythics = MYTHIC_CATALOG.filter((mIt) => isItemCompatibleWithClass(mIt, classId));
+    const pool = (compatMythics.length > 0 && Math.random() < 0.75) ? compatMythics : MYTHIC_CATALOG;
+    const uniq = pool[Math.floor(Math.random() * pool.length)];
     const mythicEffect = MYTHIC_EFFECT_POOL.find((e) => e.id === uniq.effectId) || MYTHIC_EFFECT_POOL[0];
     return buildGearItem({
       name: uniq.name,
       slot: uniq.slot,
-      subtype: uniq.slot,
+      subtype: uniq.subtype || uniq.slot,
+      artKey: uniq.artKey || null,
+      flavorText: uniq.flavorText || null,
+      allowedClasses: uniq.allowedClasses || null,
       rarity: 'mythic',
       variant: uniq.variant,
       tags: uniq.tags,
@@ -1263,7 +1743,9 @@ export function generateRandomDrop(level = 1, classId = 'warrior', forceRarity =
     return buildGearItem({
       name: piece.name,
       slot: piece.slot,
-      subtype: piece.slot,
+      subtype: piece.subtype || piece.slot,
+      artKey: piece.artKey || null,
+      allowedClasses: piece.allowedClasses || null,
       rarity: 'set',
       variant: piece.variant,
       tags: piece.tags,

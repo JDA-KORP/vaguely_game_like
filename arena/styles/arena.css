@@ -391,6 +391,77 @@ kbd {
   cursor: crosshair;
 }
 
+.virtual-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 24px;
+  height: 24px;
+  margin-left: -12px;
+  margin-top: -12px;
+  pointer-events: none;
+  z-index: 6;
+  will-change: transform;
+  filter: drop-shadow(0 0 2px rgba(0, 0, 0, 0.95));
+}
+
+.virtual-cursor .vc-tick {
+  position: absolute;
+  background: #f8fafc;
+  box-shadow: 0 0 0 1px rgba(8, 10, 15, 0.85);
+}
+
+.virtual-cursor .vc-t {
+  left: 11px;
+  top: 1px;
+  width: 2px;
+  height: 7px;
+}
+
+.virtual-cursor .vc-b {
+  left: 11px;
+  bottom: 1px;
+  width: 2px;
+  height: 7px;
+}
+
+.virtual-cursor .vc-l {
+  top: 11px;
+  left: 1px;
+  width: 7px;
+  height: 2px;
+}
+
+.virtual-cursor .vc-r {
+  top: 11px;
+  right: 1px;
+  width: 7px;
+  height: 2px;
+}
+
+.virtual-cursor .vc-dot {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  width: 4px;
+  height: 4px;
+  background: #f59e0b;
+  box-shadow: 0 0 0 1px rgba(8, 10, 15, 0.95);
+}
+
+.virtual-cursor[data-state="enemy"] .vc-tick {
+  background: #f87171;
+}
+
+.virtual-cursor[data-state="enemy"] .vc-dot {
+  background: #ef4444;
+}
+
+.virtual-cursor[data-state="interact"] .vc-tick,
+.virtual-cursor[data-state="interact"] .vc-dot {
+  background: #fbbf24;
+}
+
 .banner-toast {
   position: absolute;
   top: 18px;
@@ -1601,6 +1672,12 @@ kbd {
   border: 1px solid rgba(255, 94, 58, 0.7);
 }
 
+.pd-special-mark.is-unique {
+  color: #ffe3b8;
+  background: rgba(255, 159, 46, 0.34);
+  border: 1px solid rgba(255, 159, 46, 0.76);
+}
+
 .pd-special-mark.is-set {
   color: #a7f3d0;
   background: rgba(16, 185, 129, 0.3);
@@ -1854,6 +1931,8 @@ kbd {
 .active-effect-line.is-set .ae-text { color: #a7f3d0; }
 .active-effect-line.is-mythic .ae-kind { color: #ff7b54; }
 .active-effect-line.is-mythic .ae-text { color: #ffd2c4; }
+.active-effect-line.is-unique .ae-kind { color: #ff9f2e; }
+.active-effect-line.is-unique .ae-text { color: #ffe3b8; }
 .active-effect-line.is-proc .ae-kind { color: #c084fc; }
 .active-effect-line.is-proc .ae-text { color: #e9d5ff; }
 .active-effect-line.is-imm .ae-kind { color: #38bdf8; }
@@ -2141,6 +2220,12 @@ kbd {
   color: #ffd5c7;
   background: rgba(255, 94, 58, 0.42);
   border: 1px solid rgba(255, 94, 58, 0.75);
+}
+
+.bag-cell-mark.is-unique {
+  color: #ffe3b8;
+  background: rgba(255, 159, 46, 0.38);
+  border: 1px solid rgba(255, 159, 46, 0.78);
 }
 
 .bag-cell-mark.is-set {
@@ -2780,6 +2865,12 @@ kbd {
   border: 1px solid rgba(255, 94, 58, 0.45);
 }
 
+.meta-pill.is-unique {
+  color: #ffb85c;
+  background: rgba(255, 159, 46, 0.18);
+  border: 1px solid rgba(255, 159, 46, 0.5);
+}
+
 .meta-pill.is-set {
   color: #34d399;
   background: rgba(52, 211, 153, 0.16);
@@ -2840,6 +2931,34 @@ kbd {
 .tt-mythic-desc {
   font-size: 10px;
   color: #ffd2c4;
+}
+
+.tt-unique {
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 159, 46, 0.38);
+  font-family: var(--font-mono);
+}
+
+.tt-unique-title {
+  font-size: 11px;
+  font-weight: 600;
+  color: #ff9f2e;
+}
+
+.tt-unique-desc {
+  font-size: 10px;
+  color: #ffe3b8;
+}
+
+.tt-flavor {
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(148, 163, 184, 0.18);
+  font-size: 10px;
+  font-style: italic;
+  color: #94a3b8;
+  line-height: 1.35;
 }
 
 .tt-set {

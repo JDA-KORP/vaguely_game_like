@@ -664,7 +664,7 @@ export function buyMerchantItem({ bag, gold = 0, catalogEntry, qty = 1, context 
 }
 
 const SELL_TIER_MULT = { 1: 1.0, 2: 2.1, 3: 4.0, 4: 7.2 };
-const SELL_RARITY_MULT = { common: 1.0, magic: 1.5, rare: 2.3, scanned: 2.6, set: 3.5, mythic: 5.0 };
+const SELL_RARITY_MULT = { common: 1.0, magic: 1.5, rare: 2.3, scanned: 2.6, set: 3.5, unique: 4.0, mythic: 5.0 };
 
 /**
  * Computes the gold sell value of a single unit of an item.
@@ -817,7 +817,7 @@ export function gambleGearItem({
     return { ok: false, reason: `Need ${cost}G to roll (have ${gold}G).`, gold, bag, item: null, cost };
   }
   const roll = rng && typeof rng.next === 'function' ? rng.next() : Math.random();
-  const rarity = roll < 0.45 ? 'magic' : roll < 0.80 ? 'rare' : roll < 0.95 ? 'set' : 'mythic';
+  const rarity = roll < 0.42 ? 'magic' : roll < 0.72 ? 'rare' : roll < 0.86 ? 'unique' : roll < 0.95 ? 'set' : 'mythic';
   const item = generateRandomDrop(level, classId, rarity, [], zoneMapIndex ?? zoneTier * 2);
   const nextBag = [item, ...(Array.isArray(bag) ? bag : [])];
   return { ok: true, gold: gold - cost, bag: nextBag, item, cost };
@@ -882,6 +882,10 @@ export function reforgeGearItem({
     upgradeLevel: target.upgradeLevel || 0,
     durability: target.durability ?? null,
     mythicEffect: target.mythicEffect || null,
+    uniqueEffect: target.uniqueEffect || null,
+    artKey: target.artKey || null,
+    flavorText: target.flavorText || null,
+    allowedClasses: target.allowedClasses || null,
     setId: target.setId || null,
     classId,
   });

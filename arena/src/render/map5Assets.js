@@ -8,6 +8,7 @@
  * cropping, hit-flash silhouette baking, and seamless 256x256 ABGR ground sampling.
  */
 
+import { bumpAssetVersion } from './assetVersion.js';
 import cavernGroundUrl from '../../assets/sprites/map5/cavern_ground_tile.jpg';
 import cavernJaggedCragUrl from '../../assets/sprites/map5/cavern_jagged_crag.jpg';
 import cavernAshPillarUrl from '../../assets/sprites/map5/cavern_ash_pillar.jpg';
@@ -199,6 +200,7 @@ function loadCavernGround() {
     copy.set(src32);
     groundState.pixels = copy;
     groundState.loaded = true;
+    bumpAssetVersion('ground');
     for (const cb of groundReadyListeners) {
       try {
         cb();
@@ -252,6 +254,7 @@ export function getMap5Sprite(key) {
       if (processed) {
         entry.processed = processed;
         entry.loaded = true;
+        bumpAssetVersion('prop');
       }
     };
     img.src = spec.url;

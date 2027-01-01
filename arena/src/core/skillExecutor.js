@@ -202,6 +202,7 @@ export function executeSkillPrimitive(prim, dir, eff, slotIndex = -1) {
     const hits = [];
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
+      if (!e || e.hp <= 0) continue;
       const enemyR = getEnemyHitRadius(e);
       const dx = e.x - p.x;
       const dy = e.y - p.y;
@@ -446,8 +447,39 @@ export function executeSkillPrimitive(prim, dir, eff, slotIndex = -1) {
     }
     const spread = prim.spread || 0;
     const isArrow = prim.icon === 'arrow';
-    const arrowStyle = isArrow ? resolveArrowStyleForEquipment(this.equipment) : null;
-    if (prim.vfxStyle === 'bow_fan') {
+    const isGoldRifle = isArrow && this.equipment?.MainHand?.artKey === 'wpn_u_goldrifle';
+    const arrowStyle = isArrow && !isGoldRifle ? resolveArrowStyleForEquipment(this.equipment) : null;
+    if (isGoldRifle) {
+      // Blazing muzzle flash at barrel tip + ejected spinning brass shell casing!
+      const mzX = p.x + Math.cos(baseAngle) * 0.78;
+      const mzY = p.y + Math.sin(baseAngle) * 0.78;
+      const sparkCount = prim.isSnipe ? 10 : prim.vfxStyle === 'bow_fan' ? 8 : 4;
+      for (let k = 0; k < sparkCount; k++) {
+        const sa = baseAngle + (Math.random() - 0.5) * 0.52;
+        this.particles.push({
+          x: mzX,
+          y: mzY,
+          z: 2.5 + (Math.random() - 0.5) * 0.25,
+          vx: Math.cos(sa) * (4.0 + Math.random() * 4.2),
+          vy: Math.sin(sa) * (4.0 + Math.random() * 4.2),
+          vz: (Math.random() - 0.5) * 0.9,
+          color: k === 0 ? '#ffffff' : k % 2 === 0 ? '#fde047' : '#f97316',
+          life: 0.11 + Math.random() * 0.06,
+        });
+      }
+      // Eject brass shell casing up and sideways from the breech!
+      const ejectA = baseAngle - Math.PI * 0.62 + (Math.random() - 0.5) * 0.35;
+      this.particles.push({
+        x: p.x + Math.cos(baseAngle) * 0.22,
+        y: p.y + Math.sin(baseAngle) * 0.22,
+        z: 2.45,
+        vx: Math.cos(ejectA) * (1.8 + Math.random() * 1.1),
+        vy: Math.sin(ejectA) * (1.8 + Math.random() * 1.1),
+        vz: 2.8 + Math.random() * 1.0,
+        color: '#facc15',
+        life: 0.34,
+      });
+    } else if (prim.vfxStyle === 'bow_fan') {
       this._spawnRing(p.x + Math.cos(baseAngle) * 0.55, p.y + Math.sin(baseAngle) * 0.55, 1.35, '#4ade80', 0.22);
       this.slashes.push({
         x: p.x + Math.cos(baseAngle) * 0.55,
@@ -510,22 +542,29 @@ export function executeSkillPrimitive(prim, dir, eff, slotIndex = -1) {
         });
       }
     }
-    const iconName = prim.icon || 'bolt';
-    const launchLead = isArrow
-      ? 0.64
-      : (iconName === 'axe' || iconName === 'axe_rending' || iconName === 'dagger' || iconName === 'dagger_venom' || iconName === 'avenging_shield')
-        ? 0.54
-        : 0.58;
-    const launchZPx = isArrow
-      ? 50
-      : (iconName === 'axe' || iconName === 'axe_rending' || iconName === 'dagger' || iconName === 'dagger_venom' || iconName === 'avenging_shield')
-        ? 48
-        : 50;
+    const iconName = isGoldRifle ? 'bullet_gold' : (prim.icon || 'bolt');
+    const launchLead = isGoldRifle
+      ? 0.78
+      : isArrow
+        ? 0.64
+        : (iconName === 'axe' || iconName === 'axe_rending' || iconName === 'dagger' || iconName === 'dagger_venom' || iconName === 'avenging_shield')
+          ? 0.54
+          : 0.58;
+    const launchZPx = isGoldRifle
+      ? 48
+      : isArrow
+        ? 50
+        : (iconName === 'axe' || iconName === 'axe_rending' || iconName === 'dagger' || iconName === 'dagger_venom' || iconName === 'avenging_shield')
+          ? 48
+          : 50;
+    const projSpeed = isGoldRifle
+      ? Math.max(25.0, (prim.speed || 13.4) * 1.75)
+      : prim.speed;
     for (let i = 0; i < count; i++) {
       const frac = count === 1 ? 0 : i / (count - 1) - 0.5;
       const a = spread >= Math.PI * 1.9 ? (i / count) * Math.PI * 2 : baseAngle + frac * spread;
-      const vx = Math.cos(a) * prim.speed;
-      const vy = Math.sin(a) * prim.speed;
+      const vx = Math.cos(a) * projSpeed;
+      const vy = Math.sin(a) * projSpeed;
       const markProc =
         prim.markCenter && Math.abs(frac) <= 0.26
           ? { type: 'marked', chance: 1.0, duration: 5.5, label: 'MARKED' }
@@ -556,8 +595,8 @@ export function executeSkillPrimitive(prim, dir, eff, slotIndex = -1) {
         ),
         icon: iconName,
         arrowSpriteKey: arrowStyle ? arrowStyle.key : null,
-        color: prim.isSnipe ? '#fde047' : (arrowStyle ? arrowStyle.color : (prim.color || '#4cc2ff')),
-        trailColor: prim.isSnipe ? '#4ade80' : (arrowStyle ? arrowStyle.trailColor : (prim.trailColor || prim.color)),
+        color: isGoldRifle ? '#fde047' : prim.isSnipe ? '#fde047' : (arrowStyle ? arrowStyle.color : (prim.color || '#4cc2ff')),
+        trailColor: isGoldRifle ? '#f59e0b' : prim.isSnipe ? '#4ade80' : (arrowStyle ? arrowStyle.trailColor : (prim.trailColor || prim.color)),
         proc: markProc || prim.proc || null,
         pullToCaster: prim.pullToCaster || 0,
         pierce: Boolean(prim.pierce) || (isBoneSpear && (smVol.boneSpearPierceAdd || 0) > 0),
@@ -1306,6 +1345,7 @@ export function executeSkillPrimitive(prim, dir, eff, slotIndex = -1) {
       }
       for (let i = this.enemies.length - 1; i >= 0; i--) {
         const e = this.enemies[i];
+        if (!e || e.hp <= 0) continue;
         const dx = e.x - p.x;
         const dy = e.y - p.y;
         const dist = Math.hypot(dx, dy) || 0.01;
@@ -1460,6 +1500,7 @@ export function executeSkillPrimitive(prim, dir, eff, slotIndex = -1) {
       const pulseDmg = Math.round(baseAtk * prim.pulseDmgMult + (eff.int || 0) * (prim.pulseIntScale || 0));
       for (let i = this.enemies.length - 1; i >= 0; i--) {
         const e = this.enemies[i];
+        if (!e || e.hp <= 0) continue;
         const dx = e.x - p.x;
         const dy = e.y - p.y;
         const dist = Math.hypot(dx, dy) || 0.01;
@@ -1588,6 +1629,7 @@ export function executeSkillPrimitive(prim, dir, eff, slotIndex = -1) {
       const slamDmg = Math.round((baseAtk * (empowered ? 1.35 : 0.75)) + (eff.int || 0) * (empowered ? 0.85 : 0.45));
       for (let i = this.enemies.length - 1; i >= 0; i--) {
         const e = this.enemies[i];
+        if (!e || e.hp <= 0) continue;
         const dx = e.x - col.x;
         const dy = e.y - col.y;
         const d = Math.hypot(dx, dy) || 0.01;
@@ -1749,6 +1791,7 @@ export function executeSkillPrimitive(prim, dir, eff, slotIndex = -1) {
         const detDmg = Math.round(baseAtk * prim.dmgMult + (eff.def || 0) * (prim.defScale || 0));
         for (let i = this.enemies.length - 1; i >= 0; i--) {
           const e = this.enemies[i];
+          if (!e || e.hp <= 0) continue;
           const dx = e.x - cx;
           const dy = e.y - cy;
           const dist = Math.hypot(dx, dy) || 0.01;
@@ -1906,6 +1949,7 @@ export function executeSkillPrimitive(prim, dir, eff, slotIndex = -1) {
     const basePackDmg = Math.round(baseAtk * (prim.dmgMult || 2.05));
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
+      if (!e || e.hp <= 0) continue;
       const edx = e.x - tx;
       const edy = e.y - ty;
       const dist = Math.hypot(edx, edy) || 0.01;
@@ -2000,6 +2044,7 @@ export function executeSkillPrimitive(prim, dir, eff, slotIndex = -1) {
     let totalDealt = 0;
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
+      if (!e || e.hp <= 0) continue;
       const edx = e.x - tx;
       const edy = e.y - ty;
       const dist = Math.hypot(edx, edy) || 0.01;
@@ -2116,6 +2161,7 @@ export function executeSkillPrimitive(prim, dir, eff, slotIndex = -1) {
     let totalDealt = 0;
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
+      if (!e || e.hp <= 0) continue;
       const edx = e.x - tx;
       const edy = e.y - ty;
       const dist = Math.hypot(edx, edy) || 0.01;
@@ -2201,6 +2247,7 @@ export function executeSkillPrimitive(prim, dir, eff, slotIndex = -1) {
 
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
+      if (!e || e.hp <= 0) continue;
       const dx = e.x - p.x;
       const dy = e.y - p.y;
       const dist = Math.hypot(dx, dy) || 0.01;
@@ -2279,6 +2326,7 @@ export function executeSkillPrimitive(prim, dir, eff, slotIndex = -1) {
     let bestFocusD = Infinity;
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
+      if (!e || e.hp <= 0) continue;
       const edx = e.x - tx;
       const edy = e.y - ty;
       const ed = Math.hypot(edx, edy) || 0.01;
@@ -2400,6 +2448,7 @@ export function executeSkillPrimitive(prim, dir, eff, slotIndex = -1) {
     );
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
+      if (!e || e.hp <= 0) continue;
       const edx = e.x - tx;
       const edy = e.y - ty;
       const dist = Math.hypot(edx, edy) || 0.01;

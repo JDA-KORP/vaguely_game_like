@@ -49,7 +49,7 @@ import {
 
 export { CHUNK_SIZE, STRUCTURE_KINDS, isStructureKind, drawCompositeStructure };
 
-export const MAX_CHUNK_GROUND_CACHE = 20;
+export const MAX_CHUNK_GROUND_CACHE = 96;
 const groundCache = new Map();
 
 function invalidateMeadowGroundCache() {
@@ -2065,7 +2065,7 @@ function filterChunkWindingPaths(windingPaths, minX, maxX, minY, maxY) {
   return filtered.length > 0 ? filtered : null;
 }
 
-export function getBakedChunkGround(zone, cx, cy, tileW = TILE_W, tileH = TILE_H) {
+export function getBakedChunkGround(zone, cx, cy, tileW = TILE_W, tileH = TILE_H, opts = null) {
   const halfW = zone?.halfW ?? (zone?.arenaSize ? zone.arenaSize / 2 : 48);
   const halfH = zone?.halfH ?? (zone?.arenaSize ? zone.arenaSize / 2 : 48);
   const zoneId = zone?.id || 'prontera_hub';
@@ -2075,17 +2075,21 @@ export function getBakedChunkGround(zone, cx, cy, tileW = TILE_W, tileH = TILE_H
   const pMood = zone?.primaryMood || '';
   const sMood = zone?.secondaryMood || '';
   const wpCount = zone?.windingPaths?.length ?? 0;
+  const step = opts?.step === 4 ? 4 : 2;
   const caveTag = zone?.caveLayout ? `:cave:${zone?.caveTheme || zone?.mood || 'meadow'}` : '';
   const terrainTag = !zone?.caveLayout && zone?.terrainLayout
-    ? `:terr:${zone.terrainLayout.archetype || ''}:${zone.terrainTheme || zone.terrainLayout.theme || mood || ''}`
+    ? `:terr:${zone.terrainLayout.archetype || ''}:${zone.terrainTheme || zone.terrainLayout.theme || zone?.mood || ''}`
     : '';
-  const cacheKey = `${zoneId}:${seedNum}:${cx},${cy}:${halfW}:${halfH}:${tileW}:${tileH}:${szKey}:${pMood}:${sMood}:wp:${wpCount}${caveTag}${terrainTag}`;
+  const cacheKey = `${zoneId}:${seedNum}:${cx},${cy}:${halfW}:${halfH}:${tileW}:${tileH}:${szKey}:${pMood}:${sMood}:wp:${wpCount}${caveTag}${terrainTag}:s${step}`;
 
   if (groundCache.has(cacheKey)) {
     const cached = groundCache.get(cacheKey);
     groundCache.delete(cacheKey);
     groundCache.set(cacheKey, cached);
     return cached;
+  }
+  if (opts?.cacheOnly) {
+    return null;
   }
 
   const pad = 8;
@@ -2150,15 +2154,26 @@ export function getBakedChunkGround(zone, cx, cy, tileW = TILE_W, tileH = TILE_H
 
     const imgData = ctx.createImageData(width, height);
     const buf32 = new Uint32Array(imgData.data.buffer);
-    const STEP = 2; // 2x2 chunky pixel-art texels
+    const STEP = step; // 2x2 crisp pixel-art texels (4x4 in Performance Mode)
+    const invHalfTW = 1 / halfTW;
+    const invHalfTH = 1 / halfTH;
 
     for (let py = 0; py < height - 1; py += STEP) {
       const dy = py + 0.5 - originY;
+      // Analytical isometric diamond clipping: skip ~50% empty corner pixels
+      const remH = CHUNK_SIZE - Math.abs(dy) * invHalfTH;
+      if (remH < -0.15) continue;
+      const maxAbsDx = Math.max(0, remH * halfTW + STEP + 2);
+      let pxStart = Math.max(0, Math.floor((originX - maxAbsDx) / STEP) * STEP);
+      const pxEnd = Math.min(width - 1, Math.ceil(originX + maxAbsDx));
       const by = (py >> 1) & 3;
-      for (let px = 0; px < width - 1; px += STEP) {
+      const dyTerm = dy * invHalfTH;
+
+      for (let px = pxStart; px < pxEnd; px += STEP) {
         const dx = px + 0.5 - originX;
-        const wx = centerWx + (dx / halfTW + dy / halfTH) * 0.5;
-        const wy = centerWy + (dy / halfTH - dx / halfTW) * 0.5;
+        const dxTerm = dx * invHalfTW;
+        const wx = centerWx + (dxTerm + dyTerm) * 0.5;
+        const wy = centerWy + (dyTerm - dxTerm) * 0.5;
 
         if (
           wx < chunkMinX || wx >= chunkMaxX ||
@@ -2211,12 +2226,23 @@ export function getBakedChunkGround(zone, cx, cy, tileW = TILE_W, tileH = TILE_H
                 chunkWindingPaths
               );
 
-        const row0 = py * width + px;
-        const row1 = row0 + width;
-        buf32[row0] = abgr;
-        buf32[row0 + 1] = abgr;
-        buf32[row1] = abgr;
-        buf32[row1 + 1] = abgr;
+        if (STEP === 2) {
+          const row0 = py * width + px;
+          const row1 = row0 + width;
+          buf32[row0] = abgr;
+          buf32[row0 + 1] = abgr;
+          buf32[row1] = abgr;
+          buf32[row1 + 1] = abgr;
+        } else {
+          const maxDy = Math.min(STEP, height - py);
+          const maxDx = Math.min(STEP, width - px);
+          for (let sy = 0; sy < maxDy; sy++) {
+            const rowBase = (py + sy) * width + px;
+            for (let sx = 0; sx < maxDx; sx++) {
+              buf32[rowBase + sx] = abgr;
+            }
+          }
+        }
       }
     }
 

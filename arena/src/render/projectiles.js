@@ -21,6 +21,59 @@ export function renderProjectiles(ctx, projectiles, worldToScreen, time) {
     ctx.fillStyle = 'rgba(0, 0, 0, 0.30)';
     ctx.fillRect(Math.round(sc.x) - 5, Math.round(sc.y) - 1, 10, 3);
 
+    // High-velocity 24K gilded assault rifle ballistic tracer + golden bullet slug
+    if (pr.icon === 'bullet_gold') {
+      const len = pr.isSnipe ? 52 : 34;
+      const tailX = pr.trail && pr.trail.length > 1
+        ? worldToScreen(pr.trail[0].x, pr.trail[0].y).x
+        : sc.x - Math.cos(ang) * len;
+      const tailY = pr.trail && pr.trail.length > 1
+        ? worldToScreen(pr.trail[0].x, pr.trail[0].y).y - zOff
+        : sc.y - zOff - Math.sin(ang) * len;
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.45;
+      ctx.strokeStyle = '#f59e0b';
+      ctx.lineWidth = pr.isSnipe ? 8 : 5;
+      ctx.beginPath();
+      ctx.moveTo(tailX, tailY);
+      ctx.lineTo(sc.x, sc.y - zOff);
+      ctx.stroke();
+      ctx.globalAlpha = 0.92;
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = pr.isSnipe ? 3.5 : 2.2;
+      ctx.beginPath();
+      ctx.moveTo((tailX + sc.x) * 0.5, (tailY + sc.y - zOff) * 0.5);
+      ctx.lineTo(sc.x, sc.y - zOff);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = pr.isSnipe ? 1.8 : 1.2;
+      ctx.beginPath();
+      ctx.moveTo(sc.x - Math.cos(ang) * 10, sc.y - zOff - Math.sin(ang) * 10);
+      ctx.lineTo(sc.x, sc.y - zOff);
+      ctx.stroke();
+      ctx.restore();
+
+      // Crisp 24K golden bullet slug at the nose
+      ctx.save();
+      ctx.translate(Math.round(sc.x), Math.round(sc.y - zOff));
+      ctx.rotate(ang);
+      const bw = pr.isSnipe ? 12 : 9;
+      const bh = pr.isSnipe ? 4 : 3;
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(-Math.floor(bw / 2) - 1, -Math.floor(bh / 2) - 1, bw + 2, bh + 2);
+      ctx.fillStyle = '#eab308';
+      ctx.fillRect(-Math.floor(bw / 2), -Math.floor(bh / 2), bw, bh);
+      ctx.fillStyle = '#fef9c3';
+      ctx.fillRect(0, -Math.floor(bh / 2), Math.ceil(bw / 2), Math.max(1, bh - 1));
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(Math.floor(bw / 2) - 1, -1, 2, 2);
+      ctx.restore();
+      continue;
+    }
+
     // Tapered directional pixel motion trail (sleek line for arrows, glowing ribbon for spells)
     if (pr.trail && pr.trail.length > 1) {
       ctx.save();

@@ -24,6 +24,7 @@ import {
 import { drawCompositeNpc } from './render/npcs.js';
 import { drawFloorLootDrop } from './render/items.js';
 import { worldRendererMethods } from './render/worldRenderer.js';
+import { PixiArenaRenderer } from './render/pixiRenderer.js';
 import { MinimapRenderer } from './render/minimap.js';
 import { CoopSession } from './net/coopSession.js';
 import {
@@ -113,10 +114,12 @@ import {
 } from './core/worldTerrainLayout.js';
 import { resolveMirroredArrival } from './core/transitions.js';
 import {
+  HERO_SKILL_STANCES,
   initHeroAnimState,
   startHeroActionMotion,
   tickHeroAnimState,
-  resolveHeroFacing,
+  applyHeroFacing,
+  resolveWeaponMotionOverride,
 } from './core/heroAnim.js';
 import {
   renderProjectiles,
@@ -224,7 +227,12 @@ const MAX_SLASHES = 36;
 export class ArenaEngine {
   constructor(canvas, callbacks) {
     this.canvas = canvas;
-    this.ctx = canvas.getContext('2d', { alpha: false });
+    // Do NOT call getContext('2d') eagerly so PixiJS WebGL can acquire the canvas context cleanly.
+    this.ctx = null;
+    this.pixiRenderer = null;
+    this.usePixi = false;
+    this._viewW = Math.max(320, Math.floor(canvas?.clientWidth || canvas?.width || 800));
+    this._viewH = Math.max(240, Math.floor(canvas?.clientHeight || canvas?.height || 600));
     this.callbacks = callbacks;
     this._hudDirty = false;
     this._lastHudFlushTs = 0;
@@ -255,6 +263,9 @@ export class ArenaEngine {
     // Input & Intent state
     this.keys = new Set();
     this.mouseScreen = { x: 0, y: 0, active: false };
+    this.mouseLockEnabled = false;
+    this.mouseLocked = false;
+    this._mouseLockErrorBannerPending = false;
     this.mouseDown = false;
     this.rightMouseDown = false;
     this.moveTarget = null;
@@ -360,6 +371,13 @@ export class ArenaEngine {
     this.chunkManager = null;
     this._lastChunkKey = null;
     this._allZoneDens = null;
+    this.performanceMode = false;
+    this.renderScale = 1;
+    this._frameShakeX = 0;
+    this._frameShakeY = 0;
+    this._caveVignetteCache = new Map();
+    this._obsGridCache = null;
+    this._obsQueryStamp = 0;
     this.spawnPoints = [];
     this.secretZones = [];
     this.edgeExits = [];
@@ -391,6 +409,35 @@ export class ArenaEngine {
     };
 
     this._bindEvents();
+    this._initRenderer();
+  }
+
+  _initRenderer() {
+    if (!this.canvas || typeof document === 'undefined') return;
+    const scale = this.performanceMode ? 0.75 : 1;
+    this.renderScale = scale;
+    const physW = Math.max(240, Math.floor(this._viewW * scale));
+    const physH = Math.max(240, Math.floor(this._viewH * scale));
+    this.pixiRenderer = new PixiArenaRenderer(this);
+    this.pixiRenderer.init(this.canvas, physW, physH, scale).then((ok) => {
+      if (ok && this.pixiRenderer?.ready) {
+        this.usePixi = true;
+        const curScale = this.performanceMode ? 0.75 : 1;
+        this.renderScale = curScale;
+        this.pixiRenderer.resize(
+          Math.max(240, Math.floor(this._viewW * curScale)),
+          Math.max(240, Math.floor(this._viewH * curScale)),
+          curScale
+        );
+      } else {
+        this.usePixi = false;
+        this.ctx = this.canvas.getContext('2d', { alpha: false });
+        const curScale = this.performanceMode ? 0.75 : 1;
+        this.renderScale = curScale;
+        this.canvas.width = Math.max(240, Math.floor(this._viewW * curScale));
+        this.canvas.height = Math.max(240, Math.floor(this._viewH * curScale));
+      }
+    });
   }
 
   init({ enemyDefs, partnerDef, itemDefs, initialZoneId = DEFAULT_ZONE_ID }) {
@@ -819,7 +866,110 @@ export class ArenaEngine {
       this.keys.clear();
       this.mouseDown = false;
       this.rightMouseDown = false;
+      this.releaseMouseLock();
     }
+  }
+
+  isMouseLocked() {
+    return Boolean(
+      typeof document !== 'undefined' &&
+      this.canvas &&
+      document.pointerLockElement === this.canvas
+    );
+  }
+
+  setMouseLockEnabled(enabled, { engageNow = false } = {}) {
+    this.mouseLockEnabled = Boolean(enabled);
+    if (!this.mouseLockEnabled) {
+      this.releaseMouseLock();
+      this.callbacks.onMouseLockChange?.({
+        enabled: false,
+        locked: false,
+      });
+      return;
+    }
+    this.callbacks.onMouseLockChange?.({
+      enabled: true,
+      locked: this.isMouseLocked(),
+    });
+    if (engageNow && !this.paused && !this.modalOpen && !this.gameOver) {
+      this.requestMouseLock({ silent: false });
+    }
+  }
+
+  requestMouseLock({ silent = false } = {}) {
+    if (!this.canvas || typeof document === 'undefined') return false;
+    if (typeof this.canvas.requestPointerLock !== 'function') {
+      if (!silent) {
+        this.callbacks.onBanner?.('MOUSE LOCK UNAVAILABLE IN THIS BROWSER');
+      }
+      return false;
+    }
+    if (this.isMouseLocked()) return true;
+    this._mouseLockErrorBannerPending = !silent;
+    try {
+      const maybePromise = this.canvas.requestPointerLock();
+      if (maybePromise && typeof maybePromise.catch === 'function') {
+        maybePromise.catch(() => {
+          if (this._mouseLockErrorBannerPending) {
+            this._mouseLockErrorBannerPending = false;
+            this.callbacks.onBanner?.('CLICK THE ARENA TO LOCK MOUSE');
+          }
+        });
+      }
+      return true;
+    } catch {
+      if (!silent) {
+        this.callbacks.onBanner?.('CLICK THE ARENA TO LOCK MOUSE');
+      }
+      return false;
+    }
+  }
+
+  releaseMouseLock() {
+    if (typeof document === 'undefined') return;
+    if (document.pointerLockElement && typeof document.exitPointerLock === 'function') {
+      try {
+        document.exitPointerLock();
+      } catch {
+        /* ignore exitPointerLock error */
+      }
+    }
+  }
+
+  _syncVirtualCursorState() {
+    const locked = this.isMouseLocked();
+    this.mouseLocked = locked;
+    if (!locked || !this.canvas) {
+      this.callbacks.onVirtualCursor?.({ visible: false, x: 0, y: 0, state: 'default' });
+      return;
+    }
+    const rect = this.canvas.getBoundingClientRect();
+    const viewW = Math.max(1, this.getViewWidth());
+    const viewH = Math.max(1, this.getViewHeight());
+    if (!this.mouseScreen.active) {
+      this.mouseScreen.x = viewW * 0.5;
+      this.mouseScreen.y = viewH * 0.5;
+      this.mouseScreen.active = true;
+    } else {
+      this.mouseScreen.x = Math.max(2, Math.min(viewW - 2, this.mouseScreen.x));
+      this.mouseScreen.y = Math.max(2, Math.min(viewH - 2, this.mouseScreen.y));
+    }
+    const cssX = (this.mouseScreen.x / viewW) * rect.width;
+    const cssY = (this.mouseScreen.y / viewH) * rect.height;
+    this.lastClientPos.x = rect.left + cssX;
+    this.lastClientPos.y = rect.top + cssY;
+    const state = this.hoveredNpc || this.hoveredDrop
+      ? 'interact'
+      : this.hoveredEnemy
+        ? 'enemy'
+        : 'default';
+    this.callbacks.onVirtualCursor?.({
+      visible: true,
+      x: cssX,
+      y: cssY,
+      state,
+    });
   }
 
   _syncPlayerResourceFields() {
@@ -860,6 +1010,7 @@ export class ArenaEngine {
       }
       this.canvas.style.cursor = 'crosshair';
       this.callbacks.onHoverDrop?.(null);
+      this._syncVirtualCursorState();
       return;
     }
     if (this.mouseScreen.active) {
@@ -867,6 +1018,7 @@ export class ArenaEngine {
       this.hoveredDrop = hitDrop;
       this.canvas.style.cursor = hitDrop ? 'pointer' : 'crosshair';
       this.callbacks.onHoverDrop?.(hitDrop, this.lastClientPos.x, this.lastClientPos.y);
+      this._syncVirtualCursorState();
     }
   }
 
@@ -1520,11 +1672,7 @@ export class ArenaEngine {
       this.player.vy = 0;
       this.player.dashTimer = 0;
       if (spawnOverride && typeof spawnOverride.facingX === 'number' && typeof spawnOverride.facingY === 'number') {
-        this.player.facingX = spawnOverride.facingX;
-        this.player.facingY = spawnOverride.facingY;
-        const facing = resolveHeroFacing(this.player.facingX, this.player.facingY);
-        this.player.flip = facing.flip;
-        this.player.facingDir = facing.dir;
+        applyHeroFacing(this.player, spawnOverride.facingX, spawnOverride.facingY);
       }
       this.cam.x = safe.x;
       this.cam.y = safe.y;
@@ -1863,11 +2011,7 @@ export class ArenaEngine {
     this.player.vx = 0;
     this.player.vy = 0;
     this.player.dashTimer = 0;
-    this.player.facingX = 0;
-    this.player.facingY = -1;
-    const facing = resolveHeroFacing(0, -1);
-    this.player.flip = facing.flip;
-    this.player.facingDir = facing.dir;
+    applyHeroFacing(this.player, 1, 0);
     this.cam.x = safe.x;
     this.cam.y = safe.y;
     this._inSafeZone = false;
@@ -2155,6 +2299,9 @@ export class ArenaEngine {
 
   setPaused(p) {
     this.paused = p;
+    if (this.paused) {
+      this.releaseMouseLock();
+    }
   }
 
   hostCoop(roomCode = 'COOP1', { wsUrl = '' } = {}) {
@@ -2469,6 +2616,7 @@ export class ArenaEngine {
   _refreshEquipmentCaches() {
     this._cachedSetBonuses = collectEquipmentSetBonuses(this.equipment, this.classId);
     this._cachedMythicHooks = collectEquipmentMythicHooks(this.equipment);
+    this._weaponHitCounters = {};
     if (this.player) this.player.immunities = this._cachedMythicHooks.immunities;
   }
 
@@ -2740,11 +2888,7 @@ export class ArenaEngine {
     const eff = this._getEffectivePlayerStats();
     p.attackCd = Math.max(MIN_ATTACK_COOLDOWN_SEC, cls.primary.cooldown / eff.atkSpeedMult);
     const dir = this._getAimDirection();
-    p.facingX = dir.x;
-    p.facingY = dir.y;
-    const facing = resolveHeroFacing(dir.x, dir.y);
-    p.flip = facing.flip;
-    p.facingDir = facing.dir;
+    applyHeroFacing(p, dir.x, dir.y);
 
     const primRule = getSkillResourceRule(cls.primary.id) || cls.primary;
     applySkillResource(p.resourceState, primRule, {
@@ -2766,17 +2910,39 @@ export class ArenaEngine {
     if (this.paused || this.gameOver || p.attackCd > 0 || !def) return;
 
     const eff = this._getEffectivePlayerStats();
-    p.attackCd = Math.max(MIN_ATTACK_COOLDOWN_SEC, def.cooldown / eff.atkSpeedMult);
+    const isGoldRifle = this.classId === 'ranger' && this.equipment?.MainHand?.artKey === 'wpn_u_goldrifle';
+    p.attackCd = isGoldRifle
+      ? Math.max(0.085, 0.16 / eff.atkSpeedMult)
+      : Math.max(MIN_ATTACK_COOLDOWN_SEC, def.cooldown / eff.atkSpeedMult);
     const dir = this._getAimDirection();
-    p.facingX = dir.x;
-    p.facingY = dir.y;
-    const facing = resolveHeroFacing(dir.x, dir.y);
-    p.flip = facing.flip;
-    p.facingDir = facing.dir;
+    applyHeroFacing(p, dir.x, dir.y);
 
-    this._applyCasterMotion(def.motion, dir, { ...def, atkSpeedMult: eff.atkSpeedMult });
-    for (const prim of def.primitives) {
-      this._executePrimitive(prim, dir, eff);
+    const atkMotion = resolveWeaponMotionOverride(this.equipment?.MainHand, 'basic', def.motion);
+    if (isGoldRifle) {
+      // Snappy automatic rifle shoulder-aim recoil kick + tight full-auto dispersion
+      this._applyCasterMotion(atkMotion, dir, { ...def, cooldown: 0.16, atkSpeedMult: Math.max(1.35, eff.atkSpeedMult * 1.4) });
+      const jitter = (Math.random() - 0.5) * 0.11;
+      const aimA = Math.atan2(dir.y, dir.x) + jitter;
+      const rifleDir = { x: Math.cos(aimA), y: Math.sin(aimA) };
+      for (const prim of def.primitives) {
+        this._executePrimitive(
+          {
+            ...prim,
+            speed: 26.5,
+            dmgMult: 0.48,
+            life: 0.72,
+            isRifleAuto: true,
+          },
+          rifleDir,
+          eff
+        );
+      }
+      this.cam.shake = Math.max(this.cam.shake, 1.15);
+    } else {
+      this._applyCasterMotion(atkMotion, dir, { ...def, atkSpeedMult: eff.atkSpeedMult });
+      for (const prim of def.primitives) {
+        this._executePrimitive(prim, dir, eff);
+      }
     }
     this._applyDurabilityWear('attack');
   }
@@ -2806,11 +2972,7 @@ export class ArenaEngine {
           dir = { x: dx / d, y: dy / d };
         }
       }
-      p.facingX = dir.x;
-      p.facingY = dir.y;
-      const dashFacing = resolveHeroFacing(dir.x, dir.y);
-      p.flip = dashFacing.flip;
-      p.facingDir = dashFacing.dir;
+      applyHeroFacing(p, dir.x, dir.y);
     }
 
     if (dash.motion === 'blink_teleport') {
@@ -2908,17 +3070,14 @@ export class ArenaEngine {
       +(skill.cooldown * rankMod.cooldownMult * cdrScale).toFixed(2)
     );
     const dir = this._getAimDirection();
-    p.facingX = dir.x;
-    p.facingY = dir.y;
-    const skillFacing = resolveHeroFacing(dir.x, dir.y);
-    p.flip = skillFacing.flip;
-    p.facingDir = skillFacing.dir;
+    applyHeroFacing(p, dir.x, dir.y);
 
     if (resOutcome.momentumSpent > 0) {
       eff.atk = Math.round(eff.atk * resOutcome.atkMult);
       eff.int = Math.round((eff.int || 0) * resOutcome.atkMult);
     }
-    this._applyCasterMotion(skill.motion, dir, { ...skill, atkSpeedMult: eff.atkSpeedMult });
+    const skillMotion = resolveWeaponMotionOverride(this.equipment?.MainHand, 'skill', skill.motion);
+    this._applyCasterMotion(skillMotion, dir, { ...skill, atkSpeedMult: eff.atkSpeedMult });
 
     for (const prim of skill.primitives) {
       let pClone =
@@ -2951,20 +3110,7 @@ export class ArenaEngine {
 
   _applyCasterMotion(motion, dir, cfg = {}) {
     const p = this.player;
-    if (
-      motion === 'lunge_forward' ||
-      motion === 'spin_360' ||
-      motion === 'cast_raise' ||
-      motion === 'backstep' ||
-      motion === 'overhead_slam' ||
-      motion === 'shield_thrust' ||
-      motion === 'bow_draw' ||
-      motion === 'war_cry' ||
-      motion === 'channel_hover' ||
-      motion === 'ground_plant' ||
-      motion === 'flurry_cross' ||
-      motion === 'throw_cast'
-    ) {
+    if (HERO_SKILL_STANCES.includes(motion)) {
       if (motion === 'backstep') {
         p.vx -= dir.x * 5.0;
         p.vy -= dir.y * 5.0;
@@ -3003,11 +3149,7 @@ export class ArenaEngine {
           const d = Math.hypot(dx, dy) || 1;
           targetX = blinkTarget.x + (dx / d) * 0.95;
           targetY = blinkTarget.y + (dy / d) * 0.95;
-          p.facingX = -(dx / d);
-          p.facingY = -(dy / d);
-          const blinkFacing = resolveHeroFacing(p.facingX, p.facingY);
-          p.flip = blinkFacing.flip;
-          p.facingDir = blinkFacing.dir;
+          applyHeroFacing(p, -(dx / d), -(dy / d));
         }
         startHeroActionMotion(p, 'flurry_cross', { x: p.facingX, y: p.facingY }, { atkSpeedMult: cfg?.atkSpeedMult || 1 });
       }
@@ -3234,6 +3376,7 @@ export class ArenaEngine {
 
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
+      if (!e || e.hp <= 0) continue;
       const dx = e.x - cx;
       const dy = e.y - cy;
       const dist = Math.hypot(dx, dy) || 0.01;
@@ -3281,7 +3424,11 @@ export class ArenaEngine {
     this._updateEnemies(dt);
     this._updateFoliageRustle(dt);
     if (this.mouseScreen.active) {
+      const prevHovered = this.hoveredEnemy;
       this.hoveredEnemy = this.hoveredNpc ? null : this._hitTestEnemy(this.mouseScreen.x, this.mouseScreen.y);
+      if (this.mouseLocked && Boolean(prevHovered) !== Boolean(this.hoveredEnemy)) {
+        this._syncVirtualCursorState();
+      }
     } else {
       this.hoveredEnemy = null;
     }
@@ -3593,6 +3740,7 @@ export class ArenaEngine {
         p.orbitBuff.hitTick = 0.45 / Math.max(0.5, p.orbitBuff.speedMult || 1);
         for (let i = this.enemies.length - 1; i >= 0; i--) {
           const e = this.enemies[i];
+          if (!e || e.hp <= 0) continue;
           const dx = e.x - p.x;
           const dy = e.y - p.y;
           const dist = Math.hypot(dx, dy) || 0.01;
@@ -3659,9 +3807,7 @@ export class ArenaEngine {
           const step = this._resolveObstacles(target.x - (dx / d) * standOff, target.y - (dy / d) * standOff, 0.35);
           p.x = step.x;
           p.y = step.y;
-          const msFacing = resolveHeroFacing(dx, dy);
-          p.flip = msFacing.flip;
-          p.facingDir = msFacing.dir;
+          applyHeroFacing(p, dx, dy);
           if (Math.hypot(p.x - prevX, p.y - prevY) > 0.35) {
             this.tethers.push({
               x1: prevX,
@@ -3756,6 +3902,7 @@ export class ArenaEngine {
         const hitRadius = p.dashBashRadius || 1.1;
         for (let i = this.enemies.length - 1; i >= 0; i--) {
           const e = this.enemies[i];
+          if (!e || e.hp <= 0) continue;
           const seg = closestPointOnSegment(e.x, e.y, p.x, p.y, nx, ny);
           const effR = hitRadius + getEnemyHitRadius(e) * 0.65;
           if (!p.dashRamHit.has(e.id) && seg.distSq < effR * effR) {
@@ -3806,11 +3953,7 @@ export class ArenaEngine {
       if (move.len > 0.01) {
         nx += move.x * eff.speed * dt;
         ny += move.y * eff.speed * dt;
-        p.facingX = move.x;
-        p.facingY = move.y;
-        const moveFacing = resolveHeroFacing(move.x, move.y);
-        p.flip = moveFacing.flip;
-        p.facingDir = moveFacing.dir;
+        applyHeroFacing(p, move.x, move.y);
         p.walkPhase += dt * 13;
       } else {
         p.walkPhase = 0;
@@ -3844,6 +3987,7 @@ export class ArenaEngine {
         for (const aura of p.auras) {
           for (let i = this.enemies.length - 1; i >= 0; i--) {
             const e = this.enemies[i];
+            if (!e || e.hp <= 0) continue;
             if (Math.hypot(e.x - p.x, e.y - p.y) <= aura.radius) {
               const dmg = Math.max(2, Math.round(Math.max(eff.atk || 10, eff.int || 0) * 0.25));
               this._dealDamageToEnemy(e, dmg, 0, [{ type: aura.type === 'poison' ? 'poison' : 'chill', chance: 0.6 }], 0, 0, 0, false);
@@ -4137,8 +4281,8 @@ export class ArenaEngine {
             if (colElem) sk._elemIdx = ((sk._elemIdx || 0) + 1) % 3;
             const colElemMult = colElem ? (effMinionStats.skeletonElementalMult || 1.5) : 1.0;
             const cleaveR = 2.45;
-            for (let j = this.enemies.length - 1; j >= 0; j--) {
-              const e = this.enemies[j];
+            for (const e of [...this.enemies]) {
+              if (!e || e.hp <= 0) continue;
               const edx = e.x - sk.x;
               const edy = e.y - sk.y;
               const ed = Math.hypot(edx, edy) || 0.01;
@@ -4357,10 +4501,20 @@ export class ArenaEngine {
         this.gold = (this.gold || 0) + goldGain;
         const dropLevel = Math.max(1, p.level || 1, (this.currentZone?.ringIndex || 1) * 3);
         for (let i = 0; i < 2; i++) {
+          const denMapIdx = this.currentZone?.mapIndex ?? 1;
+          let denRar = 'rare';
+          if (i === 0) {
+            const dr = Math.random();
+            if (denMapIdx >= 5) {
+              denRar = dr < 0.35 ? 'mythic' : dr < 0.70 ? 'unique' : 'set';
+            } else {
+              denRar = dr < 0.45 ? 'unique' : 'set';
+            }
+          }
           const item = generateRandomDrop(
             dropLevel,
             this.classId,
-            i === 0 ? ((this.currentZone?.mapIndex ?? 1) >= 5 ? 'mythic' : 'set') : 'rare',
+            denRar,
             this.scannedTemplates,
             this.currentZone?.mapIndex ?? null
           );
@@ -4487,6 +4641,7 @@ export class ArenaEngine {
 
     for (let i = this.enemies.length - 1; i >= 0; i--) {
       const e = this.enemies[i];
+      if (!e) continue;
       e.attackCd = Math.max(0, e.attackCd - dt);
       e.hitFlash = Math.max(0, e.hitFlash - dt);
       e.lungeTimer = Math.max(0, e.lungeTimer - dt);
@@ -5438,6 +5593,7 @@ export class ArenaEngine {
         let triggered = false;
         for (let j = this.enemies.length - 1; j >= 0; j--) {
           const e = this.enemies[j];
+          if (!e || e.hp <= 0) continue;
           const ex = e.x - z.x;
           const ey = e.y - z.y;
           const maxR = z.radius + getEnemyHitRadius(e) * 0.78;
@@ -5588,7 +5744,7 @@ export class ArenaEngine {
         );
         this.player.x = safe.x;
         this.player.y = safe.y;
-        this.player.flip = (dx - dy) < 0;
+        applyHeroFacing(this.player, dx / dist, dy / dist);
         this.player.walkPhase += dt * 13;
       }
     }
@@ -5772,6 +5928,30 @@ export class ArenaEngine {
           }
         }
       }
+
+      // Unique & Mythic Weapon Traits: On-Hit, On-Crit, and Every-Nth-Hit
+      const wEffStats = effPlayer || this._getEffectivePlayerStats();
+      if (mHooks.onHitEffects && mHooks.onHitEffects.length > 0) {
+        for (const eff of mHooks.onHitEffects) {
+          this._triggerWeaponTraitEffect(eff, e, wEffStats, 'onHit');
+        }
+      }
+      if (isCrit && mHooks.onCritEffects && mHooks.onCritEffects.length > 0) {
+        for (const eff of mHooks.onCritEffects) {
+          this._triggerWeaponTraitEffect(eff, e, wEffStats, 'onCrit');
+        }
+      }
+      if (mHooks.everyNthHitEffects && mHooks.everyNthHitEffects.length > 0) {
+        if (!this._weaponHitCounters) this._weaponHitCounters = {};
+        for (const eff of mHooks.everyNthHitEffects) {
+          const cid = eff.effectId || eff.id || eff.kind || 'nth';
+          const nextCount = (this._weaponHitCounters[cid] || 0) + 1;
+          this._weaponHitCounters[cid] = nextCount;
+          if (eff.n > 0 && nextCount % eff.n === 0) {
+            this._triggerWeaponTraitEffect(eff, e, wEffStats, 'everyNth');
+          }
+        }
+      }
     }
 
     if (e.hp <= 0) {
@@ -5779,6 +5959,391 @@ export class ArenaEngine {
       if (idx !== -1) this._killEnemy(idx);
     }
     return { dmg, isCrit };
+  }
+
+  _resolveWeaponTraitPower(effStats, scaleStat = 'atk') {
+    const atk = effStats?.atk || this.player?.atk || 10;
+    const intel = effStats?.int || this.player?.int || 10;
+    if (scaleStat === 'int') return Math.max(8, intel);
+    if (scaleStat === 'hybrid') return Math.max(8, Math.round((atk + intel) * 0.65));
+    return Math.max(8, atk);
+  }
+
+  _triggerWeaponTraitEffect(eff, target, effStats, triggerKind) {
+    if (!eff || !target || !this.player) return;
+    const p = this.player;
+    const kind = eff.kind;
+    const color = eff.color || '#ff9f2e';
+    const power = this._resolveWeaponTraitPower(effStats, eff.scaleStat);
+    const baseDmg = Math.max(4, Math.round(power * (eff.powerMult || 1.0)));
+
+    // Always-applied secondary statuses before chance gate
+    if (eff.alwaysChill && target.hp > 0) {
+      applyStatus(target, 'chill', eff.slowDur || 2.8);
+    }
+    if (eff.alwaysBurn && target.hp > 0) {
+      applyStatus(target, 'burn', 3.0);
+    }
+
+    if (kind === 'chill') {
+      if (target.hp > 0 && Math.random() < (eff.chance ?? 1.0)) {
+        applyStatus(target, 'chill', eff.slowDur || 2.5);
+      }
+      return;
+    }
+    if (kind === 'always_bleed') {
+      if (target.hp > 0 && Math.random() < (eff.chance ?? 1.0)) {
+        applyStatus(target, 'bleed', 4.0);
+      }
+      return;
+    }
+
+    if (eff.chance != null && eff.chance < 1 && Math.random() >= eff.chance) {
+      return;
+    }
+
+    if (eff.shake) {
+      this.cam.shake = Math.max(this.cam.shake, eff.shake * 22);
+    }
+
+    if (kind === 'fish_splash') {
+      const r = eff.radius || 2.6;
+      this._spawnRing(target.x, target.y, r, color, 0.34);
+      this._spawnParticles(target.x, target.y, '#7dd3fc', 12);
+      if (eff.callout) this._addFloatText(target.x, target.y - 1.15, eff.callout, color);
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const foe = this.enemies[i];
+        if (!foe || foe.hp <= 0) continue;
+        const maxR = r + getEnemyHitRadius(foe);
+        if (Math.hypot(foe.x - target.x, foe.y - target.y) <= maxR) {
+          applyStatus(foe, 'chill', eff.slowDur || 3.0);
+          this._dealDamageToEnemy(foe, baseDmg, 0, [], 0, 0, 1.4, false);
+        }
+      }
+      return;
+    }
+
+    if (kind === 'pan_bong') {
+      if (target.hp > 0) {
+        applyStatus(target, 'stun', eff.stunDur || 1.0);
+      }
+      if (eff.healPct > 0) {
+        const heal = Math.max(2, Math.round(p.maxHp * eff.healPct));
+        p.hp = Math.min(p.maxHp, p.hp + heal);
+        this._addFloatText(p.x, p.y - 0.95, `+${heal} HP`, '#4ade80');
+      }
+      this._spawnRing(target.x, target.y, 1.5, color, 0.28);
+      this._spawnParticles(target.x, target.y, '#fde047', 10);
+      if (eff.callout) this._addFloatText(target.x, target.y - 1.2, eff.callout, color);
+      return;
+    }
+
+    if (kind === 'pebble_bounce' || kind === 'quack_chain') {
+      const bounces = eff.bounces || 2;
+      const radius = eff.radius || 4.6;
+      const visited = new Set([target.id]);
+      let fromX = target.x;
+      let fromY = target.y;
+      let hitAny = false;
+      for (let b = 0; b < bounces; b++) {
+        const next = this._findNearestEnemy(fromX, fromY, radius, visited);
+        if (!next || next.hp <= 0) break;
+        visited.add(next.id);
+        hitAny = true;
+        if (kind === 'quack_chain') {
+          this.lightnings.push({ x1: fromX, y1: fromY, x2: next.x, y2: next.y, life: 0.20, color });
+        } else {
+          this.tethers.push({ x1: fromX, y1: fromY, x2: next.x, y2: next.y, color, style: 'bolt', life: 0.18, maxLife: 0.18 });
+        }
+        if (eff.stunDur > 0) applyStatus(next, 'stun', eff.stunDur);
+        this._dealDamageToEnemy(next, baseDmg, 0, [], 0, 0, 1.2, false);
+        this._spawnParticles(next.x, next.y, color, 6);
+        fromX = next.x;
+        fromY = next.y;
+      }
+      if (!hitAny && target.hp > 0) {
+        if (eff.stunDur > 0) applyStatus(target, 'stun', eff.stunDur);
+        this._dealDamageToEnemy(target, Math.round(baseDmg * 0.75), 0, [], 0, 0, 1.0, false);
+      }
+      if (eff.callout) this._addFloatText(target.x, target.y - 1.15, eff.callout, color);
+      return;
+    }
+
+    if (kind === 'shadow_echo') {
+      if (target.hp <= 0) return;
+      const ang = Math.atan2(target.y - p.y, target.x - p.x);
+      this.slashes.push({
+        x: target.x,
+        y: target.y,
+        angle: ang + 0.35,
+        span: 2.2,
+        radius: 1.85,
+        slashStyle: 'shadow_cross',
+        flip: true,
+        color,
+        colorEnd: '#f5d0fe',
+        life: 0.24,
+        maxLife: 0.24,
+      });
+      this._spawnRing(target.x, target.y, 1.25, color, 0.22);
+      if (eff.status) applyStatus(target, eff.status, 4.0);
+      this._dealDamageToEnemy(target, baseDmg, 1.0, [], 0, 0, 1.0, false);
+      if (eff.callout) this._addFloatText(target.x, target.y - 1.2, eff.callout, color);
+      return;
+    }
+
+    if (kind === 'home_run') {
+      const dx = target.x - p.x;
+      const dy = target.y - p.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const nx = dx / dist;
+      const ny = dy / dist;
+      const kb = eff.knockback || 5.2;
+      if (target.hp > 0) {
+        target.vx += nx * kb * 2.1;
+        target.vy += ny * kb * 2.1;
+        applyStatus(target, 'stun', 0.45);
+      }
+      const sr = eff.splashRadius || 2.4;
+      this._spawnRing(target.x, target.y, sr, color, 0.36);
+      this._spawnParticles(target.x, target.y, '#fde047', 14);
+      if (eff.callout) this._addFloatText(target.x, target.y - 1.35, eff.callout, color);
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const foe = this.enemies[i];
+        if (!foe || foe.hp <= 0 || foe.id === target.id) continue;
+        const maxR = sr + getEnemyHitRadius(foe);
+        if (Math.hypot(foe.x - target.x, foe.y - target.y) <= maxR) {
+          this._dealDamageToEnemy(foe, baseDmg, 0, [], nx, ny, 3.8, false);
+        }
+      }
+      return;
+    }
+
+    if (kind === 'starfall') {
+      const r = eff.radius || 2.8;
+      this.tethers.push({ x1: target.x - 1.2, y1: target.y - 5.5, x2: target.x, y2: target.y, color, style: 'beam', life: 0.28, maxLife: 0.28 });
+      this._spawnRing(target.x, target.y, r, color, 0.38);
+      this._spawnRing(target.x, target.y, r * 0.52, '#ffffff', 0.22);
+      this._spawnParticles(target.x, target.y, '#fde047', 14);
+      if (eff.paceDur > 0) {
+        p.activeBuffs.pace = Math.max(p.activeBuffs.pace || 0, eff.paceDur);
+      }
+      if (eff.callout) this._addFloatText(target.x, target.y - 1.3, eff.callout, color);
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const foe = this.enemies[i];
+        if (!foe || foe.hp <= 0) continue;
+        const maxR = r + getEnemyHitRadius(foe);
+        if (Math.hypot(foe.x - target.x, foe.y - target.y) <= maxR) {
+          this._dealDamageToEnemy(foe, baseDmg, 0, [], 0, 0, 1.8, false);
+        }
+      }
+      return;
+    }
+
+    if (kind === 'holy_pulse') {
+      const r = eff.radius || 3.6;
+      const cx = triggerKind === 'onKill' ? target.x : target.x;
+      const cy = triggerKind === 'onKill' ? target.y : target.y;
+      this._spawnRing(cx, cy, r, color, 0.40);
+      this._spawnRing(cx, cy, r * 0.58, '#ffffff', 0.24);
+      this._spawnParticles(cx, cy, color, 12);
+      if (eff.healPct > 0) {
+        const heal = Math.max(2, Math.round(p.maxHp * eff.healPct));
+        p.hp = Math.min(p.maxHp, p.hp + heal);
+        this._addFloatText(p.x, p.y - 0.95, `+${heal} HP`, '#fde047');
+      }
+      if (eff.callout) this._addFloatText(cx, cy - 1.25, eff.callout, color);
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const foe = this.enemies[i];
+        if (!foe || foe.hp <= 0) continue;
+        const maxR = r + getEnemyHitRadius(foe);
+        if (Math.hypot(foe.x - cx, foe.y - cy) <= maxR) {
+          this._dealDamageToEnemy(foe, baseDmg, 0, [], 0, 0, 1.5, false);
+        }
+      }
+      return;
+    }
+
+    if (kind === 'snip_cull') {
+      if (target.hp <= 0) return;
+      const ang = Math.atan2(target.y - p.y, target.x - p.x);
+      this.slashes.push({
+        x: target.x,
+        y: target.y,
+        angle: ang,
+        span: 1.9,
+        radius: 1.75,
+        slashStyle: 'shadow_cross',
+        flip: false,
+        color,
+        colorEnd: '#ffffff',
+        life: 0.22,
+        maxLife: 0.22,
+      });
+      if (!target.isBoss && (target.hp / Math.max(1, target.maxHp)) <= (eff.cullPct || 0.20)) {
+        target.hp = 0;
+        this._spawnParticles(target.x, target.y, color, 14);
+        this._addFloatText(target.x, target.y - 1.3, eff.callout || 'SNIP!', color);
+      } else {
+        applyStatus(target, 'bleed', 4.5);
+        this._dealDamageToEnemy(target, baseDmg, 0, [], 0, 0, 0.8, false);
+        if (eff.callout) this._addFloatText(target.x, target.y - 1.2, eff.callout, color);
+      }
+      return;
+    }
+
+    if (kind === 'solar_pillar' || kind === 'chair_slam' || kind === 'lava_fissure') {
+      const r = eff.radius || 3.0;
+      if (kind === 'solar_pillar') {
+        this.tethers.push({ x1: target.x, y1: target.y - 6.0, x2: target.x, y2: target.y, color, style: 'beam', life: 0.32, maxLife: 0.32 });
+      }
+      this._spawnRing(target.x, target.y, r, color, 0.42);
+      this._spawnRing(target.x, target.y, r * 0.52, '#ffffff', 0.22);
+      this._spawnParticles(target.x, target.y, color, 16);
+      if (eff.callout) this._addFloatText(target.x, target.y - 1.35, eff.callout, color);
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const foe = this.enemies[i];
+        if (!foe || foe.hp <= 0) continue;
+        const maxR = r + getEnemyHitRadius(foe);
+        if (Math.hypot(foe.x - target.x, foe.y - target.y) <= maxR) {
+          if (eff.stunDur > 0) applyStatus(foe, 'stun', eff.stunDur);
+          if (eff.status) applyStatus(foe, eff.status, 3.5);
+          this._dealDamageToEnemy(foe, baseDmg, 0, [], 0, 0, 2.6, false);
+        }
+      }
+      return;
+    }
+
+    if (kind === 'pierce_wave') {
+      const len = eff.length || 5.0;
+      const halfW = (eff.width || 1.4) * 0.5;
+      const dx = target.x - p.x;
+      const dy = target.y - p.y;
+      const dist = Math.hypot(dx, dy) || 1;
+      const nx = dx / dist;
+      const ny = dy / dist;
+      const ex = p.x + nx * len;
+      const ey = p.y + ny * len;
+      this.tethers.push({ x1: p.x, y1: p.y, x2: ex, y2: ey, color, style: 'beam', life: 0.26, maxLife: 0.26 });
+      this.slashes.push({
+        x: p.x + nx * 1.4,
+        y: p.y + ny * 1.4,
+        angle: Math.atan2(ny, nx),
+        span: 1.5,
+        radius: 2.3,
+        slashStyle: 'crescent',
+        flip: false,
+        color,
+        colorEnd: '#ffffff',
+        life: 0.24,
+        maxLife: 0.24,
+      });
+      if (eff.barrierPct > 0) {
+        const gain = Math.max(4, Math.round(p.maxHp * eff.barrierPct));
+        p.shield = Math.min(p.maxHp, (p.shield || 0) + gain);
+        this._addFloatText(p.x, p.y - 1.0, `+${gain} BARRIER`, color);
+      }
+      if (eff.callout) this._addFloatText(target.x, target.y - 1.25, eff.callout, color);
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const foe = this.enemies[i];
+        if (!foe || foe.hp <= 0) continue;
+        const fx = foe.x - p.x;
+        const fy = foe.y - p.y;
+        const proj = fx * nx + fy * ny;
+        if (proj < -0.4 || proj > len + getEnemyHitRadius(foe)) continue;
+        const perp = Math.abs(fx * -ny + fy * nx);
+        if (perp <= halfW + getEnemyHitRadius(foe)) {
+          if (eff.status) applyStatus(foe, eff.status, 4.0);
+          this._dealDamageToEnemy(foe, baseDmg, 0, [], nx, ny, 2.0, false);
+        }
+      }
+      return;
+    }
+
+    if (kind === 'bolt_barrage') {
+      const bolts = eff.bolts || 3;
+      const radius = eff.radius || 5.8;
+      const inRange = this.enemies.filter((foe) => foe && foe.hp > 0 && Math.hypot(foe.x - p.x, foe.y - p.y) <= radius);
+      if (inRange.length === 0 && target.hp > 0) inRange.push(target);
+      if (eff.muzzleFlash) {
+        this._spawnParticles(p.x, p.y - 0.15, '#fef08a', 10);
+        this._spawnRing(p.x, p.y, 1.05, color, 0.18);
+      }
+      for (let b = 0; b < bolts; b++) {
+        const foe = inRange[b % inRange.length];
+        if (!foe || foe.hp <= 0) continue;
+        const jx = (Math.random() - 0.5) * 0.25;
+        const jy = (Math.random() - 0.5) * 0.25;
+        this.tethers.push({ x1: p.x, y1: p.y, x2: foe.x + jx, y2: foe.y + jy, color, style: 'bolt', life: 0.16, maxLife: 0.16 });
+        if (eff.status) applyStatus(foe, eff.status, 4.0);
+        this._dealDamageToEnemy(foe, baseDmg, 0, [], 0, 0, 1.1, false);
+        this._spawnParticles(foe.x, foe.y, color, 3);
+      }
+      if (eff.callout) this._addFloatText(p.x, p.y - 1.15, eff.callout, color);
+      return;
+    }
+
+    if (kind === 'frost_nova') {
+      const r = eff.radius || 3.2;
+      this._spawnRing(target.x, target.y, r, color, 0.38);
+      this._spawnParticles(target.x, target.y, '#bae6fd', 14);
+      if (eff.restoreResPct > 0 && p.resourceState) {
+        const maxR = p.resourceState.max || 100;
+        const gain = Math.round(maxR * eff.restoreResPct);
+        p.resourceState.current = Math.min(maxR, (p.resourceState.current || 0) + gain);
+        this._syncPlayerResourceFields();
+      }
+      if (eff.callout) this._addFloatText(target.x, target.y - 1.15, eff.callout, color);
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const foe = this.enemies[i];
+        if (!foe || foe.hp <= 0) continue;
+        const maxR = r + getEnemyHitRadius(foe);
+        if (Math.hypot(foe.x - target.x, foe.y - target.y) <= maxR) {
+          applyStatus(foe, 'chill', 2.6);
+          this._dealDamageToEnemy(foe, baseDmg, 0, [], 0, 0, 1.6, false);
+        }
+      }
+      return;
+    }
+
+    if (kind === 'gore_burst') {
+      if ((target.bleedTimer || 0) <= 0) return;
+      const r = eff.radius || 2.6;
+      this._spawnRing(target.x, target.y, r, color, 0.36);
+      this._spawnParticles(target.x, target.y, '#f43f5e', 14);
+      if (eff.bloodlustDur > 0) {
+        p.activeBuffs.bloodlust = Math.max(p.activeBuffs.bloodlust || 0, eff.bloodlustDur);
+      }
+      if (eff.callout) this._addFloatText(target.x, target.y - 1.15, eff.callout, color);
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const foe = this.enemies[i];
+        if (!foe || foe.hp <= 0) continue;
+        const maxR = r + getEnemyHitRadius(foe);
+        if (Math.hypot(foe.x - target.x, foe.y - target.y) <= maxR) {
+          applyStatus(foe, 'bleed', 3.5);
+          this._dealDamageToEnemy(foe, baseDmg, 0, [], 0, 0, 1.5, false);
+        }
+      }
+      return;
+    }
+
+    if (kind === 'arcane_sweep') {
+      const r = eff.radius || 2.8;
+      this._spawnRing(target.x, target.y, r, color, 0.36);
+      this._spawnParticles(target.x, target.y, '#d8b4fe', 12);
+      if (eff.callout) this._addFloatText(target.x, target.y - 1.15, eff.callout, color);
+      for (let i = this.enemies.length - 1; i >= 0; i--) {
+        const foe = this.enemies[i];
+        if (!foe || foe.hp <= 0) continue;
+        const fx = foe.x - target.x;
+        const fy = foe.y - target.y;
+        const d = Math.hypot(fx, fy) || 1;
+        const maxR = r + getEnemyHitRadius(foe);
+        if (d <= maxR) {
+          this._dealDamageToEnemy(foe, baseDmg, 0, [], fx / d, fy / d, eff.knockback || 2.6, false);
+        }
+      }
+    }
   }
 
   _createSecretPigEntity(species, x, y, scaleCtx = 1) {
@@ -5983,6 +6548,12 @@ export class ArenaEngine {
         }
       }
     }
+    if (killMythic.onKillEffects && killMythic.onKillEffects.length > 0 && this.player) {
+      const effKillStats = this._getEffectivePlayerStats();
+      for (const eff of killMythic.onKillEffects) {
+        this._triggerWeaponTraitEffect(eff, e, effKillStats, 'onKill');
+      }
+    }
     const colors = sampleSpriteColors(e.spriteKey, e.variant, 8);
     for (let i = 0; i < 16; i++) {
       const a = Math.random() * Math.PI * 2;
@@ -6005,8 +6576,8 @@ export class ArenaEngine {
       if (Math.random() < pigDropChance) {
         const roll = Math.random();
         const pigRarity = isLead
-          ? roll < 0.45 ? 'rare' : roll < 0.85 ? 'set' : 'mythic'
-          : roll < 0.35 ? 'magic' : roll < 0.75 ? 'rare' : roll < 0.93 ? 'set' : 'mythic';
+          ? roll < 0.34 ? 'rare' : roll < 0.62 ? 'unique' : roll < 0.86 ? 'set' : 'mythic'
+          : roll < 0.30 ? 'magic' : roll < 0.64 ? 'rare' : roll < 0.80 ? 'unique' : roll < 0.93 ? 'set' : 'mythic';
         const drop = generateRandomDrop(
           this.player.level,
           this.classId,
@@ -6016,6 +6587,34 @@ export class ArenaEngine {
         );
         this._spawnLootDrop(drop, e.x, e.y);
       }
+    } else if (e.isBoss) {
+      const mapIdx = this.currentZone?.mapIndex ?? 1;
+      for (let d = 0; d < 2; d++) {
+        const roll = Math.random();
+        let bossRarity;
+        if (d === 0) {
+          if (mapIdx <= 2) {
+            bossRarity = roll < 0.45 ? 'rare' : roll < 0.80 ? 'unique' : 'set';
+          } else if (mapIdx <= 4) {
+            bossRarity = roll < 0.45 ? 'unique' : roll < 0.82 ? 'set' : 'mythic';
+          } else {
+            bossRarity = roll < 0.34 ? 'unique' : roll < 0.68 ? 'set' : 'mythic';
+          }
+        } else {
+          bossRarity = mapIdx <= 2 ? (roll < 0.72 ? 'rare' : 'unique') : (roll < 0.50 ? 'rare' : roll < 0.80 ? 'unique' : 'set');
+        }
+        const drop = generateRandomDrop(
+          this.player.level,
+          this.classId,
+          bossRarity,
+          this.scannedTemplates,
+          mapIdx
+        );
+        const ox = (d === 0 ? -0.55 : 0.55) + (Math.random() - 0.5) * 0.25;
+        const oy = (Math.random() - 0.5) * 0.45;
+        this._spawnLootDrop(drop, e.x + ox, e.y + oy);
+      }
+      this._addFloatText(e.x, e.y - 1.05, 'BOSS TREASURE!', '#ff9f2e');
     } else if (e.isPackLeader || e.isElite) {
       const mapIdx = this.currentZone?.mapIndex ?? 1;
       const leaderDropChance = e.isSpecialPackLeader
@@ -6034,22 +6633,22 @@ export class ArenaEngine {
           let leaderRarity;
           if (e.isSpecialPackLeader) {
             if (mapIdx <= 2) {
-              leaderRarity = roll < 0.68 ? 'magic' : 'rare';
+              leaderRarity = roll < 0.58 ? 'magic' : roll < 0.90 ? 'rare' : 'unique';
             } else if (mapIdx <= 4) {
-              leaderRarity = roll < 0.60 ? 'rare' : 'set';
+              leaderRarity = roll < 0.48 ? 'rare' : roll < 0.76 ? 'unique' : 'set';
             } else if (mapIdx <= 6) {
-              leaderRarity = roll < 0.48 ? 'rare' : roll < 0.86 ? 'set' : 'mythic';
+              leaderRarity = roll < 0.36 ? 'rare' : roll < 0.62 ? 'unique' : roll < 0.86 ? 'set' : 'mythic';
             } else {
-              leaderRarity = roll < 0.30 ? 'rare' : roll < 0.76 ? 'set' : 'mythic';
+              leaderRarity = roll < 0.22 ? 'rare' : roll < 0.48 ? 'unique' : roll < 0.76 ? 'set' : 'mythic';
             }
           } else if (mapIdx <= 2) {
-            leaderRarity = roll < 0.48 ? 'common' : roll < 0.92 ? 'magic' : 'rare';
+            leaderRarity = roll < 0.48 ? 'common' : roll < 0.90 ? 'magic' : roll < 0.98 ? 'rare' : 'unique';
           } else if (mapIdx <= 4) {
-            leaderRarity = roll < 0.52 ? 'magic' : roll < 0.92 ? 'rare' : 'set';
+            leaderRarity = roll < 0.48 ? 'magic' : roll < 0.84 ? 'rare' : roll < 0.93 ? 'unique' : 'set';
           } else if (mapIdx <= 6) {
-            leaderRarity = roll < 0.32 ? 'magic' : roll < 0.78 ? 'rare' : roll < 0.96 ? 'set' : 'mythic';
+            leaderRarity = roll < 0.28 ? 'magic' : roll < 0.70 ? 'rare' : roll < 0.84 ? 'unique' : roll < 0.96 ? 'set' : 'mythic';
           } else {
-            leaderRarity = roll < 0.38 ? 'rare' : roll < 0.82 ? 'set' : 'mythic';
+            leaderRarity = roll < 0.30 ? 'rare' : roll < 0.56 ? 'unique' : roll < 0.82 ? 'set' : 'mythic';
           }
           const drop = generateRandomDrop(
             this.player.level,
@@ -6225,6 +6824,7 @@ export class ArenaEngine {
           });
           for (let j = this.enemies.length - 1; j >= 0; j--) {
             const foe = this.enemies[j];
+            if (!foe || foe.hp <= 0) continue;
             const fdx = foe.x - target.x;
             const fdy = foe.y - target.y;
             const fd = Math.hypot(fdx, fdy) || 1;
@@ -6313,6 +6913,7 @@ export class ArenaEngine {
         const candidateHits = [];
         for (let j = this.enemies.length - 1; j >= 0; j--) {
           const e = this.enemies[j];
+          if (!e || e.hp <= 0) continue;
           if (pr.hitIds && pr.hitIds.has(e.id)) continue;
           const hitR = getEnemyHitRadius(e) + projR;
           const seg = closestPointOnSegment(e.x, e.y, segStartX, segStartY, pr.x, pr.y);
@@ -6429,7 +7030,7 @@ export class ArenaEngine {
               this._addFloatText(e.x, e.y - 1.45, 'SHATTER NOVA!', '#7dd3fc');
               for (let j = this.enemies.length - 1; j >= 0; j--) {
                 const foe = this.enemies[j];
-                if (foe === e || foe.hp <= 0) continue;
+                if (!foe || foe === e || foe.hp <= 0) continue;
                 const fx = foe.x - e.x;
                 const fy = foe.y - e.y;
                 const maxR = 2.4 + getEnemyHitRadius(foe);
@@ -6518,7 +7119,7 @@ export class ArenaEngine {
             this._addFloatText(e.x, e.y - 1.3, 'MARROW DETONATION!', '#5eead4');
             for (let j = this.enemies.length - 1; j >= 0; j--) {
               const foe = this.enemies[j];
-              if (foe === e || foe.hp <= 0) continue;
+              if (!foe || foe === e || foe.hp <= 0) continue;
               const fx = foe.x - e.x;
               const fy = foe.y - e.y;
               const maxR = 2.6 + getEnemyHitRadius(foe);
@@ -6564,7 +7165,7 @@ export class ArenaEngine {
                   this._spawnRing(e.x, e.y, 2.2, '#fbbf24', 0.30);
                   for (let j = this.enemies.length - 1; j >= 0; j--) {
                     const foe = this.enemies[j];
-                    if (foe === e || foe.hp <= 0) continue;
+                    if (!foe || foe === e || foe.hp <= 0) continue;
                     const fx = foe.x - e.x;
                     const fy = foe.y - e.y;
                     const maxR = 2.2 + getEnemyHitRadius(foe);
@@ -6804,8 +7405,10 @@ export class ArenaEngine {
   }
 
   _spawnParticles(x, y, color, count) {
-    const budget = Math.max(0, 260 - this.particles.length);
-    const n = Math.min(count, budget);
+    const cap = this.performanceMode ? 110 : 260;
+    const effCount = this.performanceMode ? Math.max(1, Math.ceil(count * 0.55)) : count;
+    const budget = Math.max(0, cap - this.particles.length);
+    const n = Math.min(effCount, budget);
     for (let i = 0; i < n; i++) {
       const a = Math.random() * Math.PI * 2;
       const spd = 1.2 + Math.random() * 2.8;
@@ -6923,22 +7526,24 @@ export class ArenaEngine {
   }
 
   _findHitObstacle(x, y, radius = 0.2, forProjectile = false) {
-    for (const obs of this.obstacles) {
-      if (obs.destroyed) continue;
+    let hit = null;
+    const qPad = radius + 0.8;
+    this._forEachObstacleInBounds(x - qPad, x + qPad, y - qPad, y + qPad, (obs) => {
+      if (hit || obs.destroyed) return;
       if (forProjectile) {
-        if (!obs.blocksProjectiles || obs.coverHeight <= 0) continue;
+        if (!obs.blocksProjectiles || obs.coverHeight <= 0) return;
       } else {
-        if (!obs.blocksMovement) continue;
+        if (!obs.blocksMovement) return;
       }
       if (obs.radius != null) {
-        if (Math.hypot(x - obs.x, y - obs.y) < obs.radius + radius) return obs;
+        if (Math.hypot(x - obs.x, y - obs.y) < obs.radius + radius) hit = obs;
       } else {
         const hw = (obs.w ?? 1.2) / 2;
         const hh = (obs.h ?? 1.2) / 2;
-        if (Math.abs(x - obs.x) < hw + radius && Math.abs(y - obs.y) < hh + radius) return obs;
+        if (Math.abs(x - obs.x) < hw + radius && Math.abs(y - obs.y) < hh + radius) hit = obs;
       }
-    }
-    return null;
+    });
+    return hit;
   }
 
   _pointHitsObstacle(x, y, radius = 0.2, forProjectile = false) {
@@ -6946,6 +7551,101 @@ export class ArenaEngine {
       return true;
     }
     return this._findHitObstacle(x, y, radius, forProjectile) !== null;
+  }
+
+  setPerformanceMode(enabled) {
+    this.performanceMode = Boolean(enabled);
+    if (this.performanceMode && this.particles.length > 110) {
+      this.particles.length = 110;
+    }
+  }
+
+  resizeViewport(cssW, cssH) {
+    this._viewW = Math.max(320, Math.floor(cssW || 800));
+    this._viewH = Math.max(240, Math.floor(cssH || 600));
+    const scale = this.performanceMode ? 0.75 : 1;
+    this.renderScale = scale;
+    const physW = Math.max(240, Math.floor(this._viewW * scale));
+    const physH = Math.max(240, Math.floor(this._viewH * scale));
+    if (this.usePixi && this.pixiRenderer?.ready) {
+      this.pixiRenderer.resize(physW, physH, scale);
+    } else if (this.ctx) {
+      this.canvas.width = physW;
+      this.canvas.height = physH;
+    }
+    if (this.isMouseLocked()) {
+      this._syncVirtualCursorState();
+    }
+  }
+
+  getViewWidth() {
+    return this._viewW || (this.canvas.width / (this.renderScale || 1));
+  }
+
+  getViewHeight() {
+    return this._viewH || (this.canvas.height / (this.renderScale || 1));
+  }
+
+  _getObstacleSpatialGrid() {
+    const list = this.obstacles;
+    if (
+      this._obsGridCache &&
+      this._obsGridCache.list === list &&
+      this._obsGridCache.len === list.length
+    ) {
+      return this._obsGridCache;
+    }
+    const cellSize = 8;
+    const cells = new Map();
+    for (let i = 0; i < list.length; i++) {
+      const obs = list[i];
+      if (!obs) continue;
+      const pad = Math.max(
+        obs.radius != null ? obs.radius : 0,
+        (obs.w ?? 1.2) * 0.5,
+        (obs.h ?? 1.2) * 0.5,
+        1.5
+      );
+      const minCx = Math.floor((obs.x - pad) / cellSize);
+      const maxCx = Math.floor((obs.x + pad) / cellSize);
+      const minCy = Math.floor((obs.y - pad) / cellSize);
+      const maxCy = Math.floor((obs.y + pad) / cellSize);
+      for (let cy = minCy; cy <= maxCy; cy++) {
+        for (let cx = minCx; cx <= maxCx; cx++) {
+          const key = (cx << 16) ^ (cy & 0xffff);
+          let bucket = cells.get(key);
+          if (!bucket) {
+            bucket = [];
+            cells.set(key, bucket);
+          }
+          bucket.push(obs);
+        }
+      }
+    }
+    this._obsGridCache = { list, len: list.length, cellSize, cells };
+    return this._obsGridCache;
+  }
+
+  _forEachObstacleInBounds(minX, maxX, minY, maxY, fn) {
+    const grid = this._getObstacleSpatialGrid();
+    const { cellSize, cells } = grid;
+    const minCx = Math.floor(minX / cellSize);
+    const maxCx = Math.floor(maxX / cellSize);
+    const minCy = Math.floor(minY / cellSize);
+    const maxCy = Math.floor(maxY / cellSize);
+    const stamp = ++this._obsQueryStamp;
+    for (let cy = minCy; cy <= maxCy; cy++) {
+      for (let cx = minCx; cx <= maxCx; cx++) {
+        const bucket = cells.get((cx << 16) ^ (cy & 0xffff));
+        if (!bucket) continue;
+        for (let i = 0; i < bucket.length; i++) {
+          const obs = bucket[i];
+          if (obs._qStamp === stamp) continue;
+          obs._qStamp = stamp;
+          fn(obs);
+        }
+      }
+    }
   }
 
   _resolveObstacles(x, y, radius = HERO_RADIUS_M) {
@@ -6964,8 +7664,9 @@ export class ArenaEngine {
       ry = resolvedTerr.y;
     }
 
-    for (const obs of this.obstacles) {
-      if (obs.destroyed || !obs.blocksMovement) continue;
+    const qPad = radius + 0.8;
+    this._forEachObstacleInBounds(rx - qPad, rx + qPad, ry - qPad, ry + qPad, (obs) => {
+      if (obs.destroyed || !obs.blocksMovement) return;
       if (obs.radius != null) {
         const dx = rx - obs.x;
         const dy = ry - obs.y;
@@ -6991,7 +7692,7 @@ export class ArenaEngine {
           else ry += dy >= 0 ? oy : -oy;
         }
       }
-    }
+    });
     for (const npc of this.npcs || []) {
       const npcR = npc.radius ?? 0.44;
       const dx = rx - npc.x;
@@ -7154,21 +7855,19 @@ export class ArenaEngine {
   // --- Isometric Projection & Rendering ---
 
   worldToScreen(wx, wy) {
-    const cw = this.canvas.width;
-    const ch = this.canvas.height;
+    const cw = this.getViewWidth();
+    const ch = this.getViewHeight();
     const rx = wx - this.cam.x;
     const ry = wy - this.cam.y;
-    const shakeX = this.cam.shake > 0 ? (Math.random() - 0.5) * this.cam.shake : 0;
-    const shakeY = this.cam.shake > 0 ? (Math.random() - 0.5) * this.cam.shake : 0;
     return {
-      x: Math.round(cw / 2 + (rx - ry) * (TILE_W / 2) + shakeX),
-      y: Math.round(ch / 2 + (rx + ry) * (TILE_H / 2) + shakeY),
+      x: Math.round(cw / 2 + (rx - ry) * (TILE_W / 2) + this._frameShakeX),
+      y: Math.round(ch / 2 + (rx + ry) * (TILE_H / 2) + this._frameShakeY),
     };
   }
 
   worldToScreenUnshaken(wx, wy) {
-    const cw = this.canvas.width;
-    const ch = this.canvas.height;
+    const cw = this.getViewWidth();
+    const ch = this.getViewHeight();
     const rx = wx - this.cam.x;
     const ry = wy - this.cam.y;
     return {
@@ -7178,18 +7877,31 @@ export class ArenaEngine {
   }
 
   screenToWorld(sx, sy) {
-    const rx = sx - this.canvas.width / 2;
-    const ry = sy - this.canvas.height / 2;
+    const rx = sx - this.getViewWidth() / 2;
+    const ry = sy - this.getViewHeight() / 2;
     const wx = (rx / (TILE_W / 2) + ry / (TILE_H / 2)) / 2 + this.cam.x;
     const wy = (ry / (TILE_H / 2) - rx / (TILE_W / 2)) / 2 + this.cam.y;
     return { x: wx, y: wy };
   }
 
   render() {
+    if (this.usePixi && this.pixiRenderer?.ready) {
+      this.pixiRenderer.renderFrame();
+      return;
+    }
     const ctx = this.ctx;
-    const cw = this.canvas.width;
-    const ch = this.canvas.height;
+    if (!ctx) return;
+    const rs = this.renderScale || 1;
+    const cw = this.getViewWidth();
+    const ch = this.getViewHeight();
 
+    this._frameShakeX = this.cam.shake > 0 ? (Math.random() - 0.5) * this.cam.shake : 0;
+    this._frameShakeY = this.cam.shake > 0 ? (Math.random() - 0.5) * this.cam.shake : 0;
+
+    ctx.save();
+    if (rs !== 1) {
+      ctx.scale(rs, rs);
+    }
     ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = this.currentZone?.palette?.bg || '#07090e';
     ctx.fillRect(0, 0, cw, ch);
@@ -7264,16 +7976,13 @@ export class ArenaEngine {
         ctx.restore();
       }
     }
+    ctx.restore();
   }
 
-  _renderCaveAtmosphere(ctx, cw, ch, intensity = 1.0) {
-    const p = this.player;
-    if (!p) return;
-    const pSc = this.worldToScreen(p.x, p.y);
-    const theme = this.currentZone?.caveTheme || this.currentZone?.terrainTheme || this.currentZone?.mood || 'meadow';
-    const outerR = Math.max(cw, ch) * 0.68;
-    const innerR = Math.min(cw, ch) * 0.24;
-    const pulse = 1 + Math.sin(this.time * 4.6) * 0.025;
+  _getCaveVignetteCanvas(theme) {
+    const cached = this._caveVignetteCache.get(theme);
+    if (cached) return cached;
+    if (typeof document === 'undefined') return null;
 
     const tintMap = {
       meadow: { edge: 'rgba(6, 10, 8, 0.58)', mid: 'rgba(10, 15, 11, 0.16)', glow: 'rgba(251, 191, 36, 0.055)' },
@@ -7285,35 +7994,60 @@ export class ArenaEngine {
     };
     const t = tintMap[theme] || tintMap.meadow;
 
-    ctx.save();
-    ctx.globalAlpha = Math.max(0.2, Math.min(1, intensity));
-    // Subterranean torchlight falloff vignette centered on hero
-    const vig = ctx.createRadialGradient(pSc.x, pSc.y - 24, innerR * pulse, pSc.x, pSc.y - 24, outerR);
+    const sz = 256;
+    const half = sz * 0.5;
+    const c = document.createElement('canvas');
+    c.width = sz;
+    c.height = sz;
+    const gctx = c.getContext('2d');
+    const vig = gctx.createRadialGradient(half, half, sz * 0.16, half, half, half);
     vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
     vig.addColorStop(0.55, t.mid);
     vig.addColorStop(1, t.edge);
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, cw, ch);
+    gctx.fillStyle = vig;
+    gctx.fillRect(0, 0, sz, sz);
 
-    // Subtle warm subterranean lantern aura near hero
-    const glow = ctx.createRadialGradient(pSc.x, pSc.y - 20, 8, pSc.x, pSc.y - 20, innerR * 1.15);
+    const glow = gctx.createRadialGradient(half, half, 4, half, half, sz * 0.22);
     glow.addColorStop(0, t.glow);
     glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, cw, ch);
+    gctx.fillStyle = glow;
+    gctx.fillRect(0, 0, sz, sz);
+
+    this._caveVignetteCache.set(theme, c);
+    return c;
+  }
+
+  _renderCaveAtmosphere(ctx, cw, ch, intensity = 1.0) {
+    const p = this.player;
+    if (!p) return;
+    const theme = this.currentZone?.caveTheme || this.currentZone?.terrainTheme || this.currentZone?.mood || 'meadow';
+    const vigCanvas = this._getCaveVignetteCanvas(theme);
+    if (!vigCanvas) return;
+
+    const pSc = this.worldToScreen(p.x, p.y);
+    const pulse = this.performanceMode ? 1 : 1 + Math.sin(this.time * 4.6) * 0.018;
+    const spanW = Math.max(cw, ch) * 1.48 * pulse;
+    const spanH = spanW;
+    const dx = Math.round(pSc.x - spanW * 0.5);
+    const dy = Math.round(pSc.y - 24 - spanH * 0.5);
+
+    ctx.save();
+    ctx.globalAlpha = Math.max(0.2, Math.min(1, intensity));
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(vigCanvas, dx, dy, spanW, spanH);
     ctx.restore();
   }
 
   _isInViewport(wx, wy, marginX = 160, marginY = 220) {
-    const cw = this.canvas.width;
-    const ch = this.canvas.height;
+    const cw = this.getViewWidth();
+    const ch = this.getViewHeight();
     const sc = this.worldToScreen(wx, wy);
     return sc.x >= -marginX && sc.x <= cw + marginX && sc.y >= -marginY && sc.y <= ch + marginY;
   }
 
   _renderIsoFloor(ctx) {
-    const cw = this.canvas.width;
-    const ch = this.canvas.height;
+    const cw = this.getViewWidth();
+    const ch = this.getViewHeight();
     const c0 = this.screenToWorld(0, 0);
     const c1 = this.screenToWorld(cw, 0);
     const c2 = this.screenToWorld(cw, ch);
@@ -7336,17 +8070,72 @@ export class ArenaEngine {
     const minCy = Math.max(zoneMinCy, Math.floor(minWy / CHUNK_SIZE));
     const maxCy = Math.min(zoneMaxCy, Math.floor(maxWy / CHUNK_SIZE));
 
+    const chunkStep = this.performanceMode ? 4 : 2;
+    const maxBakesPerFrame = this.performanceMode ? 1 : 2;
+    const uncached = [];
+
     ctx.imageSmoothingEnabled = false;
     for (let cy = minCy; cy <= maxCy; cy++) {
       for (let cx = minCx; cx <= maxCx; cx++) {
-        const chunkCanvas = getBakedChunkGround(this.currentZone, cx, cy, TILE_W, TILE_H);
-        const centerSc = this.worldToScreen(chunkCanvas._centerWx, chunkCanvas._centerWy);
-        const dx = Math.round(centerSc.x - chunkCanvas._originX);
-        const dy = Math.round(centerSc.y - chunkCanvas._originY);
-        if (dx + chunkCanvas.width < 0 || dx > cw || dy + chunkCanvas.height < 0 || dy > ch) {
-          continue;
+        const cached = getBakedChunkGround(this.currentZone, cx, cy, TILE_W, TILE_H, {
+          cacheOnly: true,
+          step: chunkStep,
+        });
+        if (cached) {
+          const centerSc = this.worldToScreen(cached._centerWx, cached._centerWy);
+          const dx = Math.round(centerSc.x - cached._originX);
+          const dy = Math.round(centerSc.y - cached._originY);
+          if (dx + cached.width >= 0 && dx <= cw && dy + cached.height >= 0 && dy <= ch) {
+            ctx.drawImage(cached, dx, dy);
+          }
+        } else {
+          const cWx = (cx + 0.5) * CHUNK_SIZE;
+          const cWy = (cy + 0.5) * CHUNK_SIZE;
+          const dSq = (cWx - this.cam.x) ** 2 + (cWy - this.cam.y) ** 2;
+          uncached.push({ cx, cy, cWx, cWy, dSq });
         }
-        ctx.drawImage(chunkCanvas, dx, dy);
+      }
+    }
+
+    if (uncached.length > 0) {
+      // Prioritize baking chunks closest to camera center first, capped per frame to prevent hitches
+      if (uncached.length > maxBakesPerFrame) {
+        uncached.sort((a, b) => a.dSq - b.dSq);
+      }
+      const fallbackColor = this.currentZone?.palette?.floorA || this.currentZone?.palette?.bg || '#141923';
+      for (let i = 0; i < uncached.length; i++) {
+        const u = uncached[i];
+        if (i < maxBakesPerFrame) {
+          const baked = getBakedChunkGround(this.currentZone, u.cx, u.cy, TILE_W, TILE_H, {
+            step: chunkStep,
+          });
+          const centerSc = this.worldToScreen(baked._centerWx, baked._centerWy);
+          const dx = Math.round(centerSc.x - baked._originX);
+          const dy = Math.round(centerSc.y - baked._originY);
+          if (dx + baked.width >= 0 && dx <= cw && dy + baked.height >= 0 && dy <= ch) {
+            ctx.drawImage(baked, dx, dy);
+          }
+        } else {
+          // Ultra-cheap 1-frame isometric diamond placeholder until baked on the next frame
+          const x0 = Math.max(u.cx * CHUNK_SIZE, -halfW);
+          const x1 = Math.min((u.cx + 1) * CHUNK_SIZE, halfW);
+          const y0 = Math.max(u.cy * CHUNK_SIZE, -halfH);
+          const y1 = Math.min((u.cy + 1) * CHUNK_SIZE, halfH);
+          if (x0 < x1 && y0 < y1) {
+            const p0 = this.worldToScreen(x0, y0);
+            const p1 = this.worldToScreen(x1, y0);
+            const p2 = this.worldToScreen(x1, y1);
+            const p3 = this.worldToScreen(x0, y1);
+            ctx.fillStyle = fallbackColor;
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.lineTo(p2.x, p2.y);
+            ctx.lineTo(p3.x, p3.y);
+            ctx.closePath();
+            ctx.fill();
+          }
+        }
       }
     }
   }
@@ -7498,7 +8287,7 @@ export class ArenaEngine {
     const padX = 10;
     const bw = Math.round(tw + padX * 2 + 10);
     const bh = 20;
-    const bx = Math.round((this.canvas.width - bw) / 2);
+    const bx = Math.round((this.getViewWidth() - bw) / 2);
     const by = 52;
     ctx.fillStyle = 'rgba(9, 11, 16, 0.78)';
     ctx.fillRect(bx, by, bw, bh);
@@ -7864,13 +8653,66 @@ export class ArenaEngine {
       e.preventDefault();
     });
 
+    if (typeof document !== 'undefined') {
+      document.addEventListener('pointerlockchange', () => {
+        const locked = this.isMouseLocked();
+        this.mouseLocked = locked;
+        this._mouseLockErrorBannerPending = false;
+        if (locked) {
+          const viewW = Math.max(1, this.getViewWidth());
+          const viewH = Math.max(1, this.getViewHeight());
+          if (!this.mouseScreen.active) {
+            this.mouseScreen.x = viewW * 0.5;
+            this.mouseScreen.y = viewH * 0.5;
+            this.mouseScreen.active = true;
+          }
+          this._syncVirtualCursorState();
+        } else {
+          this.mouseDown = false;
+          this.rightMouseDown = false;
+          this.callbacks.onVirtualCursor?.({ visible: false, x: 0, y: 0, state: 'default' });
+        }
+        this.callbacks.onMouseLockChange?.({
+          enabled: this.mouseLockEnabled,
+          locked,
+        });
+      });
+
+      document.addEventListener('pointerlockerror', () => {
+        if (this._mouseLockErrorBannerPending) {
+          this._mouseLockErrorBannerPending = false;
+          this.callbacks.onBanner?.('CLICK THE ARENA TO LOCK MOUSE');
+        }
+      });
+    }
+
     this.canvas.addEventListener('pointermove', (e) => {
       const rect = this.canvas.getBoundingClientRect();
-      this.mouseScreen.x = ((e.clientX - rect.left) / rect.width) * this.canvas.width;
-      this.mouseScreen.y = ((e.clientY - rect.top) / rect.height) * this.canvas.height;
-      this.mouseScreen.active = true;
-      this.lastClientPos.x = e.clientX;
-      this.lastClientPos.y = e.clientY;
+      const viewW = Math.max(1, this.getViewWidth());
+      const viewH = Math.max(1, this.getViewHeight());
+      const locked = this.isMouseLocked();
+
+      if (locked) {
+        if (!this.mouseScreen.active) {
+          this.mouseScreen.x = viewW * 0.5;
+          this.mouseScreen.y = viewH * 0.5;
+          this.mouseScreen.active = true;
+        }
+        const rawMx = Number.isFinite(e.movementX) ? Math.max(-240, Math.min(240, e.movementX)) : 0;
+        const rawMy = Number.isFinite(e.movementY) ? Math.max(-240, Math.min(240, e.movementY)) : 0;
+        const scaleX = viewW / Math.max(1, rect.width);
+        const scaleY = viewH / Math.max(1, rect.height);
+        this.mouseScreen.x = Math.max(2, Math.min(viewW - 2, this.mouseScreen.x + rawMx * scaleX));
+        this.mouseScreen.y = Math.max(2, Math.min(viewH - 2, this.mouseScreen.y + rawMy * scaleY));
+        this.lastClientPos.x = rect.left + (this.mouseScreen.x / viewW) * rect.width;
+        this.lastClientPos.y = rect.top + (this.mouseScreen.y / viewH) * rect.height;
+      } else {
+        this.mouseScreen.x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * viewW;
+        this.mouseScreen.y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * viewH;
+        this.mouseScreen.active = true;
+        this.lastClientPos.x = e.clientX;
+        this.lastClientPos.y = e.clientY;
+      }
 
       this.altHeld = e.altKey;
       this.ctrlHeld = e.ctrlKey;
@@ -7891,6 +8733,7 @@ export class ArenaEngine {
         }
         this.canvas.style.cursor = hitNpc ? 'pointer' : 'crosshair';
         this.callbacks.onHoverDrop?.(null);
+        if (locked) this._syncVirtualCursorState();
         return;
       }
 
@@ -7899,16 +8742,30 @@ export class ArenaEngine {
         this.hoveredDrop = hitDrop;
       }
       this.canvas.style.cursor = (hitDrop || hitNpc) ? 'pointer' : 'crosshair';
-      this.callbacks.onHoverDrop?.(hitDrop, e.clientX, e.clientY);
+      this.callbacks.onHoverDrop?.(hitDrop, this.lastClientPos.x, this.lastClientPos.y);
+      if (locked) this._syncVirtualCursorState();
     });
 
     this.canvas.addEventListener('pointerdown', (e) => {
-      const rect = this.canvas.getBoundingClientRect();
-      this.mouseScreen.x = ((e.clientX - rect.left) / rect.width) * this.canvas.width;
-      this.mouseScreen.y = ((e.clientY - rect.top) / rect.height) * this.canvas.height;
-      this.mouseScreen.active = true;
-      this.lastClientPos.x = e.clientX;
-      this.lastClientPos.y = e.clientY;
+      const locked = this.isMouseLocked();
+      if (!locked) {
+        const rect = this.canvas.getBoundingClientRect();
+        this.mouseScreen.x = ((e.clientX - rect.left) / Math.max(1, rect.width)) * this.getViewWidth();
+        this.mouseScreen.y = ((e.clientY - rect.top) / Math.max(1, rect.height)) * this.getViewHeight();
+        this.mouseScreen.active = true;
+        this.lastClientPos.x = e.clientX;
+        this.lastClientPos.y = e.clientY;
+        if (
+          this.mouseLockEnabled &&
+          e.button === 0 &&
+          !this.paused &&
+          !this.modalOpen &&
+          !this.gameOver &&
+          this.callbacks.canLockMouse?.() !== false
+        ) {
+          this.requestMouseLock({ silent: true });
+        }
+      }
 
       this.altHeld = e.altKey;
       this.ctrlHeld = e.ctrlKey;

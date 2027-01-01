@@ -88,6 +88,12 @@
         <button type="button" id="btn-open-splash" class="btn btn-secondary btn-sm" title="Switch Hero or Open Character Select (auto-saves current hero)">
           Heroes
         </button>
+        <button type="button" id="btn-perf-mode" class="btn btn-secondary btn-sm" title="Toggle Performance Mode (0.75x crisp pixel scale, lower particles &amp; lighter ground VFX for laptops)">
+          Perf: Off
+        </button>
+        <button type="button" id="btn-mouse-lock" class="btn btn-secondary btn-sm" title="Confine cursor inside the arena viewport with a virtual crosshair (L · Esc to release)">
+          Lock Mouse [L]
+        </button>
         <button type="button" id="btn-pause" class="btn btn-ghost btn-sm">Pause</button>
       </div>
     </header>
@@ -97,6 +103,15 @@
       <!-- Isometric Canvas Stage -->
       <div class="canvas-stage" id="canvas-stage">
         <canvas id="arena-canvas"></canvas>
+
+        <!-- Virtual Crosshair (shown while Pointer Lock confines cursor to arena) -->
+        <div class="virtual-cursor hidden" id="virtual-cursor" aria-hidden="true">
+          <span class="vc-tick vc-t"></span>
+          <span class="vc-tick vc-b"></span>
+          <span class="vc-tick vc-l"></span>
+          <span class="vc-tick vc-r"></span>
+          <span class="vc-dot"></span>
+        </div>
 
         <!-- Quest / Wave Banner -->
         <div class="banner-toast hidden" id="banner-toast"></div>

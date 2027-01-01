@@ -39,6 +39,8 @@ export const HERO_ANIM_TIMINGS = Object.freeze({
   ground_plant: Object.freeze({ windup: 0.095, active: 0.170, recover: 0.125 }),
   flurry_cross: Object.freeze({ windup: 0.060, active: 0.220, recover: 0.110 }),
   throw_cast: Object.freeze({ windup: 0.090, active: 0.145, recover: 0.115 }),
+  rifle_auto: Object.freeze({ windup: 0, active: 0.090, recover: 0.420 }),
+  bat_swing: Object.freeze({ windup: 0.130, active: 0.165, recover: 0.135 }),
 });
 
 export const HERO_SKILL_STANCES = Object.freeze([
@@ -54,7 +56,66 @@ export const HERO_SKILL_STANCES = Object.freeze([
   'ground_plant',
   'flurry_cross',
   'throw_cast',
+  'rifle_auto',
+  'bat_swing',
 ]);
+
+/**
+ * Item-specific character motion overrides keyed by weapon `artKey`.
+ * Allows individual equipped weapons to drive bespoke attack & skill animations
+ * instead of inheriting the class's generic basic-attack motion.
+ */
+export const WEAPON_MOTION_OVERRIDES = Object.freeze({
+  wpn_u_goldrifle: Object.freeze({
+    basicMotion: 'rifle_auto',
+    skillMotions: Object.freeze({ bow_draw: 'rifle_auto' }),
+  }),
+  wpn_u_chair: Object.freeze({
+    basicMotion: 'overhead_slam',
+  }),
+  wpn_u_stopsign: Object.freeze({
+    basicMotion: 'overhead_slam',
+  }),
+  wpn_u_skillet: Object.freeze({
+    basicMotion: 'overhead_slam',
+  }),
+  wpn_u_bat: Object.freeze({
+    basicMotion: 'bat_swing',
+  }),
+  wpn_u_marlin: Object.freeze({
+    basicMotion: 'bat_swing',
+  }),
+  wpn_u_katana: Object.freeze({
+    basicMotion: 'flurry_cross',
+  }),
+  wpn_u_shears: Object.freeze({
+    basicMotion: 'flurry_cross',
+  }),
+});
+
+/**
+ * Resolves an item-specific character motion override for the currently equipped weapon.
+ * Supports both registry entries (by `artKey`) and direct `item.attackMotion` properties.
+ * @param {object|null|undefined} weaponItem
+ * @param {'basic'|'skill'} [mode='basic']
+ * @param {string} [fallbackMotion='lunge_forward']
+ * @returns {string}
+ */
+export function resolveWeaponMotionOverride(weaponItem, mode = 'basic', fallbackMotion = 'lunge_forward') {
+  if (!weaponItem || typeof weaponItem !== 'object') return fallbackMotion;
+  if (mode === 'basic' && typeof weaponItem.attackMotion === 'string' && weaponItem.attackMotion) {
+    return weaponItem.attackMotion;
+  }
+  const spec = weaponItem.artKey ? WEAPON_MOTION_OVERRIDES[weaponItem.artKey] : null;
+  if (!spec) return fallbackMotion;
+  if (mode === 'basic' && spec.basicMotion) {
+    return spec.basicMotion;
+  }
+  if (mode === 'skill' && spec.skillMotions && fallbackMotion && spec.skillMotions[fallbackMotion]) {
+    return spec.skillMotions[fallbackMotion];
+  }
+  return fallbackMotion;
+}
 
 const CAST_STANCES = new Set(['cast', 'war_cry', 'channel_hover', 'ground_plant']);
 
@@ -64,14 +125,66 @@ function clampSpeedMult(mult) {
 }
 
 /**
- * Resolves isometric horizontal mirror facing from a world aim/move vector.
+ * Resolves 4-way isometric facing (3/4 Front/Back + Left/Right horizontal mirror)
+ * from a world aim/move vector, with subtle deadzone hysteresis to prevent
+ * jitter when walking straight along screen axes.
+ *
+ * Isometric projection:
+ *   screenX = facingX - facingY  (< 0 faces screen-left / flip=true)
+ *   screenY = facingX + facingY  (< 0 faces screen-up/north / facingBack=true)
+ *
  * @param {number} facingX
  * @param {number} facingY
- * @returns {{ flip: boolean, dir: -1 | 1 }}
+ * @param {{ flip?: boolean, facingBack?: boolean } | null} [prev=null]
+ * @returns {{ flip: boolean, dir: -1 | 1, facingBack: boolean }}
  */
-export function resolveHeroFacing(facingX, facingY) {
-  const flip = (facingX - facingY) < 0;
-  return { flip, dir: flip ? -1 : 1 };
+export function resolveHeroFacing(facingX, facingY, prev = null) {
+  const fx = Number(facingX) || 0;
+  const fy = Number(facingY) || 0;
+  const len = Math.hypot(fx, fy);
+  if (len < 0.001) {
+    const flip = Boolean(prev?.flip);
+    const facingBack = Boolean(prev?.facingBack);
+    return { flip, dir: flip ? -1 : 1, facingBack };
+  }
+
+  const isoX = (fx - fy) / len;
+  const isoY = (fx + fy) / len;
+
+  let flip;
+  if (prev && typeof prev.flip === 'boolean' && Math.abs(isoX) < 0.08) {
+    flip = prev.flip;
+  } else {
+    flip = isoX < 0;
+  }
+
+  let facingBack;
+  if (prev && typeof prev.facingBack === 'boolean') {
+    facingBack = prev.facingBack ? isoY < 0.11 : isoY < -0.11;
+  } else {
+    facingBack = isoY < -0.11;
+  }
+
+  return { flip, dir: flip ? -1 : 1, facingBack };
+}
+
+/**
+ * Updates facingX, facingY, flip, facingDir, and facingBack on an actor in one step.
+ * @param {object} actor
+ * @param {number} facingX
+ * @param {number} facingY
+ * @returns {{ flip: boolean, dir: -1 | 1, facingBack: boolean }}
+ */
+export function applyHeroFacing(actor, facingX, facingY) {
+  const facing = resolveHeroFacing(facingX, facingY, actor);
+  if (actor && typeof actor === 'object') {
+    actor.facingX = facingX;
+    actor.facingY = facingY;
+    actor.flip = facing.flip;
+    actor.facingDir = facing.dir;
+    actor.facingBack = facing.facingBack;
+  }
+  return facing;
 }
 
 /**
@@ -79,9 +192,17 @@ export function resolveHeroFacing(facingX, facingY) {
  * @param {string} state
  * @param {number} [strideStep=0]
  * @param {number} [phaseT=0]
+ * @param {string} [stance='none']
  * @returns {'idle'|'walk_a'|'walk_b'|'windup'|'action'|'hit'}
  */
-export function resolveStripFrameFromState(state, strideStep = 0, phaseT = 0) {
+export function resolveStripFrameFromState(state, strideStep = 0, phaseT = 0, stance = 'none') {
+  // Assault rifle shoulder-aim stance locks onto the two-handed gripping aim frame
+  // ('windup' = frame 3 on Ranger's strip, closed fists on forend + pistol grip)
+  // throughout rapid fire & aim hold, avoiding open-hand bowstring release flicker.
+  if (stance === 'rifle_auto') {
+    if (state === 'strike' || state === 'attack') return 'windup';
+    if (state === 'recover') return phaseT < 0.90 ? 'windup' : 'idle';
+  }
   if (state === 'windup') return 'windup';
   if (state === 'strike' || state === 'cast' || state === 'attack' || state === 'dash') {
     return 'action';
@@ -117,6 +238,7 @@ export function initHeroAnimState(actor) {
   actor.comboStep = 0;
   actor.strideStep = 0;
   actor.facingDir = actor.flip ? -1 : 1;
+  actor.facingBack = Boolean(actor.facingBack);
   actor.animFrame = 'idle';
   actor.animFrameIndex = HERO_STRIP_FRAME_INDEX.idle;
   actor.pendingLungeX = 0;
@@ -201,34 +323,58 @@ export function startHeroActionMotion(actor, motion, dir = { x: 1, y: 0 }, optio
     actor.pendingLungeDur = 0;
   } else if (HERO_ANIM_TIMINGS[motion]) {
     const t = HERO_ANIM_TIMINGS[motion];
-    const windupDur = Math.max(0.045, t.windup * speedScale);
-    const activeDur = Math.max(0.10, t.active * speedScale);
-    actor.motionAction = motion;
-    actor.motionState = 'windup';
-    actor.motionDur = windupDur;
-    actor.motionTimer = windupDur;
-    actor.motionPhaseT = 0;
-    actor.comboStep = ((actor.comboStep || 0) + 1) % 2;
-    actor.castRaiseTimer = CAST_STANCES.has(motion) ? windupDur + activeDur : 0;
-    actor.lungeTimer = 0;
+    if (t.windup <= 0 && t.active > 0) {
+      // Zero-windup stance (e.g. rifle_auto): raise straight into aimed fire with immediate recoil pulse
+      const activeDur = Math.max(0.065, t.active * speedScale);
+      actor.motionAction = motion;
+      actor.motionState = 'strike';
+      actor.motionDur = activeDur;
+      actor.motionTimer = activeDur;
+      actor.motionPhaseT = 0;
+      actor.shotSeq = (actor.shotSeq || 0) + 1;
+      actor.comboStep = ((actor.comboStep || 0) + 1) % 2;
+      actor.castRaiseTimer = 0;
+      actor.lungeTimer = 0;
+      actor.pendingLungeX = 0;
+      actor.pendingLungeY = 0;
+      actor.pendingLungeDur = 0;
+    } else {
+      const windupDur = Math.max(0.045, t.windup * speedScale);
+      const activeDur = Math.max(0.10, t.active * speedScale);
+      actor.motionAction = motion;
+      actor.motionState = 'windup';
+      actor.motionDur = windupDur;
+      actor.motionTimer = windupDur;
+      actor.motionPhaseT = 0;
+      actor.comboStep = ((actor.comboStep || 0) + 1) % 2;
+      actor.castRaiseTimer = CAST_STANCES.has(motion) ? windupDur + activeDur : 0;
+      actor.lungeTimer = 0;
 
-    // Stance-tuned micro-lunge impulse on active release
-    const lungeMag =
-      motion === 'overhead_slam'
-        ? 0.44
-        : motion === 'shield_thrust'
-          ? 0.48
-          : motion === 'flurry_cross'
-            ? 0.34
-            : motion === 'throw_cast'
-              ? 0.22
-              : 0;
-    actor.pendingLungeX = (dir?.x || 0) * lungeMag;
-    actor.pendingLungeY = (dir?.y || 0) * lungeMag;
-    actor.pendingLungeDur = lungeMag > 0 ? activeDur : 0;
+      // Stance-tuned micro-lunge impulse on active release
+      const lungeMag =
+        motion === 'overhead_slam'
+          ? 0.44
+          : motion === 'shield_thrust'
+            ? 0.48
+            : motion === 'bat_swing'
+              ? 0.38
+              : motion === 'flurry_cross'
+                ? 0.34
+                : motion === 'throw_cast'
+                  ? 0.22
+                  : 0;
+      actor.pendingLungeX = (dir?.x || 0) * lungeMag;
+      actor.pendingLungeY = (dir?.y || 0) * lungeMag;
+      actor.pendingLungeDur = lungeMag > 0 ? activeDur : 0;
+    }
   }
 
-  actor.animFrame = resolveStripFrameFromState(actor.motionState, actor.strideStep || 0, 0);
+  actor.animFrame = resolveStripFrameFromState(
+    actor.motionState,
+    actor.strideStep || 0,
+    0,
+    actor.motionStance
+  );
   actor.animFrameIndex = HERO_STRIP_FRAME_INDEX[actor.animFrame] ?? 0;
 }
 
@@ -292,7 +438,10 @@ export function tickHeroAnimState(actor, dt) {
           actor.pendingLungeDur = 0;
         }
       } else if (actor.motionState === 'strike' || actor.motionState === 'cast') {
-        const recDur = Math.max(0.08, timingDef.recover * scale);
+        const recDur =
+          action === 'rifle_auto'
+            ? Math.max(0.36, timingDef.recover)
+            : Math.max(0.08, timingDef.recover * scale);
         actor.motionState = 'recover';
         actor.motionDur = recDur;
         actor.motionTimer = recDur;
@@ -314,7 +463,8 @@ export function tickHeroAnimState(actor, dt) {
   actor.animFrame = resolveStripFrameFromState(
     actor.motionState,
     actor.strideStep,
-    actor.motionPhaseT
+    actor.motionPhaseT,
+    actor.motionStance
   );
   actor.animFrameIndex = HERO_STRIP_FRAME_INDEX[actor.animFrame] ?? 0;
 }

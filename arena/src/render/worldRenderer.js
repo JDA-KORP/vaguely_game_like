@@ -966,6 +966,11 @@ export const worldRendererMethods = {
       ctx.stroke();
     }
 
+    if (this.performanceMode) {
+      ctx.restore();
+      return;
+    }
+
     // 2. Rising vertical translucent light curtains hugging the perimeter
     for (let k = 0; k < ribbonCount; k++) {
       const phase = (((this.time * 0.68 + k / ribbonCount + seed * 0.07) % 1) + 1) % 1;
@@ -1944,11 +1949,22 @@ export const worldRendererMethods = {
     const drawables = this._drawables;
     drawables.length = 0;
 
-    for (const obs of this.obstacles) {
-      if (obs.destroyed) continue;
+    const vw = this.getViewWidth ? this.getViewWidth() : this.canvas.width;
+    const vh = this.getViewHeight ? this.getViewHeight() : this.canvas.height;
+    const wc0 = this.screenToWorld(-260, -280);
+    const wc1 = this.screenToWorld(vw + 260, -280);
+    const wc2 = this.screenToWorld(vw + 260, vh + 320);
+    const wc3 = this.screenToWorld(-260, vh + 320);
+    const obsMinX = Math.min(wc0.x, wc1.x, wc2.x, wc3.x);
+    const obsMaxX = Math.max(wc0.x, wc1.x, wc2.x, wc3.x);
+    const obsMinY = Math.min(wc0.y, wc1.y, wc2.y, wc3.y);
+    const obsMaxY = Math.max(wc0.y, wc1.y, wc2.y, wc3.y);
+
+    const visitObstacle = (obs) => {
+      if (obs.destroyed) return;
       const obsMarginX = 180 + (obs.w || 1) * 32;
       const obsMarginY = 240 + (obs.heightM || 2) * 32;
-      if (!this._isInViewport(obs.x, obs.y, obsMarginX, obsMarginY)) continue;
+      if (!this._isInViewport(obs.x, obs.y, obsMarginX, obsMarginY)) return;
       const kind = String(obs.kind || '').toLowerCase();
       if (
         kind === 'gate_arch' ||
@@ -1988,6 +2004,12 @@ export const worldRendererMethods = {
         const depth = baseDepth + (obs.depthOffset ?? 0);
         drawables.push({ depth, kind: 'obstacle', layer: 'full', data: obs });
       }
+    };
+
+    if (this._forEachObstacleInBounds) {
+      this._forEachObstacleInBounds(obsMinX, obsMaxX, obsMinY, obsMaxY, visitObstacle);
+    } else {
+      for (const obs of this.obstacles) visitObstacle(obs);
     }
     for (const g of this.ghosts) {
       if (!this._isInViewport(g.x, g.y)) continue;
@@ -2794,6 +2816,7 @@ export const worldRendererMethods = {
       sizePx,
       time: this.time,
       flip: Boolean(actor.flip),
+      facingBack: Boolean(actor.facingBack),
       stealth: actor.stealthTimer > 0,
       zHeight: actor.zHeight || 0,
       hitFlash: actor.hitFlash > 0,

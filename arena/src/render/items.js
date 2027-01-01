@@ -5,7 +5,9 @@
  */
 
 import { RARITIES } from '../gear.js';
+import { bumpAssetVersion } from './assetVersion.js';
 import { RENDER_SCALE } from './renderScale.js';
+import { getCustomWeaponCanvas, hasCustomWeaponArt } from './weaponArt.js';
 
 // Existing 24 pixel-art weapon/gear PNGs (reused from hero equipment layer)
 import amuletPendantPng from '../../assets/sprites/weapons/amulet_pendant.webp';
@@ -267,13 +269,25 @@ const _pngCache = new Map();
 const _pngIconCache = new Map();
 
 function loadItemPng(artKey) {
-  if (!artKey || !ITEM_PNG_URLS[artKey] || typeof Image === 'undefined') return null;
+  if (!artKey) return null;
+  if (hasCustomWeaponArt(artKey)) {
+    let entry = _pngCache.get(artKey);
+    if (!entry) {
+      const canvas = getCustomWeaponCanvas(artKey);
+      if (!canvas) return null;
+      entry = { img: canvas, loaded: true, failed: false, waiters: [] };
+      _pngCache.set(artKey, entry);
+    }
+    return entry;
+  }
+  if (!ITEM_PNG_URLS[artKey] || typeof Image === 'undefined') return null;
   let entry = _pngCache.get(artKey);
   if (entry) return entry;
   const img = new Image();
   entry = { img, loaded: false, failed: false, waiters: [] };
   img.onload = () => {
     entry.loaded = true;
+    bumpAssetVersion('item');
     const list = entry.waiters.splice(0, entry.waiters.length);
     for (const fn of list) {
       try { fn(); } catch { /* ignore detached canvas errors */ }
@@ -303,6 +317,10 @@ function hexToRgb(hex) {
 
 function resolveItemArtSpec(item, resolved) {
   if (!item) return null;
+  // 0. Bespoke Unique, Mythic, and Class Set weapon canvases (zero tint, crisp 64x64 pixel art)
+  if (item.artKey && hasCustomWeaponArt(item.artKey)) {
+    return { artKey: item.artKey, tintKey: null, recolor: null };
+  }
   const slot = item.slot || 'MainHand';
   const subtype = item.subtype || '';
   const spriteKey = item.spriteKey || item.iconKey || '';
@@ -2002,11 +2020,21 @@ export function drawFloorLootDrop(ctx, drop, sx, sy, time = 0, hovered = false, 
   }
   ctx.restore();
 
-  // 3. Subtle Vertical Rarity Beam (magic, rare, scanned)
-  if (drop.item.rarity === 'magic' || drop.item.rarity === 'rare' || drop.item.rarity === 'scanned') {
-    const beamH = Math.round((drop.item.rarity === 'common' ? 20 : 38) * RENDER_SCALE);
-    const haloW = Math.max(5, Math.round(5.5 * RENDER_SCALE));
-    const coreW = Math.max(2, Math.round(2 * RENDER_SCALE));
+  // 3. Vertical Rarity Beam (magic, rare, scanned, unique, set, mythic)
+  const rKey = drop.item.rarity;
+  if (
+    rKey === 'magic' ||
+    rKey === 'rare' ||
+    rKey === 'scanned' ||
+    rKey === 'unique' ||
+    rKey === 'set' ||
+    rKey === 'mythic'
+  ) {
+    const isHighTier = rKey === 'unique' || rKey === 'set' || rKey === 'mythic';
+    const baseBeamH = rKey === 'mythic' ? 66 : rKey === 'unique' || rKey === 'set' ? 54 : 38;
+    const beamH = Math.round(baseBeamH * RENDER_SCALE);
+    const haloW = Math.max(5, Math.round((isHighTier ? 8.5 : 5.5) * RENDER_SCALE));
+    const coreW = Math.max(2, Math.round((isHighTier ? 2.8 : 2) * RENDER_SCALE));
 
     ctx.save();
     const haloGrad = ctx.createLinearGradient(sx, sy, sx, sy - beamH);
@@ -2015,12 +2043,12 @@ export function drawFloorLootDrop(ctx, drop, sx, sy, time = 0, hovered = false, 
     ctx.fillStyle = haloGrad;
     ctx.fillRect(Math.round(sx - haloW / 2), sy - beamH, haloW, beamH);
 
-    const coreGrad = ctx.createLinearGradient(sx, sy, sx, sy - beamH * 0.85);
+    const coreGrad = ctx.createLinearGradient(sx, sy, sx, sy - beamH * 0.88);
     coreGrad.addColorStop(0, rar.color);
     coreGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
-    ctx.globalAlpha = hovered ? 0.68 : 0.42;
+    ctx.globalAlpha = hovered ? 0.82 : isHighTier ? 0.65 : 0.42;
     ctx.fillStyle = coreGrad;
-    ctx.fillRect(Math.round(sx - coreW / 2), sy - Math.round(beamH * 0.85), coreW, Math.round(beamH * 0.85));
+    ctx.fillRect(Math.round(sx - coreW / 2), sy - Math.round(beamH * 0.88), coreW, Math.round(beamH * 0.88));
     ctx.restore();
   }
 

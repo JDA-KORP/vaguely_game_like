@@ -6,6 +6,8 @@
  * 256x256 ABGR ground-texture sampling logic.
  */
 
+import { bumpAssetVersion } from './assetVersion.js';
+
 const DEFAULT_CHROMA = Object.freeze({
   pass1Mag: 54,
   pass1MinRB: 100,
@@ -199,6 +201,7 @@ export function createMapAssetLoader({ groundUrl, sprites, chroma = {}, groundSi
       copy.set(src32);
       groundState.pixels = copy;
       groundState.loaded = true;
+      bumpAssetVersion('ground');
       for (const cb of groundReadyListeners) {
         try {
           cb();
@@ -242,6 +245,7 @@ export function createMapAssetLoader({ groundUrl, sprites, chroma = {}, groundSi
         if (processed) {
           entry.processed = processed;
           entry.loaded = true;
+          bumpAssetVersion('prop');
         }
       };
       img.src = spec.url;

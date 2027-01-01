@@ -22,7 +22,9 @@ export class MinimapRenderer {
   constructor() {
     this._exploredByZone = new Map();
     this._exploredCountByZone = new Map();
+    this._exploredVersionByZone = new Map();
     this._terrainMaskByZone = new Map();
+    this._terrainLayerCache = null;
   }
 
   _getGrid(zoneId) {
@@ -85,7 +87,11 @@ export class MinimapRenderer {
     if (!zoneId) return;
     this._exploredByZone.delete(zoneId);
     this._exploredCountByZone.delete(zoneId);
+    this._exploredVersionByZone.delete(zoneId);
     this._terrainMaskByZone.delete(zoneId);
+    if (this._terrainLayerCache?.zoneId === zoneId) {
+      this._terrainLayerCache = null;
+    }
   }
 
   reveal(zoneId, wx, wy, halfW = 76, halfH = 76, revealRadius = 24) {
@@ -125,6 +131,7 @@ export class MinimapRenderer {
     }
     if (added > 0) {
       this._exploredCountByZone.set(zoneId, (this._exploredCountByZone.get(zoneId) || 0) + added);
+      this._exploredVersionByZone.set(zoneId, (this._exploredVersionByZone.get(zoneId) || 0) + 1);
     }
   }
 
@@ -136,88 +143,141 @@ export class MinimapRenderer {
     return grid[gy * GRID_RES + gx] === 1;
   }
 
-  render(ctx, engine) {
+  ensureTerrainLayer(engine, size = 148) {
     const zone = engine.currentZone;
-    const p = engine.player;
-    if (!zone || !p) return;
-
-    const cw = engine.canvas.width;
-    const size = 148;
-    const pad = 12;
-    const x0 = cw - size - pad;
-    const y0 = 12;
+    if (!zone) return null;
     const hw = Math.max(10, zone.halfW || 76);
     const hh = Math.max(10, zone.halfH || 76);
     const zoneId = engine.currentZoneId || zone.id || 'zone';
     const grid = this._getGrid(zoneId);
     const terrainMaskEntry = this._getTerrainMask(zoneId, zone);
+    const exploredVersion = this._exploredVersionByZone.get(zoneId) || 0;
+
+    const rawTheme =
+      zone.caveTheme ||
+      zone.terrainTheme ||
+      (zone.mood === 'endless' ? zone.primaryMood : zone.mood) ||
+      'meadow';
+    const themeKey = rawTheme === 'caverns' ? 'cavern' : rawTheme;
+    const layerKey = `${zoneId}|${terrainMaskEntry?.key || zone.mood || 'meadow'}|${themeKey}|${size}`;
+
+    let dirty = false;
+    if (
+      !this._terrainLayerCache ||
+      this._terrainLayerCache.layerKey !== layerKey ||
+      this._terrainLayerCache.version !== exploredVersion
+    ) {
+      dirty = true;
+      let offCanvas = this._terrainLayerCache?.canvas;
+      if (!offCanvas && typeof document !== 'undefined') {
+        offCanvas = document.createElement('canvas');
+        offCanvas.width = size;
+        offCanvas.height = size;
+      }
+      let exploredWalkableCount = 0;
+      if (offCanvas) {
+        const octx = offCanvas.getContext('2d');
+        octx.clearRect(0, 0, size, size);
+        octx.fillStyle = terrainMaskEntry?.isCave ? 'rgba(5, 7, 12, 0.9)' : 'rgba(7, 10, 18, 0.88)';
+        octx.fillRect(0, 0, size, size);
+
+        const cellPx = size / GRID_RES;
+        if (terrainMaskEntry) {
+          const mask = terrainMaskEntry.mask;
+          const tPal = TERRAIN_MINIMAP_PALETTE[themeKey] || TERRAIN_MINIMAP_PALETTE.meadow;
+
+          octx.fillStyle = tPal.floor;
+          for (let gy = 0; gy < GRID_RES; gy++) {
+            const rowOff = gy * GRID_RES;
+            const py = gy * cellPx;
+            for (let gx = 0; gx < GRID_RES; gx++) {
+              const idx = rowOff + gx;
+              if (!grid[idx] || mask[idx] !== 2) continue;
+              exploredWalkableCount++;
+              octx.fillRect(gx * cellPx, py, cellPx + 0.45, cellPx + 0.45);
+            }
+          }
+
+          octx.fillStyle = tPal.wall;
+          for (let gy = 0; gy < GRID_RES; gy++) {
+            const rowOff = gy * GRID_RES;
+            const py = gy * cellPx;
+            for (let gx = 0; gx < GRID_RES; gx++) {
+              const idx = rowOff + gx;
+              if (!grid[idx] || mask[idx] !== 1) continue;
+              octx.fillRect(gx * cellPx, py, cellPx + 0.35, cellPx + 0.35);
+            }
+          }
+        } else {
+          const biomeTint =
+            zone.mood === 'hell'
+              ? 'rgba(180, 65, 45, 0.34)'
+              : zone.mood === 'mire'
+                ? 'rgba(65, 130, 85, 0.34)'
+                : zone.mood === 'cavern'
+                  ? 'rgba(95, 110, 145, 0.34)'
+                  : zone.mood === 'ruins'
+                    ? 'rgba(150, 135, 105, 0.34)'
+                    : 'rgba(72, 138, 92, 0.34)';
+          octx.fillStyle = biomeTint;
+          for (let gy = 0; gy < GRID_RES; gy++) {
+            const rowOff = gy * GRID_RES;
+            const py = gy * cellPx;
+            for (let gx = 0; gx < GRID_RES; gx++) {
+              if (!grid[rowOff + gx]) continue;
+              octx.fillRect(gx * cellPx, py, cellPx + 0.4, cellPx + 0.4);
+            }
+          }
+        }
+      }
+      this._terrainLayerCache = {
+        zoneId,
+        layerKey,
+        version: exploredVersion,
+        exploredWalkable: exploredWalkableCount,
+        canvas: offCanvas,
+      };
+    }
+
+    const exploredWalkable = this._terrainLayerCache.exploredWalkable;
+    const pct = terrainMaskEntry
+      ? Math.min(100, Math.round((exploredWalkable / terrainMaskEntry.walkableCount) * 100))
+      : Math.min(100, Math.round(((this._exploredCountByZone.get(zoneId) || 0) / (GRID_RES * GRID_RES)) * 100));
+
+    return {
+      canvas: this._terrainLayerCache.canvas,
+      layerKey,
+      version: exploredVersion,
+      dirty,
+      zoneId,
+      hw,
+      hh,
+      terrainMaskEntry,
+      pct,
+    };
+  }
+
+  render(ctx, engine) {
+    const zone = engine.currentZone;
+    const p = engine.player;
+    if (!zone || !p) return;
+
+    const cw = engine.getViewWidth ? engine.getViewWidth() : engine.canvas.width;
+    const size = 148;
+    const pad = 12;
+    const x0 = cw - size - pad;
+    const y0 = 12;
+    const layer = this.ensureTerrainLayer(engine, size);
+    if (!layer) return;
+    const { hw, hh, zoneId, terrainMaskEntry } = layer;
 
     const toMiniX = (wx) => x0 + ((wx + hw) / (hw * 2)) * size;
     const toMiniY = (wy) => y0 + ((wy + hh) / (hh * 2)) * size;
 
     ctx.save();
-    // Panel background (unexplored fog / impassable chasm & bedrock)
-    ctx.fillStyle = terrainMaskEntry?.isCave ? 'rgba(5, 7, 12, 0.9)' : 'rgba(7, 10, 18, 0.88)';
-    ctx.fillRect(x0, y0, size, size);
-
-    // Explored fog-of-war cells
-    const cellPx = size / GRID_RES;
-    let exploredWalkable = 0;
-
-    if (terrainMaskEntry) {
-      const mask = terrainMaskEntry.mask;
-      const rawTheme =
-        zone.caveTheme ||
-        zone.terrainTheme ||
-        (zone.mood === 'endless' ? zone.primaryMood : zone.mood) ||
-        'meadow';
-      const themeKey = rawTheme === 'caverns' ? 'cavern' : rawTheme;
-      const tPal = TERRAIN_MINIMAP_PALETTE[themeKey] || TERRAIN_MINIMAP_PALETTE.meadow;
-
-      // Pass 1: Explored walkable terrain / cave floor
-      ctx.fillStyle = tPal.floor;
-      for (let gy = 0; gy < GRID_RES; gy++) {
-        const rowOff = gy * GRID_RES;
-        const py = y0 + gy * cellPx;
-        for (let gx = 0; gx < GRID_RES; gx++) {
-          const idx = rowOff + gx;
-          if (!grid[idx] || mask[idx] !== 2) continue;
-          exploredWalkable++;
-          ctx.fillRect(x0 + gx * cellPx, py, cellPx + 0.45, cellPx + 0.45);
-        }
-      }
-
-      // Pass 2: Explored cliff / rock wall / shoreline boundary silhouette
-      ctx.fillStyle = tPal.wall;
-      for (let gy = 0; gy < GRID_RES; gy++) {
-        const rowOff = gy * GRID_RES;
-        const py = y0 + gy * cellPx;
-        for (let gx = 0; gx < GRID_RES; gx++) {
-          const idx = rowOff + gx;
-          if (!grid[idx] || mask[idx] !== 1) continue;
-          ctx.fillRect(x0 + gx * cellPx, py, cellPx + 0.35, cellPx + 0.35);
-        }
-      }
-    } else {
-      const biomeTint =
-        zone.mood === 'hell'
-          ? 'rgba(180, 65, 45, 0.34)'
-          : zone.mood === 'mire'
-            ? 'rgba(65, 130, 85, 0.34)'
-            : zone.mood === 'cavern'
-              ? 'rgba(95, 110, 145, 0.34)'
-              : zone.mood === 'ruins'
-                ? 'rgba(150, 135, 105, 0.34)'
-                : 'rgba(72, 138, 92, 0.34)';
-      ctx.fillStyle = biomeTint;
-      for (let gy = 0; gy < GRID_RES; gy++) {
-        const rowOff = gy * GRID_RES;
-        const py = y0 + gy * cellPx;
-        for (let gx = 0; gx < GRID_RES; gx++) {
-          if (!grid[rowOff + gx]) continue;
-          ctx.fillRect(x0 + gx * cellPx, py, cellPx + 0.4, cellPx + 0.4);
-        }
-      }
+    const exploredWalkable = this._terrainLayerCache.exploredWalkable;
+    if (this._terrainLayerCache.canvas) {
+      ctx.drawImage(this._terrainLayerCache.canvas, x0, y0);
     }
 
     // Safe Zone / Camp (always visible)
@@ -288,15 +348,15 @@ export class MinimapRenderer {
       }
     }
 
-    // High-tier floor drops (Set / Mythic)
+    // High-tier floor drops (Unique / Set / Mythic)
     const drops = engine.groundDrops || [];
     for (let i = 0; i < drops.length; i++) {
       const d = drops[i];
       const rar = d?.item?.rarity;
-      if (rar !== 'set' && rar !== 'mythic') continue;
+      if (rar !== 'set' && rar !== 'mythic' && rar !== 'unique') continue;
       const dx = toMiniX(d.x);
       const dy = toMiniY(d.y);
-      ctx.fillStyle = rar === 'mythic' ? '#ff5e3a' : '#34d399';
+      ctx.fillStyle = rar === 'mythic' ? '#ff5e3a' : rar === 'unique' ? '#ff9f2e' : '#34d399';
       ctx.fillRect(dx - 1.5, dy - 1.5, 3, 3);
     }
 
