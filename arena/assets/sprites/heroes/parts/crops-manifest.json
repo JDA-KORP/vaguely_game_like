@@ -1,0 +1,944 @@
+{
+  "generatedAt": "2027-01-01T23:26:07.013Z",
+  "totalFiles": 84,
+  "builds": {
+    "warrior": {
+      "front": {
+        "sourceStrip": "warrior_strip6.webp",
+        "sourceBaseFlip": true,
+        "parts": {
+          "head": {
+            "file": "warrior_front_head.webp",
+            "x": 59,
+            "y": 8,
+            "w": 49,
+            "h": 36,
+            "pivotX": 24.2,
+            "pivotY": 17,
+            "overlapPx": 4
+          },
+          "torso": {
+            "file": "warrior_front_torso.webp",
+            "x": 65,
+            "y": 37,
+            "w": 35,
+            "h": 56,
+            "pivotX": 17.4,
+            "pivotY": 47,
+            "overlapPx": 4
+          },
+          "arm_l": {
+            "file": "warrior_front_arm_l.webp",
+            "x": 35,
+            "y": 34,
+            "w": 38,
+            "h": 62,
+            "pivotX": 32.2,
+            "pivotY": 7.2,
+            "overlapPx": 4
+          },
+          "arm_r": {
+            "file": "warrior_front_arm_r.webp",
+            "x": 92,
+            "y": 34,
+            "w": 40,
+            "h": 54,
+            "pivotX": 5.6,
+            "pivotY": 7.2,
+            "overlapPx": 4
+          },
+          "leg_l": {
+            "file": "warrior_front_leg_l.webp",
+            "x": 40,
+            "y": 82,
+            "w": 45,
+            "h": 78,
+            "pivotX": 34.2,
+            "pivotY": 4,
+            "overlapPx": 4
+          },
+          "leg_r": {
+            "file": "warrior_front_leg_r.webp",
+            "x": 80,
+            "y": 82,
+            "w": 45,
+            "h": 78,
+            "pivotX": 10.6,
+            "pivotY": 4,
+            "overlapPx": 4
+          }
+        }
+      },
+      "back": {
+        "sourceStrip": "warrior_back_strip6.webp",
+        "sourceBaseFlip": true,
+        "parts": {
+          "head": {
+            "file": "warrior_back_head.webp",
+            "x": 59,
+            "y": 8,
+            "w": 49,
+            "h": 37,
+            "pivotX": 24.2,
+            "pivotY": 17.6,
+            "overlapPx": 4
+          },
+          "torso": {
+            "file": "warrior_back_torso.webp",
+            "x": 64,
+            "y": 38,
+            "w": 35,
+            "h": 56,
+            "pivotX": 17.6,
+            "pivotY": 46.8,
+            "overlapPx": 4
+          },
+          "arm_l": {
+            "file": "warrior_back_arm_l.webp",
+            "x": 35,
+            "y": 35,
+            "w": 37,
+            "h": 62,
+            "pivotX": 31.4,
+            "pivotY": 7,
+            "overlapPx": 4
+          },
+          "arm_r": {
+            "file": "warrior_back_arm_r.webp",
+            "x": 91,
+            "y": 35,
+            "w": 41,
+            "h": 60,
+            "pivotX": 5.8,
+            "pivotY": 7,
+            "overlapPx": 4
+          },
+          "leg_l": {
+            "file": "warrior_back_leg_l.webp",
+            "x": 39,
+            "y": 83,
+            "w": 45,
+            "h": 77,
+            "pivotX": 34.4,
+            "pivotY": 3.8,
+            "overlapPx": 4
+          },
+          "leg_r": {
+            "file": "warrior_back_leg_r.webp",
+            "x": 79,
+            "y": 83,
+            "w": 45,
+            "h": 77,
+            "pivotX": 10.8,
+            "pivotY": 3.8,
+            "overlapPx": 4
+          }
+        }
+      }
+    },
+    "paladin": {
+      "front": {
+        "sourceStrip": "paladin_strip6.webp",
+        "sourceBaseFlip": false,
+        "parts": {
+          "head": {
+            "file": "paladin_front_head.webp",
+            "x": 59,
+            "y": 8,
+            "w": 49,
+            "h": 39,
+            "pivotX": 24.2,
+            "pivotY": 18.9,
+            "overlapPx": 4
+          },
+          "torso": {
+            "file": "paladin_front_torso.webp",
+            "x": 62,
+            "y": 40,
+            "w": 38,
+            "h": 57,
+            "pivotX": 18.8,
+            "pivotY": 48.1,
+            "overlapPx": 4
+          },
+          "arm_l": {
+            "file": "paladin_front_arm_l.webp",
+            "x": 41,
+            "y": 37,
+            "w": 28,
+            "h": 61,
+            "pivotX": 22.8,
+            "pivotY": 6.6,
+            "overlapPx": 4
+          },
+          "arm_r": {
+            "file": "paladin_front_arm_r.webp",
+            "x": 92,
+            "y": 37,
+            "w": 37,
+            "h": 54,
+            "pivotX": 5.8,
+            "pivotY": 6.6,
+            "overlapPx": 4
+          },
+          "leg_l": {
+            "file": "paladin_front_leg_l.webp",
+            "x": 38,
+            "y": 86,
+            "w": 45,
+            "h": 74,
+            "pivotX": 34.6,
+            "pivotY": 4.1,
+            "overlapPx": 4
+          },
+          "leg_r": {
+            "file": "paladin_front_leg_r.webp",
+            "x": 78,
+            "y": 86,
+            "w": 45,
+            "h": 74,
+            "pivotX": 11,
+            "pivotY": 4.1,
+            "overlapPx": 4
+          }
+        }
+      },
+      "back": {
+        "sourceStrip": "paladin_back_strip6.webp",
+        "sourceBaseFlip": false,
+        "parts": {
+          "head": {
+            "file": "paladin_back_head.webp",
+            "x": 56,
+            "y": 8,
+            "w": 49,
+            "h": 39,
+            "pivotX": 24.8,
+            "pivotY": 18.9,
+            "overlapPx": 4
+          },
+          "torso": {
+            "file": "paladin_back_torso.webp",
+            "x": 60,
+            "y": 40,
+            "w": 38,
+            "h": 57,
+            "pivotX": 19.2,
+            "pivotY": 48.1,
+            "overlapPx": 4
+          },
+          "arm_l": {
+            "file": "paladin_back_arm_l.webp",
+            "x": 43,
+            "y": 37,
+            "w": 25,
+            "h": 59,
+            "pivotX": 19.2,
+            "pivotY": 6.6,
+            "overlapPx": 4
+          },
+          "arm_r": {
+            "file": "paladin_back_arm_r.webp",
+            "x": 91,
+            "y": 37,
+            "w": 35,
+            "h": 60,
+            "pivotX": 5.2,
+            "pivotY": 6.6,
+            "overlapPx": 4
+          },
+          "leg_l": {
+            "file": "paladin_back_leg_l.webp",
+            "x": 37,
+            "y": 86,
+            "w": 45,
+            "h": 74,
+            "pivotX": 34,
+            "pivotY": 4.1,
+            "overlapPx": 4
+          },
+          "leg_r": {
+            "file": "paladin_back_leg_r.webp",
+            "x": 77,
+            "y": 86,
+            "w": 45,
+            "h": 74,
+            "pivotX": 10.4,
+            "pivotY": 4.1,
+            "overlapPx": 4
+          }
+        }
+      }
+    },
+    "cleric": {
+      "front": {
+        "sourceStrip": "cleric_strip6.webp",
+        "sourceBaseFlip": false,
+        "parts": {
+          "head": {
+            "file": "cleric_front_head.webp",
+            "x": 53,
+            "y": 8,
+            "w": 49,
+            "h": 41,
+            "pivotX": 24.6,
+            "pivotY": 22.4,
+            "overlapPx": 4
+          },
+          "torso": {
+            "file": "cleric_front_torso.webp",
+            "x": 59,
+            "y": 42,
+            "w": 37,
+            "h": 57,
+            "pivotX": 18.6,
+            "pivotY": 48.1,
+            "overlapPx": 4
+          },
+          "arm_l": {
+            "file": "cleric_front_arm_l.webp",
+            "x": 43,
+            "y": 39,
+            "w": 24,
+            "h": 49,
+            "pivotX": 18.3,
+            "pivotY": 7.4,
+            "overlapPx": 4
+          },
+          "arm_r": {
+            "file": "cleric_front_arm_r.webp",
+            "x": 88,
+            "y": 39,
+            "w": 34,
+            "h": 47,
+            "pivotX": 5.9,
+            "pivotY": 7.4,
+            "overlapPx": 4
+          },
+          "leg_l": {
+            "file": "cleric_front_leg_l.webp",
+            "x": 35,
+            "y": 88,
+            "w": 45,
+            "h": 72,
+            "pivotX": 35.9,
+            "pivotY": 4.1,
+            "overlapPx": 4
+          },
+          "leg_r": {
+            "file": "cleric_front_leg_r.webp",
+            "x": 75,
+            "y": 88,
+            "w": 45,
+            "h": 72,
+            "pivotX": 9.3,
+            "pivotY": 4.1,
+            "overlapPx": 4
+          }
+        }
+      },
+      "back": {
+        "sourceStrip": "cleric_back_strip6.webp",
+        "sourceBaseFlip": false,
+        "parts": {
+          "head": {
+            "file": "cleric_back_head.webp",
+            "x": 52,
+            "y": 8,
+            "w": 49,
+            "h": 41,
+            "pivotX": 24.8,
+            "pivotY": 22.4,
+            "overlapPx": 4
+          },
+          "torso": {
+            "file": "cleric_back_torso.webp",
+            "x": 59,
+            "y": 42,
+            "w": 36,
+            "h": 57,
+            "pivotX": 17.8,
+            "pivotY": 48.1,
+            "overlapPx": 4
+          },
+          "arm_l": {
+            "file": "cleric_back_arm_l.webp",
+            "x": 39,
+            "y": 39,
+            "w": 27,
+            "h": 62,
+            "pivotX": 21.5,
+            "pivotY": 7.4,
+            "overlapPx": 4
+          },
+          "arm_r": {
+            "file": "cleric_back_arm_r.webp",
+            "x": 88,
+            "y": 39,
+            "w": 28,
+            "h": 61,
+            "pivotX": 5.1,
+            "pivotY": 7.4,
+            "overlapPx": 4
+          },
+          "leg_l": {
+            "file": "cleric_back_leg_l.webp",
+            "x": 34,
+            "y": 88,
+            "w": 45,
+            "h": 72,
+            "pivotX": 36.1,
+            "pivotY": 4.1,
+            "overlapPx": 4
+          },
+          "leg_r": {
+            "file": "cleric_back_leg_r.webp",
+            "x": 74,
+            "y": 88,
+            "w": 45,
+            "h": 72,
+            "pivotX": 9.5,
+            "pivotY": 4.1,
+            "overlapPx": 4
+          }
+        }
+      }
+    },
+    "witch": {
+      "front": {
+        "sourceStrip": "witch_strip6.webp",
+        "sourceBaseFlip": false,
+        "parts": {
+          "head": {
+            "file": "witch_front_head.webp",
+            "x": 60,
+            "y": 8,
+            "w": 49,
+            "h": 42,
+            "pivotX": 24.8,
+            "pivotY": 23.2,
+            "overlapPx": 4
+          },
+          "torso": {
+            "file": "witch_front_torso.webp",
+            "x": 67,
+            "y": 43,
+            "w": 35,
+            "h": 57,
+            "pivotX": 17.8,
+            "pivotY": 47.9,
+            "overlapPx": 4
+          },
+          "arm_l": {
+            "file": "witch_front_arm_l.webp",
+            "x": 50,
+            "y": 40,
+            "w": 24,
+            "h": 49,
+            "pivotX": 18.5,
+            "pivotY": 7.2,
+            "overlapPx": 4
+          },
+          "arm_r": {
+            "file": "witch_front_arm_r.webp",
+            "x": 96,
+            "y": 40,
+            "w": 34,
+            "h": 47,
+            "pivotX": 5.1,
+            "pivotY": 7.2,
+            "overlapPx": 4
+          },
+          "leg_l": {
+            "file": "witch_front_leg_l.webp",
+            "x": 42,
+            "y": 89,
+            "w": 45,
+            "h": 71,
+            "pivotX": 36.8,
+            "pivotY": 3.9,
+            "overlapPx": 4
+          },
+          "leg_r": {
+            "file": "witch_front_leg_r.webp",
+            "x": 82,
+            "y": 89,
+            "w": 45,
+            "h": 71,
+            "pivotX": 8.8,
+            "pivotY": 3.9,
+            "overlapPx": 4
+          }
+        }
+      },
+      "back": {
+        "sourceStrip": "witch_back_strip6.webp",
+        "sourceBaseFlip": false,
+        "parts": {
+          "head": {
+            "file": "witch_back_head.webp",
+            "x": 62,
+            "y": 8,
+            "w": 49,
+            "h": 42,
+            "pivotX": 24.4,
+            "pivotY": 23.2,
+            "overlapPx": 4
+          },
+          "torso": {
+            "file": "witch_back_torso.webp",
+            "x": 68,
+            "y": 43,
+            "w": 35,
+            "h": 57,
+            "pivotX": 17.6,
+            "pivotY": 47.9,
+            "overlapPx": 4
+          },
+          "arm_l": {
+            "file": "witch_back_arm_l.webp",
+            "x": 51,
+            "y": 40,
+            "w": 24,
+            "h": 56,
+            "pivotX": 18.3,
+            "pivotY": 7.2,
+            "overlapPx": 4
+          },
+          "arm_r": {
+            "file": "witch_back_arm_r.webp",
+            "x": 96,
+            "y": 40,
+            "w": 29,
+            "h": 61,
+            "pivotX": 5.9,
+            "pivotY": 7.2,
+            "overlapPx": 4
+          },
+          "leg_l": {
+            "file": "witch_back_leg_l.webp",
+            "x": 43,
+            "y": 89,
+            "w": 45,
+            "h": 71,
+            "pivotX": 36.6,
+            "pivotY": 3.9,
+            "overlapPx": 4
+          },
+          "leg_r": {
+            "file": "witch_back_leg_r.webp",
+            "x": 83,
+            "y": 89,
+            "w": 45,
+            "h": 71,
+            "pivotX": 8.6,
+            "pivotY": 3.9,
+            "overlapPx": 4
+          }
+        }
+      }
+    },
+    "ranger": {
+      "front": {
+        "sourceStrip": "ranger_strip6.webp",
+        "sourceBaseFlip": false,
+        "parts": {
+          "head": {
+            "file": "ranger_front_head.webp",
+            "x": 68,
+            "y": 8,
+            "w": 49,
+            "h": 45,
+            "pivotX": 24.2,
+            "pivotY": 23.7,
+            "overlapPx": 4
+          },
+          "torso": {
+            "file": "ranger_front_torso.webp",
+            "x": 67,
+            "y": 46,
+            "w": 36,
+            "h": 56,
+            "pivotX": 17.8,
+            "pivotY": 47.3,
+            "overlapPx": 4
+          },
+          "arm_l": {
+            "file": "ranger_front_arm_l.webp",
+            "x": 44,
+            "y": 43,
+            "w": 30,
+            "h": 52,
+            "pivotX": 24.9,
+            "pivotY": 6.6,
+            "overlapPx": 4
+          },
+          "arm_r": {
+            "file": "ranger_front_arm_r.webp",
+            "x": 95,
+            "y": 43,
+            "w": 40,
+            "h": 53,
+            "pivotX": 5.7,
+            "pivotY": 6.6,
+            "overlapPx": 4
+          },
+          "leg_l": {
+            "file": "ranger_front_leg_l.webp",
+            "x": 42,
+            "y": 91,
+            "w": 45,
+            "h": 69,
+            "pivotX": 36.3,
+            "pivotY": 4.3,
+            "overlapPx": 4
+          },
+          "leg_r": {
+            "file": "ranger_front_leg_r.webp",
+            "x": 82,
+            "y": 91,
+            "w": 45,
+            "h": 69,
+            "pivotX": 9.3,
+            "pivotY": 4.3,
+            "overlapPx": 4
+          }
+        }
+      },
+      "back": {
+        "sourceStrip": "ranger_back_strip6.webp",
+        "sourceBaseFlip": false,
+        "parts": {
+          "head": {
+            "file": "ranger_back_head.webp",
+            "x": 64,
+            "y": 8,
+            "w": 48,
+            "h": 45,
+            "pivotX": 24,
+            "pivotY": 23.7,
+            "overlapPx": 4
+          },
+          "torso": {
+            "file": "ranger_back_torso.webp",
+            "x": 66,
+            "y": 46,
+            "w": 36,
+            "h": 56,
+            "pivotX": 18,
+            "pivotY": 47.3,
+            "overlapPx": 4
+          },
+          "arm_l": {
+            "file": "ranger_back_arm_l.webp",
+            "x": 44,
+            "y": 43,
+            "w": 30,
+            "h": 52,
+            "pivotX": 24.1,
+            "pivotY": 6.6,
+            "overlapPx": 4
+          },
+          "arm_r": {
+            "file": "ranger_back_arm_r.webp",
+            "x": 94,
+            "y": 43,
+            "w": 41,
+            "h": 53,
+            "pivotX": 5.9,
+            "pivotY": 6.6,
+            "overlapPx": 4
+          },
+          "leg_l": {
+            "file": "ranger_back_leg_l.webp",
+            "x": 42,
+            "y": 91,
+            "w": 44,
+            "h": 69,
+            "pivotX": 35.5,
+            "pivotY": 4.3,
+            "overlapPx": 4
+          },
+          "leg_r": {
+            "file": "ranger_back_leg_r.webp",
+            "x": 82,
+            "y": 91,
+            "w": 44,
+            "h": 69,
+            "pivotX": 8.5,
+            "pivotY": 4.3,
+            "overlapPx": 4
+          }
+        }
+      }
+    },
+    "assassin": {
+      "front": {
+        "sourceStrip": "assassin_strip6.webp",
+        "sourceBaseFlip": true,
+        "parts": {
+          "head": {
+            "file": "assassin_front_head.webp",
+            "x": 60,
+            "y": 8,
+            "w": 48,
+            "h": 36,
+            "pivotX": 24,
+            "pivotY": 18.6,
+            "overlapPx": 4
+          },
+          "torso": {
+            "file": "assassin_front_torso.webp",
+            "x": 62,
+            "y": 37,
+            "w": 38,
+            "h": 56,
+            "pivotX": 18.8,
+            "pivotY": 46.6,
+            "overlapPx": 4
+          },
+          "arm_l": {
+            "file": "assassin_front_arm_l.webp",
+            "x": 37,
+            "y": 34,
+            "w": 32,
+            "h": 62,
+            "pivotX": 26.8,
+            "pivotY": 6.7,
+            "overlapPx": 4
+          },
+          "arm_r": {
+            "file": "assassin_front_arm_r.webp",
+            "x": 92,
+            "y": 34,
+            "w": 42,
+            "h": 49,
+            "pivotX": 5.8,
+            "pivotY": 6.7,
+            "overlapPx": 4
+          },
+          "leg_l": {
+            "file": "assassin_front_leg_l.webp",
+            "x": 38,
+            "y": 82,
+            "w": 45,
+            "h": 78,
+            "pivotX": 35.6,
+            "pivotY": 3.6,
+            "overlapPx": 4
+          },
+          "leg_r": {
+            "file": "assassin_front_leg_r.webp",
+            "x": 78,
+            "y": 82,
+            "w": 45,
+            "h": 78,
+            "pivotX": 10,
+            "pivotY": 3.6,
+            "overlapPx": 4
+          }
+        }
+      },
+      "back": {
+        "sourceStrip": "assassin_back_strip6.webp",
+        "sourceBaseFlip": true,
+        "parts": {
+          "head": {
+            "file": "assassin_back_head.webp",
+            "x": 57,
+            "y": 8,
+            "w": 49,
+            "h": 36,
+            "pivotX": 24.6,
+            "pivotY": 18.6,
+            "overlapPx": 4
+          },
+          "torso": {
+            "file": "assassin_back_torso.webp",
+            "x": 60,
+            "y": 37,
+            "w": 38,
+            "h": 56,
+            "pivotX": 19.2,
+            "pivotY": 46.6,
+            "overlapPx": 4
+          },
+          "arm_l": {
+            "file": "assassin_back_arm_l.webp",
+            "x": 32,
+            "y": 34,
+            "w": 36,
+            "h": 62,
+            "pivotX": 30.2,
+            "pivotY": 6.7,
+            "overlapPx": 4
+          },
+          "arm_r": {
+            "file": "assassin_back_arm_r.webp",
+            "x": 91,
+            "y": 34,
+            "w": 40,
+            "h": 60,
+            "pivotX": 5.2,
+            "pivotY": 6.7,
+            "overlapPx": 4
+          },
+          "leg_l": {
+            "file": "assassin_back_leg_l.webp",
+            "x": 37,
+            "y": 82,
+            "w": 45,
+            "h": 78,
+            "pivotX": 35,
+            "pivotY": 3.6,
+            "overlapPx": 4
+          },
+          "leg_r": {
+            "file": "assassin_back_leg_r.webp",
+            "x": 77,
+            "y": 82,
+            "w": 45,
+            "h": 78,
+            "pivotX": 9.4,
+            "pivotY": 3.6,
+            "overlapPx": 4
+          }
+        }
+      }
+    },
+    "necromancer": {
+      "front": {
+        "sourceStrip": "necromancer_strip6.webp",
+        "sourceBaseFlip": false,
+        "parts": {
+          "head": {
+            "file": "necromancer_front_head.webp",
+            "x": 60,
+            "y": 8,
+            "w": 49,
+            "h": 44,
+            "pivotX": 24.8,
+            "pivotY": 21.4,
+            "overlapPx": 4
+          },
+          "torso": {
+            "file": "necromancer_front_torso.webp",
+            "x": 64,
+            "y": 45,
+            "w": 36,
+            "h": 58,
+            "pivotX": 18.4,
+            "pivotY": 48.7,
+            "overlapPx": 4
+          },
+          "arm_l": {
+            "file": "necromancer_front_arm_l.webp",
+            "x": 47,
+            "y": 42,
+            "w": 25,
+            "h": 58,
+            "pivotX": 19.1,
+            "pivotY": 7.2,
+            "overlapPx": 4
+          },
+          "arm_r": {
+            "file": "necromancer_front_arm_r.webp",
+            "x": 93,
+            "y": 42,
+            "w": 36,
+            "h": 48,
+            "pivotX": 5.7,
+            "pivotY": 7.2,
+            "overlapPx": 4
+          },
+          "leg_l": {
+            "file": "necromancer_front_leg_l.webp",
+            "x": 40,
+            "y": 92,
+            "w": 45,
+            "h": 68,
+            "pivotX": 36.2,
+            "pivotY": 3.7,
+            "overlapPx": 4
+          },
+          "leg_r": {
+            "file": "necromancer_front_leg_r.webp",
+            "x": 80,
+            "y": 92,
+            "w": 45,
+            "h": 68,
+            "pivotX": 8.6,
+            "pivotY": 3.7,
+            "overlapPx": 4
+          }
+        }
+      },
+      "back": {
+        "sourceStrip": "necromancer_back_strip6.webp",
+        "sourceBaseFlip": false,
+        "parts": {
+          "head": {
+            "file": "necromancer_back_head.webp",
+            "x": 62,
+            "y": 8,
+            "w": 49,
+            "h": 44,
+            "pivotX": 24.7,
+            "pivotY": 21.4,
+            "overlapPx": 4
+          },
+          "torso": {
+            "file": "necromancer_back_torso.webp",
+            "x": 66,
+            "y": 45,
+            "w": 36,
+            "h": 58,
+            "pivotX": 18,
+            "pivotY": 48.7,
+            "overlapPx": 4
+          },
+          "arm_l": {
+            "file": "necromancer_back_arm_l.webp",
+            "x": 49,
+            "y": 42,
+            "w": 24,
+            "h": 60,
+            "pivotX": 18.7,
+            "pivotY": 7.2,
+            "overlapPx": 4
+          },
+          "arm_r": {
+            "file": "necromancer_back_arm_r.webp",
+            "x": 95,
+            "y": 42,
+            "w": 31,
+            "h": 62,
+            "pivotX": 5.3,
+            "pivotY": 7.2,
+            "overlapPx": 4
+          },
+          "leg_l": {
+            "file": "necromancer_back_leg_l.webp",
+            "x": 42,
+            "y": 92,
+            "w": 44,
+            "h": 68,
+            "pivotX": 35.8,
+            "pivotY": 3.7,
+            "overlapPx": 4
+          },
+          "leg_r": {
+            "file": "necromancer_back_leg_r.webp",
+            "x": 82,
+            "y": 92,
+            "w": 44,
+            "h": 68,
+            "pivotX": 8.2,
+            "pivotY": 3.7,
+            "overlapPx": 4
+          }
+        }
+      }
+    }
+  }
+}

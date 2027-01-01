@@ -49,6 +49,7 @@ import { CHUNK_SIZE } from '../core/chunkGen.js';
 import { TILE_W, TILE_H, HERO_RENDER_PX_SCALED, RENDER_SCALE } from './renderScale.js';
 import { ENEMY_SKILL_THEMES } from '../core/enemySkills.js';
 import { assetLoadVersions } from './assetVersion.js';
+import { HeroRigBridge, RigDebugOverlay } from '../rig/index.ts';
 
 // ---------------------------------------------------------------------------
 // Fast CSS color -> { color: 0xRRGGBB, alpha: 0..1 } cache
@@ -188,6 +189,7 @@ class SpritePool {
     spr.scale.set(1, 1);
     spr.anchor.set(0, 0);
     spr.blendMode = this.defaultBlendMode;
+    spr.zIndex = this.used;
     return spr;
   }
 
@@ -457,7 +459,14 @@ export class PixiArenaRenderer {
 
     // 4. Y-sorted world actors, obstacles, structures, hero, enemies, NPCs, orbits, spikes
     this.worldLayer = new Container();
+    this.worldLayer.sortableChildren = true;
     this.worldPool = new SpritePool(this.worldLayer);
+
+    // 4b. Shared PixiJS bone/socket hero rig + toggleable debug overlay
+    this.heroRigBridge = new HeroRigBridge();
+    this.heroRigBridge.controller.root.visible = false;
+    this.worldLayer.addChild(this.heroRigBridge.controller.root);
+    this.rigDebugOverlay = new RigDebugOverlay({ enabled: false });
 
     // 5. World UI (enemy/minion/destructible HP bars, lock reticles, status bars)
     this.worldUiGfx = new Graphics();
@@ -525,6 +534,7 @@ export class PixiArenaRenderer {
       this.lootLabelLayer,
       this.lightingSprite,
       this.inspectorGfx,
+      this.rigDebugOverlay.container,
       this.uiSpriteLayer,
       this.minimapContainer
     );
@@ -573,6 +583,14 @@ export class PixiArenaRenderer {
       for (const tex of Object.values(this.utilTex)) {
         try { tex.destroy(true); } catch {}
       }
+    }
+    if (this.heroRigBridge) {
+      try { this.heroRigBridge.destroy(); } catch {}
+      this.heroRigBridge = null;
+    }
+    if (this.rigDebugOverlay) {
+      try { this.rigDebugOverlay.destroy(); } catch {}
+      this.rigDebugOverlay = null;
     }
     if (this.app) {
       try { this.app.destroy(false, { children: true }); } catch {}
@@ -2067,9 +2085,70 @@ export class PixiArenaRenderer {
           actor.x + (actor.lungeX || 0) * lungeFrac + (actor.shakeX || 0),
           actor.y + (actor.lungeY || 0) * lungeFrac
         );
-        const stamp = this._updateHeroStamp(actor);
-        const spr = this.worldPool.acquire(stamp.texture);
-        spr.position.set(Math.round(sc.x - 110), Math.round(sc.y - 195));
+        const insp = engine.debugInspector;
+        const usePixiRig = Boolean(insp?.usePixiRig && this.heroRigBridge);
+        const showRigOverlay = Boolean(insp?.rigDebug && this.heroRigBridge);
+
+        let rigSyncRes = null;
+        if (usePixiRig || showRigOverlay) {
+          const pose = engine._computeMotionPose(actor);
+          const rigCtrl = engine.rigDebugControl;
+          const debugPoseOverride =
+            rigCtrl && rigCtrl.animName && rigCtrl.animName !== 'live'
+              ? {
+                  animName: rigCtrl.animName,
+                  frameIndex: rigCtrl.frameIndex || 0,
+                  flipX: rigCtrl.flipOverride === null ? undefined : Boolean(rigCtrl.flipOverride),
+                }
+              : null;
+          rigSyncRes = this.heroRigBridge.sync({
+            classId: engine.classId,
+            poseState: pose.state,
+            strideStep: pose.strideStep || 0,
+            phaseT: pose.t || 0,
+            flipX: Boolean(actor.flip),
+            facingBack: Boolean(actor.facingBack),
+            screenX: sc.x,
+            screenY: sc.y,
+            sizePx: HERO_RENDER_PX_SCALED,
+            liftPx: actor.zHeight || 0,
+            stealth: actor.stealthTimer > 0,
+            hitFlash: actor.hitFlash > 0,
+            equipment: engine.equipment || null,
+            debugPoseOverride,
+          });
+        }
+
+        // Only render the PixiJS rig when real cropped body parts (and equipped textures in non-debug mode)
+        // are ready; otherwise fall back cleanly to the legacy PixiJS sprite stamp (zero synthetic shapes).
+        const canRenderRig = Boolean(
+          usePixiRig &&
+            rigSyncRes &&
+            (rigSyncRes.ready || (showRigOverlay && rigSyncRes.bodyReady)),
+        );
+
+        if (canRenderRig) {
+          const rigRoot = this.heroRigBridge.controller.root;
+          rigRoot.visible = true;
+          rigRoot.zIndex = this.worldPool.used + 0.5;
+          const lift = Math.max(0, actor.zHeight || 0);
+          const shadowScale = Math.max(0.55, 1 - lift * 0.008);
+          const shW = Math.round(HERO_RENDER_PX_SCALED * 0.27 * shadowScale);
+          const shH = Math.round(HERO_RENDER_PX_SCALED * 0.105 * shadowScale);
+          const shAlpha = actor.stealthTimer > 0 ? 0.16 : 0.36;
+          this.groundGfx
+            .ellipse(sc.x, sc.y + 1, shW * 1.18, shH * 1.18)
+            .fill({ color: 0x05040a, alpha: shAlpha * 0.55 })
+            .ellipse(sc.x, sc.y + 1, shW * 0.78, shH * 0.76)
+            .fill({ color: 0x05040a, alpha: shAlpha });
+        } else {
+          if (this.heroRigBridge) {
+            this.heroRigBridge.controller.root.visible = false;
+          }
+          const stamp = this._updateHeroStamp(actor);
+          const spr = this.worldPool.acquire(stamp.texture);
+          spr.position.set(Math.round(sc.x - 110), Math.round(sc.y - 195));
+        }
       } else if (item.kind === 'partner') {
         const actor = item.data;
         const lungeDur = actor.lungeDur || 0.16;
@@ -2877,6 +2956,18 @@ export class PixiArenaRenderer {
   _renderInspectorOverlays() {
     const engine = this.engine;
     const insp = engine.debugInspector;
+    if (this.heroRigBridge) {
+      this.heroRigBridge.setTelemetryEnabled(Boolean(insp?.rigDebug || insp?.rigTelemetry));
+    }
+    if (this.rigDebugOverlay) {
+      const rigDebugOn = Boolean(insp?.rigDebug);
+      this.rigDebugOverlay.setEnabled(rigDebugOn);
+      if (rigDebugOn && this.heroRigBridge && engine.player) {
+        const missingKeys = this.heroRigBridge.getLastSyncResult()?.missingKeys ?? [];
+        const rigActive = Boolean(this.heroRigBridge.controller.root.visible);
+        this.rigDebugOverlay.update(this.heroRigBridge.controller, missingKeys, rigActive ? 'RIG' : 'LEGACY');
+      }
+    }
     if (
       !insp ||
       (!insp.hitboxes && !insp.spawns && !insp.destructibles && !insp.secrets && !insp.bossSpots && !insp.dens && !insp.enemyMeta)

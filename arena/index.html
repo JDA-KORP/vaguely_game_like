@@ -376,6 +376,39 @@
               <input type="checkbox" id="insp-enemy-meta" />
               <span>Enemy Meta</span>
             </label>
+            <label class="mini-toggle" title="Toggle PixiJS bone links, joint crosshairs, and socket labels over the active hero (F8)">
+              <input type="checkbox" id="insp-rig-debug" />
+              <span>Rig Overlay [F8]</span>
+            </label>
+            <label class="mini-toggle" title="Toggle PixiJS bone/socket rig using real cropped hero sheet parts (defaults off until F8 walk/strike/hit check passes; ?pixiRig=1).">
+              <input type="checkbox" id="insp-use-pixi-rig" />
+              <span>Pixi Rig (Beta)</span>
+            </label>
+            <label class="mini-toggle" title="Enable throttled console summary of missing slot textures, legacy chest fallbacks, and missing socket entries.">
+              <input type="checkbox" id="insp-rig-telemetry" />
+              <span>Rig Telemetry</span>
+            </label>
+          </div>
+
+          <div class="sandbox-row" id="rig-stepper-row" style="margin-top:4px;gap:4px;flex-wrap:wrap;align-items:center;">
+            <select id="rig-anim-select" class="input-select select-compact" aria-label="Rig Preview Animation" style="flex:1;min-width:110px;">
+              <option value="live">Rig: Live Gameplay</option>
+              <option value="idle">Pose: idle</option>
+              <option value="walk">Pose: walk (4f)</option>
+              <option value="windup">Pose: windup</option>
+              <option value="strike">Pose: strike</option>
+              <option value="hit">Pose: hit</option>
+              <option value="idle_back">Pose: idle_back</option>
+              <option value="walk_back">Pose: walk_back (4f)</option>
+              <option value="windup_back">Pose: windup_back</option>
+              <option value="strike_back">Pose: strike_back</option>
+              <option value="hit_back">Pose: hit_back</option>
+            </select>
+            <button type="button" id="btn-rig-prev" class="btn btn-secondary btn-xs" title="Previous frame">◀</button>
+            <span class="mono-dim" id="rig-frame-badge" style="min-width:24px;text-align:center;">LIVE</span>
+            <button type="button" id="btn-rig-next" class="btn btn-secondary btn-xs" title="Next frame">▶</button>
+            <button type="button" id="btn-rig-flip" class="btn btn-secondary btn-xs" title="Flip facing L/R">Flip</button>
+            <button type="button" id="btn-rig-test-hit" class="btn btn-secondary btn-xs" title="Pulse hit state on hero for 0.45s">Test Hit</button>
           </div>
 
           <div class="inspector-btn-row inspector-btn-row-3">

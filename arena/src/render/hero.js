@@ -274,14 +274,14 @@ const GEAR_SPRITE_META = Object.freeze({
   focus_orb: { gx: 0.50, gy: 0.50, scale: 0.74, isFloating: true, isUpright: true },
   grimoire_tome: { gx: 0.50, gy: 0.52, scale: 0.76, isUpright: true, facing: 'right' },
   relic_holy: { gx: 0.50, gy: 0.62, scale: 0.76, isUpright: true },
-  helm_iron: { gx: 0.48, gy: 0.54, scale: 1.02, isHelm: true, useTrimBounds: true, headMask: 'crown', facing: 'left', backFacing: 'left' },
-  helm_beret: { gx: 0.45, gy: 0.90, scale: 0.92, isHelm: true, useTrimBounds: true, headMask: 'crown', facing: 'right', backFacing: 'left' },
-  helm_crown: { gx: 0.50, gy: 0.94, scale: 0.78, isHelm: true, useTrimBounds: true, headMask: 'brow', facing: 'right' },
-  helm_bone: { gx: 0.50, gy: 0.60, scale: 0.96, isHelm: true, useTrimBounds: true, headMask: 'crown', facing: 'right', backFacing: 'left' },
-  chest_plate: { gx: 0.50, gy: 0.46, scale: 0.88, isChest: true, facing: 'right' },
-  chest_mantle: { gx: 0.50, gy: 0.46, scale: 0.88, isChest: true, facing: 'right' },
-  chest_robe: { gx: 0.50, gy: 0.46, scale: 0.88, isChest: true, facing: 'right' },
-  chest_shadow: { gx: 0.50, gy: 0.46, scale: 0.88, isChest: true, facing: 'right' },
+  helm_iron: { gx: 0.48, gy: 0.50, dy: 1.0, scale: 0.94, isHelm: true, useTrimBounds: true, headMask: 'crown', facing: 'left', backFacing: 'left' },
+  helm_beret: { gx: 0.44, gy: 0.88, dy: -2.0, backGx: 0.48, scale: 0.88, isHelm: true, useTrimBounds: true, headMask: 'brow', facing: 'right', backFacing: 'left' },
+  helm_crown: { gx: 0.50, gy: 0.92, dy: -1.5, scale: 0.72, isHelm: true, useTrimBounds: true, headMask: 'brow', facing: 'right' },
+  helm_bone: { gx: 0.50, gy: 0.56, dy: 1.0, scale: 0.92, isHelm: true, useTrimBounds: true, headMask: 'crown', facing: 'right' },
+  chest_plate: { gx: 0.50, gy: 0.46, scale: 0.88, isChest: true, facing: 'right', chestRig: { mode: 'pauldron', splitL: 0.24, splitR: 0.76, sleeveBot: 0.52 } },
+  chest_mantle: { gx: 0.50, gy: 0.46, scale: 0.88, isChest: true, facing: 'right', chestRig: { mode: 'draped', splitL: 0.25, splitR: 0.76, sleeveBot: 0.58 } },
+  chest_robe: { gx: 0.50, gy: 0.46, scale: 0.88, isChest: true, facing: 'right', chestRig: { mode: 'draped', splitL: 0.27, splitR: 0.78, sleeveBot: 0.62 } },
+  chest_shadow: { gx: 0.50, gy: 0.46, scale: 0.88, isChest: true, facing: 'right', chestRig: { mode: 'pauldron', splitL: 0.26, splitR: 0.76, sleeveBot: 0.52 } },
   amulet_pendant: { gx: 0.50, gy: 0.30, scale: 0.62, isAmulet: true },
   // Bespoke 64x64 Weapons (calibrated to match 55x56 / 54x53 reference weapons)
   wpn_holy_scepter: { gx: 0.20, gy: 0.80, scale: 0.88, mirrorBladeWhenBaseFlip: true, noTint: true },
@@ -293,30 +293,30 @@ const GEAR_SPRITE_META = Object.freeze({
   mythic_reaper_executioner: { gx: 0.50, gy: 0.30, scale: 0.31, isAmulet: true, noTint: true },
   mythic_chronoweave_pendant: { gx: 0.50, gy: 0.30, scale: 0.31, isAmulet: true, noTint: true },
   set_astral_amulet: { gx: 0.50, gy: 0.30, scale: 0.31, isAmulet: true, noTint: true },
-  // Bespoke 64x64 Helmets (crowns/circlets seated flush at brow; full helms/hoods centered)
-  mythic_crown_frostward: { gx: 0.50, gy: 0.94, scale: 0.54, isHelm: true, useTrimBounds: true, headMask: 'brow', facing: 'right', noTint: true },
-  mythic_stormcaller_crest: { gx: 0.50, gy: 0.58, scale: 0.62, isHelm: true, useTrimBounds: true, headMask: 'crown', facing: 'right', noTint: true },
-  set_astral_helm: { gx: 0.50, gy: 0.94, scale: 0.54, isHelm: true, useTrimBounds: true, headMask: 'brow', facing: 'right', noTint: true },
-  set_ossuary_helm: { gx: 0.50, gy: 0.92, scale: 0.54, isHelm: true, useTrimBounds: true, headMask: 'brow', facing: 'right', noTint: true },
-  set_marrow_helm: { gx: 0.50, gy: 0.52, scale: 0.64, isHelm: true, useTrimBounds: true, headMask: 'full', facing: 'right', noTint: true },
-  set_titan_helm: { gx: 0.50, gy: 0.54, scale: 0.64, isHelm: true, useTrimBounds: true, headMask: 'full', facing: 'left', backFacing: 'left', noTint: true },
-  set_bloodreaver_helm: { gx: 0.50, gy: 0.56, scale: 0.62, isHelm: true, useTrimBounds: true, headMask: 'crown', facing: 'right', noTint: true },
-  set_alphas_helm: { gx: 0.50, gy: 0.54, scale: 0.62, isHelm: true, useTrimBounds: true, headMask: 'crown', facing: 'right', noTint: true },
-  set_tempest_helm: { gx: 0.50, gy: 0.54, scale: 0.62, isHelm: true, useTrimBounds: true, headMask: 'crown', facing: 'right', noTint: true },
-  set_coven_helm: { gx: 0.50, gy: 0.86, scale: 0.68, isHelm: true, useTrimBounds: true, headMask: 'crown', facing: 'left', backFacing: 'left', noTint: true },
-  set_stormweaver_helm: { gx: 0.50, gy: 0.94, scale: 0.54, isHelm: true, useTrimBounds: true, headMask: 'brow', facing: 'right', noTint: true },
-  // Bespoke 64x64 Chests (tailor-fitted to each hero's collar-to-waist paper-doll box)
-  mythic_aegis_undying: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, facing: 'right', noTint: true },
-  mythic_cinderheart_cuirass: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, facing: 'right', noTint: true },
-  set_astral_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, facing: 'right', noTint: true },
-  set_ossuary_chest: { gx: 0.50, gy: 0.47, scale: 0.76, isChest: true, facing: 'right', noTint: true },
-  set_marrow_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, facing: 'right', noTint: true },
-  set_titan_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, facing: 'right', noTint: true },
-  set_bloodreaver_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, facing: 'right', noTint: true },
-  set_alphas_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, facing: 'right', noTint: true },
-  set_tempest_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, facing: 'right', noTint: true },
-  set_coven_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, hasOpenNeck: true, facing: 'right', noTint: true },
-  set_stormweaver_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, facing: 'right', noTint: true },
+  // Bespoke 64x64 Helmets (calibrated per silhouette: crowns/circlets seated on forehead, open helms framing eyes, full helms sealed to collar)
+  mythic_crown_frostward: { gx: 0.50, gy: 0.92, dy: -1.5, scale: 0.46, isHelm: true, useTrimBounds: true, headMask: 'brow', facing: 'right', noTint: true },
+  mythic_stormcaller_crest: { gx: 0.53, gy: 0.58, dy: 1.5, backGx: 0.50, scale: 0.66, isHelm: true, useTrimBounds: true, headMask: 'crown', facing: 'right', noTint: true },
+  set_astral_helm: { gx: 0.50, gy: 0.76, dy: -1.0, scale: 0.45, isHelm: true, useTrimBounds: true, headMask: 'brow', facing: 'right', noTint: true },
+  set_ossuary_helm: { gx: 0.50, gy: 0.92, dy: -1.5, scale: 0.46, isHelm: true, useTrimBounds: true, headMask: 'brow', facing: 'right', noTint: true },
+  set_marrow_helm: { gx: 0.50, gy: 0.52, dy: 4.0, scale: 0.64, isHelm: true, useTrimBounds: true, headMask: 'full', facing: 'right', noTint: true },
+  set_titan_helm: { gx: 0.50, gy: 0.52, dy: 2.5, scale: 0.58, isHelm: true, useTrimBounds: true, headMask: 'full', facing: 'left', backFacing: 'left', noTint: true },
+  set_bloodreaver_helm: { gx: 0.50, gy: 0.62, dy: 2.0, scale: 0.68, isHelm: true, useTrimBounds: true, headMask: 'crown', facing: 'right', noTint: true },
+  set_alphas_helm: { gx: 0.50, gy: 0.59, dy: 2.2, scale: 0.68, isHelm: true, useTrimBounds: true, headMask: 'crown', facing: 'right', noTint: true },
+  set_tempest_helm: { gx: 0.45, gy: 0.56, dy: 2.2, backGx: 0.55, scale: 0.70, isHelm: true, useTrimBounds: true, headMask: 'crown', facing: 'right', noTint: true },
+  set_coven_helm: { gx: 0.50, gy: 0.84, dy: -2.0, scale: 0.64, isHelm: true, useTrimBounds: true, headMask: 'brow', facing: 'left', backFacing: 'left', noTint: true },
+  set_stormweaver_helm: { gx: 0.50, gy: 0.92, dy: -1.5, scale: 0.46, isHelm: true, useTrimBounds: true, headMask: 'brow', facing: 'right', noTint: true },
+  // Bespoke 64x64 Chests (articulated torso core + shoulder-pivoted sleeves/pauldrons)
+  mythic_aegis_undying: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, facing: 'right', noTint: true, chestRig: { mode: 'pauldron', splitL: 0.28, splitR: 0.72, sleeveBot: 0.52 } },
+  mythic_cinderheart_cuirass: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, facing: 'right', noTint: true, chestRig: { mode: 'pauldron', splitL: 0.26, splitR: 0.74, sleeveBot: 0.52 } },
+  set_astral_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, facing: 'right', noTint: true, chestRig: { mode: 'fullRobe', splitL: 0.27, splitR: 0.73, sleeveBot: 0.75 } },
+  set_ossuary_chest: { gx: 0.50, gy: 0.47, scale: 0.76, isChest: true, facing: 'right', noTint: true, chestRig: { mode: 'none' } },
+  set_marrow_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, facing: 'right', noTint: true, chestRig: { mode: 'full', splitL: 0.25, splitR: 0.75, sleeveBot: 0.84 } },
+  set_titan_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, facing: 'right', noTint: true, chestRig: { mode: 'pauldron', splitL: 0.24, splitR: 0.76, sleeveBot: 0.54 } },
+  set_bloodreaver_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, facing: 'right', noTint: true, chestRig: { mode: 'pauldron', splitL: 0.26, splitR: 0.74, sleeveBot: 0.56 } },
+  set_alphas_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, facing: 'right', noTint: true, chestRig: { mode: 'draped', splitL: 0.25, splitR: 0.75, sleeveBot: 0.56 } },
+  set_tempest_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, facing: 'right', noTint: true, chestRig: { mode: 'pauldron', splitL: 0.26, splitR: 0.74, sleeveBot: 0.60 } },
+  set_coven_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, hasOpenNeck: true, facing: 'right', noTint: true, chestRig: { mode: 'full', splitL: 0.25, splitR: 0.75, sleeveBot: 0.84 } },
+  set_stormweaver_chest: { gx: 0.50, gy: 0.47, scale: 0.74, isChest: true, facing: 'right', noTint: true, chestRig: { mode: 'fullRobe', splitL: 0.27, splitR: 0.73, sleeveBot: 0.75 } },
   // 35 Bespoke 64x64 Unique, Mythic & Class Set Weapons
   ...CUSTOM_WEAPON_META,
 });
@@ -553,6 +553,17 @@ function getLoadedBackGearSprite(key) {
   return entry.loaded && !entry.failed && (entry.img.naturalWidth || entry.img.width) > 0 ? entry : null;
 }
 
+/**
+ * @deprecated Legacy per-class static front/back pin arrays (`handAnchors`, `headAnchors`,
+ * `torsoAnchors`, `amuletAnchors`, `backHeadAnchors`, `backTorsoAnchors`, `backHandAnchors`)
+ * are retained strictly for transitional migration (`migrateLegacyHeroSpecsToManifest`) and
+ * the Canvas 2D / portrait / rollback stamp fallback path (`drawHeroArticulated`).
+ *
+ * Single source of truth for WebGL/PixiJS character & equipment rendering is now
+ * `UnifiedSocketManifest` in `arena/src/rig/types.ts` & `arena/src/rig/manifest.ts`.
+ * Do NOT add new static front/back pin arrays here; author unified `(buildId, animName, frameIndex)`
+ * socket frames and pre-split armor slot packs (`arena/src/rig/README.md`) instead.
+ */
 const HERO_REF_SPECS = {
   warrior: {
     footFracX: 0.5,
@@ -561,10 +572,14 @@ const HERO_REF_SPECS = {
     bodyHeightFrac: 0.875,
     shadowWidthFrac: 0.35,
     chestScale: 0.96,
-    headMaskBox: { frontRx: 13, backRx: 15, topY: -16, botY: 9, crownCutY: -3 },
-    bodyClip: { neckOff: -25, waistOff: 26, shoulderW: 48, clipRx: 15, headCutOff: 14 },
+    headMaskBox: { frontRx: 13, backRx: 15, topY: -17, botY: 8, crownCutY: -4 },
+    bodyClip: { neckOff: -25, waistOff: 26, shoulderW: 41, torsoW: 34, clipRx: 15, headCutOff: 13 },
+    forearmCapsules: {
+      2: [0.33, 0.43, 0.55, 0.39, 7.5],
+    },
     archetype: 'melee',
     vfx: { outline: '#090a10', deep: '#c2410c', mid: '#f97316', bright: '#fde047' },
+    /** @deprecated Use `UnifiedSocketManifest.animations[buildId][animName][frameIndex].slots` (`arena/src/rig/types.ts`). */
     handAnchors: [
       // 0: idle
       { main: { fx: 0.29, fy: 0.49, rot: -1.35 }, off: { fx: 0.68, fy: 0.56, rot: 0, behind: false } },
@@ -575,49 +590,49 @@ const HERO_REF_SPECS = {
       // 3: windup
       { main: { fx: 0.29, fy: 0.23, rot: -0.35 }, off: { fx: 0.65, fy: 0.45, rot: 0, behind: false } },
       // 4: action
-      { main: { fx: 0.14, fy: 0.57, rot: -2.25 }, off: { fx: 0.77, fy: 0.37, rot: 0, behind: false } },
+      { main: { fx: 0.14, fy: 0.57, rot: -2.25 }, off: { fx: 0.82, fy: 0.325, rot: 0, behind: false } },
       // 5: hit
       { main: { fx: 0.26, fy: 0.35, rot: -1.15 }, off: { fx: 0.55, fy: 0.45, rot: 0, behind: false } },
     ],
     headAnchors: [
-      { fx: 0.480, fy: 0.148, rot: 0 },
-      { fx: 0.485, fy: 0.148, rot: 0 },
-      { fx: 0.465, fy: 0.148, rot: 0 },
-      { fx: 0.485, fy: 0.155, rot: 0 },
-      { fx: 0.355, fy: 0.175, rot: -0.10 },
-      { fx: 0.595, fy: 0.150, rot: 0.08 },
+      { fx: 0.480, fy: 0.156, rot: 0 },
+      { fx: 0.482, fy: 0.160, rot: -0.02 },
+      { fx: 0.458, fy: 0.156, rot: 0.02 },
+      { fx: 0.474, fy: 0.162, rot: 0.04 },
+      { fx: 0.368, fy: 0.175, rot: -0.14 },
+      { fx: 0.608, fy: 0.176, rot: 0.12 },
     ],
     torsoAnchors: [
       { fx: 0.485, fy: 0.385, rot: 0 },
-      { fx: 0.485, fy: 0.385, rot: 0 },
-      { fx: 0.470, fy: 0.385, rot: 0 },
-      { fx: 0.490, fy: 0.390, rot: 0 },
-      { fx: 0.465, fy: 0.395, rot: -0.25 },
-      { fx: 0.540, fy: 0.390, rot: 0.10 },
+      { fx: 0.496, fy: 0.392, rot: -0.03 },
+      { fx: 0.476, fy: 0.392, rot: 0.03 },
+      { fx: 0.486, fy: 0.390, rot: 0.04 },
+      { fx: 0.515, fy: 0.405, rot: -0.22 },
+      { fx: 0.555, fy: 0.390, rot: 0.14 },
     ],
     amuletAnchors: [
-      { fx: 0.475, fy: 0.255, rot: 0 },
-      { fx: 0.475, fy: 0.255, rot: 0 },
-      { fx: 0.462, fy: 0.255, rot: 0 },
-      { fx: 0.485, fy: 0.260, rot: 0 },
-      { fx: 0.410, fy: 0.280, rot: -0.16 },
-      { fx: 0.560, fy: 0.260, rot: 0.08 },
+      { fx: 0.478, fy: 0.258, rot: 0 },
+      { fx: 0.486, fy: 0.264, rot: -0.02 },
+      { fx: 0.464, fy: 0.262, rot: 0.02 },
+      { fx: 0.478, fy: 0.264, rot: 0.04 },
+      { fx: 0.415, fy: 0.278, rot: -0.18 },
+      { fx: 0.578, fy: 0.272, rot: 0.12 },
     ],
     backHeadAnchors: [
       { fx: 0.480, fy: 0.160, rot: 0 },
-      { fx: 0.490, fy: 0.160, rot: 0 },
-      { fx: 0.490, fy: 0.160, rot: 0 },
-      { fx: 0.530, fy: 0.200, rot: 0 },
-      { fx: 0.480, fy: 0.160, rot: -0.05 },
-      { fx: 0.620, fy: 0.170, rot: 0.15 },
+      { fx: 0.498, fy: 0.160, rot: -0.02 },
+      { fx: 0.498, fy: 0.160, rot: 0.02 },
+      { fx: 0.518, fy: 0.195, rot: 0.06 },
+      { fx: 0.475, fy: 0.162, rot: -0.10 },
+      { fx: 0.625, fy: 0.188, rot: 0.22 },
     ],
     backTorsoAnchors: [
       { fx: 0.490, fy: 0.390, rot: 0 },
-      { fx: 0.500, fy: 0.390, rot: 0 },
-      { fx: 0.500, fy: 0.390, rot: 0 },
-      { fx: 0.510, fy: 0.410, rot: 0 },
-      { fx: 0.550, fy: 0.390, rot: -0.10 },
-      { fx: 0.520, fy: 0.400, rot: 0.22 },
+      { fx: 0.518, fy: 0.382, rot: -0.03 },
+      { fx: 0.514, fy: 0.384, rot: 0.03 },
+      { fx: 0.502, fy: 0.405, rot: 0.06 },
+      { fx: 0.565, fy: 0.402, rot: -0.14 },
+      { fx: 0.485, fy: 0.398, rot: 0.24 },
     ],
     backHandAnchors: [
       // 0: idle (matching original warrior_back_strip6.webp swinging arm on screen-left)
@@ -629,7 +644,7 @@ const HERO_REF_SPECS = {
       // 3: windup
       { main: { fx: 0.34, fy: 0.18, rot: -0.35 }, off: { fx: 0.70, fy: 0.41, rot: 0, behind: false } },
       // 4: action
-      { main: { fx: 0.13, fy: 0.28, rot: -2.05 }, off: { fx: 0.71, fy: 0.42, rot: 0, behind: false } },
+      { main: { fx: 0.145, fy: 0.242, rot: -2.05 }, off: { fx: 0.71, fy: 0.42, rot: 0, behind: false } },
       // 5: hit
       { main: { fx: 0.16, fy: 0.52, rot: -1.15 }, off: { fx: 0.84, fy: 0.33, rot: 0, behind: false } },
     ],
@@ -642,7 +657,7 @@ const HERO_REF_SPECS = {
     shadowWidthFrac: 0.35,
     chestScale: 1.02,
     headMaskBox: { frontRx: 11, backRx: 14, topY: -16, botY: 9, crownCutY: -3 },
-    bodyClip: { neckOff: -26, waistOff: 27, shoulderW: 50, clipRx: 15, headCutOff: 14 },
+    bodyClip: { neckOff: -26, waistOff: 27, shoulderW: 46, torsoW: 34, clipRx: 15, headCutOff: 14 },
     archetype: 'melee',
     vfx: { outline: '#090a10', deep: '#b45309', mid: '#facc15', bright: '#fef9c3' },
     handAnchors: [
@@ -661,27 +676,43 @@ const HERO_REF_SPECS = {
     ],
     headAnchors: [
       { fx: 0.520, fy: 0.168, rot: 0 },
-      { fx: 0.520, fy: 0.168, rot: 0 },
-      { fx: 0.520, fy: 0.168, rot: 0 },
-      { fx: 0.540, fy: 0.180, rot: 0 },
-      { fx: 0.715, fy: 0.205, rot: 0.12 },
-      { fx: 0.620, fy: 0.170, rot: -0.05 },
+      { fx: 0.526, fy: 0.168, rot: 0.02 },
+      { fx: 0.526, fy: 0.172, rot: -0.02 },
+      { fx: 0.534, fy: 0.188, rot: -0.03 },
+      { fx: 0.702, fy: 0.214, rot: 0.16 },
+      { fx: 0.630, fy: 0.186, rot: -0.08 },
     ],
     torsoAnchors: [
       { fx: 0.505, fy: 0.405, rot: 0 },
-      { fx: 0.505, fy: 0.405, rot: 0 },
-      { fx: 0.505, fy: 0.405, rot: 0 },
-      { fx: 0.525, fy: 0.415, rot: 0 },
-      { fx: 0.615, fy: 0.430, rot: 0.22 },
-      { fx: 0.570, fy: 0.410, rot: -0.06 },
+      { fx: 0.498, fy: 0.405, rot: 0.03 },
+      { fx: 0.494, fy: 0.405, rot: -0.02 },
+      { fx: 0.515, fy: 0.412, rot: -0.04 },
+      { fx: 0.580, fy: 0.422, rot: 0.24 },
+      { fx: 0.562, fy: 0.406, rot: -0.08 },
     ],
     amuletAnchors: [
-      { fx: 0.515, fy: 0.280, rot: 0 },
-      { fx: 0.515, fy: 0.280, rot: 0 },
-      { fx: 0.515, fy: 0.280, rot: 0 },
-      { fx: 0.535, fy: 0.285, rot: 0 },
-      { fx: 0.655, fy: 0.305, rot: 0.16 },
-      { fx: 0.595, fy: 0.280, rot: -0.05 },
+      { fx: 0.514, fy: 0.280, rot: 0 },
+      { fx: 0.512, fy: 0.280, rot: 0.02 },
+      { fx: 0.510, fy: 0.282, rot: -0.02 },
+      { fx: 0.526, fy: 0.292, rot: -0.03 },
+      { fx: 0.648, fy: 0.312, rot: 0.18 },
+      { fx: 0.594, fy: 0.288, rot: -0.08 },
+    ],
+    backHeadAnchors: [
+      { fx: 0.505, fy: 0.168, rot: 0 },
+      { fx: 0.528, fy: 0.168, rot: 0.02 },
+      { fx: 0.512, fy: 0.168, rot: -0.02 },
+      { fx: 0.508, fy: 0.194, rot: -0.04 },
+      { fx: 0.618, fy: 0.210, rot: 0.12 },
+      { fx: 0.408, fy: 0.194, rot: -0.20 },
+    ],
+    backTorsoAnchors: [
+      { fx: 0.495, fy: 0.405, rot: 0 },
+      { fx: 0.512, fy: 0.408, rot: 0.02 },
+      { fx: 0.490, fy: 0.402, rot: -0.02 },
+      { fx: 0.520, fy: 0.414, rot: -0.05 },
+      { fx: 0.534, fy: 0.408, rot: 0.16 },
+      { fx: 0.575, fy: 0.398, rot: -0.22 },
     ],
     backHandAnchors: [
       // 0: idle
@@ -706,7 +737,7 @@ const HERO_REF_SPECS = {
     shadowWidthFrac: 0.33,
     chestScale: 0.86,
     headMaskBox: { frontRx: 10, backRx: 17, topY: -20, botY: 9, crownCutY: -4 },
-    bodyClip: { neckOff: -25, waistOff: 27, shoulderW: 44, clipRx: 14, headCutOff: 14 },
+    bodyClip: { neckOff: -25, waistOff: 27, shoulderW: 44, torsoW: 28, clipRx: 14, headCutOff: 14 },
     archetype: 'caster',
     vfx: { outline: '#090a10', deep: '#d97706', mid: '#fde047', bright: '#ffffff' },
     handAnchors: [
@@ -725,27 +756,43 @@ const HERO_REF_SPECS = {
     ],
     headAnchors: [
       { fx: 0.485, fy: 0.190, rot: 0 },
-      { fx: 0.510, fy: 0.190, rot: 0 },
-      { fx: 0.510, fy: 0.190, rot: 0 },
-      { fx: 0.500, fy: 0.205, rot: 0 },
-      { fx: 0.555, fy: 0.205, rot: 0.08 },
-      { fx: 0.390, fy: 0.210, rot: -0.14 },
+      { fx: 0.510, fy: 0.172, rot: 0.02 },
+      { fx: 0.510, fy: 0.166, rot: -0.02 },
+      { fx: 0.488, fy: 0.206, rot: -0.03 },
+      { fx: 0.560, fy: 0.186, rot: 0.12 },
+      { fx: 0.392, fy: 0.182, rot: -0.16 },
     ],
     torsoAnchors: [
       { fx: 0.485, fy: 0.420, rot: 0 },
-      { fx: 0.490, fy: 0.425, rot: 0 },
-      { fx: 0.490, fy: 0.425, rot: 0 },
-      { fx: 0.490, fy: 0.435, rot: 0 },
-      { fx: 0.515, fy: 0.435, rot: 0.10 },
-      { fx: 0.480, fy: 0.440, rot: -0.12 },
+      { fx: 0.498, fy: 0.416, rot: 0.03 },
+      { fx: 0.504, fy: 0.410, rot: -0.02 },
+      { fx: 0.490, fy: 0.428, rot: -0.03 },
+      { fx: 0.480, fy: 0.422, rot: 0.15 },
+      { fx: 0.464, fy: 0.414, rot: -0.16 },
     ],
     amuletAnchors: [
-      { fx: 0.490, fy: 0.305, rot: 0 },
-      { fx: 0.500, fy: 0.308, rot: 0 },
-      { fx: 0.500, fy: 0.308, rot: 0 },
-      { fx: 0.495, fy: 0.318, rot: 0 },
-      { fx: 0.535, fy: 0.318, rot: 0.08 },
-      { fx: 0.445, fy: 0.320, rot: -0.10 },
+      { fx: 0.488, fy: 0.305, rot: 0 },
+      { fx: 0.504, fy: 0.294, rot: 0.02 },
+      { fx: 0.508, fy: 0.288, rot: -0.02 },
+      { fx: 0.490, fy: 0.316, rot: -0.03 },
+      { fx: 0.536, fy: 0.304, rot: 0.12 },
+      { fx: 0.432, fy: 0.298, rot: -0.14 },
+    ],
+    backHeadAnchors: [
+      { fx: 0.480, fy: 0.190, rot: 0 },
+      { fx: 0.516, fy: 0.168, rot: 0.02 },
+      { fx: 0.522, fy: 0.158, rot: -0.02 },
+      { fx: 0.494, fy: 0.206, rot: -0.03 },
+      { fx: 0.542, fy: 0.186, rot: 0.10 },
+      { fx: 0.408, fy: 0.194, rot: -0.16 },
+    ],
+    backTorsoAnchors: [
+      { fx: 0.480, fy: 0.420, rot: 0 },
+      { fx: 0.512, fy: 0.402, rot: 0.02 },
+      { fx: 0.518, fy: 0.398, rot: -0.02 },
+      { fx: 0.504, fy: 0.422, rot: -0.03 },
+      { fx: 0.475, fy: 0.420, rot: 0.10 },
+      { fx: 0.505, fy: 0.404, rot: -0.18 },
     ],
     backHandAnchors: [
       // 0: idle (arms hanging down at sides in cleric_back_strip6.webp)
@@ -770,7 +817,7 @@ const HERO_REF_SPECS = {
     shadowWidthFrac: 0.34,
     chestScale: 0.86,
     headMaskBox: { frontRx: 18, backRx: 27, topY: -21, botY: 11, crownCutY: -4 },
-    bodyClip: { neckOff: -24, waistOff: 28, shoulderW: 44, clipRx: 14, headCutOff: 15 },
+    bodyClip: { neckOff: -24, waistOff: 28, shoulderW: 44, torsoW: 25, clipRx: 14, headCutOff: 15 },
     archetype: 'caster',
     vfx: { outline: '#090a10', deep: '#6b21a8', mid: '#c084fc', bright: '#f5d0fe' },
     handAnchors: [
@@ -789,27 +836,43 @@ const HERO_REF_SPECS = {
     ],
     headAnchors: [
       { fx: 0.530, fy: 0.195, rot: 0 },
-      { fx: 0.520, fy: 0.195, rot: 0 },
-      { fx: 0.520, fy: 0.195, rot: 0 },
-      { fx: 0.530, fy: 0.195, rot: 0 },
-      { fx: 0.575, fy: 0.262, rot: 0.10 },
-      { fx: 0.385, fy: 0.205, rot: -0.14 },
+      { fx: 0.506, fy: 0.195, rot: 0.02 },
+      { fx: 0.528, fy: 0.196, rot: -0.02 },
+      { fx: 0.524, fy: 0.174, rot: -0.03 },
+      { fx: 0.596, fy: 0.252, rot: 0.12 },
+      { fx: 0.335, fy: 0.198, rot: -0.18 },
     ],
     torsoAnchors: [
       { fx: 0.530, fy: 0.425, rot: 0 },
-      { fx: 0.515, fy: 0.430, rot: 0 },
-      { fx: 0.515, fy: 0.430, rot: 0 },
-      { fx: 0.530, fy: 0.435, rot: 0 },
-      { fx: 0.550, fy: 0.465, rot: 0.12 },
-      { fx: 0.460, fy: 0.430, rot: -0.14 },
+      { fx: 0.510, fy: 0.426, rot: 0.03 },
+      { fx: 0.522, fy: 0.428, rot: -0.02 },
+      { fx: 0.524, fy: 0.412, rot: -0.03 },
+      { fx: 0.530, fy: 0.472, rot: 0.15 },
+      { fx: 0.410, fy: 0.440, rot: -0.20 },
     ],
     amuletAnchors: [
       { fx: 0.530, fy: 0.310, rot: 0 },
-      { fx: 0.520, fy: 0.310, rot: 0 },
-      { fx: 0.520, fy: 0.310, rot: 0 },
-      { fx: 0.530, fy: 0.310, rot: 0 },
-      { fx: 0.560, fy: 0.345, rot: 0.10 },
-      { fx: 0.430, fy: 0.310, rot: -0.12 },
+      { fx: 0.508, fy: 0.310, rot: 0.02 },
+      { fx: 0.525, fy: 0.312, rot: -0.02 },
+      { fx: 0.524, fy: 0.294, rot: -0.03 },
+      { fx: 0.578, fy: 0.360, rot: 0.12 },
+      { fx: 0.390, fy: 0.318, rot: -0.18 },
+    ],
+    backHeadAnchors: [
+      { fx: 0.540, fy: 0.195, rot: 0 },
+      { fx: 0.498, fy: 0.195, rot: 0.02 },
+      { fx: 0.506, fy: 0.200, rot: -0.02 },
+      { fx: 0.530, fy: 0.178, rot: -0.03 },
+      { fx: 0.580, fy: 0.248, rot: 0.12 },
+      { fx: 0.332, fy: 0.202, rot: -0.18 },
+    ],
+    backTorsoAnchors: [
+      { fx: 0.535, fy: 0.425, rot: 0 },
+      { fx: 0.494, fy: 0.425, rot: 0.02 },
+      { fx: 0.504, fy: 0.430, rot: -0.02 },
+      { fx: 0.534, fy: 0.416, rot: -0.03 },
+      { fx: 0.566, fy: 0.466, rot: 0.14 },
+      { fx: 0.425, fy: 0.442, rot: -0.20 },
     ],
     backHandAnchors: [
       // 0: idle (arms hanging down in witch_back_strip6.webp)
@@ -833,17 +896,17 @@ const HERO_REF_SPECS = {
     bodyHeightFrac: 0.875,
     shadowWidthFrac: 0.35,
     chestScale: 0.88,
-    headMaskBox: { frontRx: 16, backRx: 22, topY: -21, botY: 8, crownCutY: -4 },
-    bodyClip: { neckOff: -26, waistOff: 26, shoulderW: 46, clipRx: 14, headCutOff: 13 },
+    headMaskBox: { frontRx: 16, backRx: 22, topY: -19, botY: 10, crownCutY: -4 },
+    bodyClip: { neckOff: -26, waistOff: 26, shoulderW: 43, torsoW: 27, clipRx: 14, headCutOff: 15 },
     archetype: 'ranged',
     vfx: { outline: '#090a10', deep: '#15803d', mid: '#4ade80', bright: '#bef264' },
     handAnchors: [
       // 0: idle (bow held upright in lead hand)
       { main: { fx: 0.730, fy: 0.540, rot: -0.74 }, off: { fx: 0.380, fy: 0.530, rot: 0, behind: true } },
-      // 1: walk_a
-      { main: { fx: 0.720, fy: 0.540, rot: -0.74 }, off: { fx: 0.340, fy: 0.560, rot: 0, behind: true } },
+      // 1: walk_a (tracks sprite frame's left-shifted stride)
+      { main: { fx: 0.684, fy: 0.526, rot: -0.72 }, off: { fx: 0.310, fy: 0.546, rot: 0, behind: true } },
       // 2: walk_b
-      { main: { fx: 0.720, fy: 0.540, rot: -0.74 }, off: { fx: 0.340, fy: 0.550, rot: 0, behind: true } },
+      { main: { fx: 0.706, fy: 0.528, rot: -0.76 }, off: { fx: 0.330, fy: 0.540, rot: 0, behind: true } },
       // 3: windup (bow drawn forward!)
       { main: { fx: 0.877, fy: 0.320, rot: -0.78 }, off: { fx: 0.420, fy: 0.280, rot: 0, behind: true } },
       // 4: action (bow release!)
@@ -852,44 +915,60 @@ const HERO_REF_SPECS = {
       { main: { fx: 0.840, fy: 0.370, rot: -0.55 }, off: { fx: 0.640, fy: 0.430, rot: 0, behind: true } },
     ],
     headAnchors: [
-      { fx: 0.580, fy: 0.212, rot: 0 },
-      { fx: 0.562, fy: 0.212, rot: 0 },
-      { fx: 0.562, fy: 0.212, rot: 0 },
-      { fx: 0.576, fy: 0.215, rot: 0 },
-      { fx: 0.576, fy: 0.215, rot: 0 },
-      { fx: 0.495, fy: 0.215, rot: -0.08 },
+      { fx: 0.576, fy: 0.198, rot: 0 },
+      { fx: 0.526, fy: 0.174, rot: 0.02 },
+      { fx: 0.550, fy: 0.178, rot: -0.02 },
+      { fx: 0.552, fy: 0.180, rot: -0.04 },
+      { fx: 0.574, fy: 0.180, rot: 0.04 },
+      { fx: 0.466, fy: 0.176, rot: -0.14 },
+    ],
+    backHeadAnchors: [
+      { fx: 0.550, fy: 0.198, rot: 0 },
+      { fx: 0.502, fy: 0.174, rot: 0.02 },
+      { fx: 0.530, fy: 0.174, rot: -0.02 },
+      { fx: 0.586, fy: 0.174, rot: -0.04 },
+      { fx: 0.570, fy: 0.178, rot: 0.04 },
+      { fx: 0.430, fy: 0.192, rot: -0.18 },
     ],
     torsoAnchors: [
       { fx: 0.530, fy: 0.440, rot: 0 },
-      { fx: 0.515, fy: 0.440, rot: 0 },
-      { fx: 0.515, fy: 0.440, rot: 0 },
-      { fx: 0.540, fy: 0.440, rot: 0 },
-      { fx: 0.540, fy: 0.440, rot: 0 },
-      { fx: 0.495, fy: 0.440, rot: -0.08 },
+      { fx: 0.486, fy: 0.426, rot: 0.04 },
+      { fx: 0.504, fy: 0.428, rot: -0.03 },
+      { fx: 0.524, fy: 0.432, rot: -0.05 },
+      { fx: 0.522, fy: 0.424, rot: 0.05 },
+      { fx: 0.506, fy: 0.436, rot: -0.14 },
+    ],
+    backTorsoAnchors: [
+      { fx: 0.525, fy: 0.440, rot: 0 },
+      { fx: 0.474, fy: 0.418, rot: 0.03 },
+      { fx: 0.500, fy: 0.424, rot: -0.02 },
+      { fx: 0.578, fy: 0.422, rot: -0.05 },
+      { fx: 0.566, fy: 0.426, rot: 0.05 },
+      { fx: 0.532, fy: 0.436, rot: -0.18 },
     ],
     amuletAnchors: [
       { fx: 0.535, fy: 0.315, rot: 0 },
-      { fx: 0.525, fy: 0.315, rot: 0 },
-      { fx: 0.525, fy: 0.315, rot: 0 },
-      { fx: 0.545, fy: 0.320, rot: 0 },
-      { fx: 0.545, fy: 0.320, rot: 0 },
-      { fx: 0.550, fy: 0.320, rot: -0.08 },
+      { fx: 0.494, fy: 0.300, rot: 0.03 },
+      { fx: 0.514, fy: 0.303, rot: -0.02 },
+      { fx: 0.532, fy: 0.306, rot: -0.04 },
+      { fx: 0.540, fy: 0.302, rot: 0.04 },
+      { fx: 0.490, fy: 0.306, rot: -0.14 },
     ],
     backAnchors: [
       { fx: 0.405, fy: 0.370, rot: -0.15 },
-      { fx: 0.395, fy: 0.370, rot: -0.15 },
-      { fx: 0.395, fy: 0.370, rot: -0.15 },
-      { fx: 0.425, fy: 0.380, rot: -0.15 },
-      { fx: 0.425, fy: 0.380, rot: -0.15 },
-      { fx: 0.430, fy: 0.390, rot: -0.20 },
+      { fx: 0.362, fy: 0.356, rot: -0.11 },
+      { fx: 0.380, fy: 0.358, rot: -0.18 },
+      { fx: 0.402, fy: 0.364, rot: -0.20 },
+      { fx: 0.400, fy: 0.358, rot: -0.10 },
+      { fx: 0.385, fy: 0.374, rot: -0.26 },
     ],
     backHandAnchors: [
       // 0: idle
       { main: { fx: 0.730, fy: 0.540, rot: -0.74 }, off: { fx: 0.380, fy: 0.530, rot: 0, behind: true } },
       // 1: walk_a
-      { main: { fx: 0.720, fy: 0.540, rot: -0.74 }, off: { fx: 0.340, fy: 0.560, rot: 0, behind: true } },
+      { main: { fx: 0.680, fy: 0.520, rot: -0.72 }, off: { fx: 0.305, fy: 0.540, rot: 0, behind: true } },
       // 2: walk_b
-      { main: { fx: 0.720, fy: 0.540, rot: -0.74 }, off: { fx: 0.340, fy: 0.550, rot: 0, behind: true } },
+      { main: { fx: 0.704, fy: 0.524, rot: -0.76 }, off: { fx: 0.326, fy: 0.536, rot: 0, behind: true } },
       // 3: windup (lead hand raised high in ranger_back_strip6.webp)
       { main: { fx: 0.820, fy: 0.270, rot: -0.78 }, off: { fx: 0.360, fy: 0.300, rot: 0, behind: true } },
       // 4: action (lead hand extended high-forward on release)
@@ -906,7 +985,7 @@ const HERO_REF_SPECS = {
     shadowWidthFrac: 0.35,
     chestScale: 0.88,
     headMaskBox: { frontRx: 13, backRx: 20, topY: -16, botY: 9, crownCutY: -3 },
-    bodyClip: { neckOff: -23, waistOff: 28, shoulderW: 46, clipRx: 14, headCutOff: 14 },
+    bodyClip: { neckOff: -23, waistOff: 28, shoulderW: 46, torsoW: 30, clipRx: 14, headCutOff: 14 },
     archetype: 'melee',
     vfx: { outline: '#090a10', deep: '#9d174d', mid: '#e879f9', bright: '#84cc16' },
     handAnchors: [
@@ -925,27 +1004,43 @@ const HERO_REF_SPECS = {
     ],
     headAnchors: [
       { fx: 0.475, fy: 0.166, rot: 0 },
-      { fx: 0.475, fy: 0.166, rot: 0 },
-      { fx: 0.475, fy: 0.166, rot: 0 },
-      { fx: 0.465, fy: 0.166, rot: 0 },
-      { fx: 0.475, fy: 0.166, rot: 0 },
-      { fx: 0.565, fy: 0.166, rot: 0.08 },
+      { fx: 0.475, fy: 0.171, rot: -0.02 },
+      { fx: 0.475, fy: 0.171, rot: 0.02 },
+      { fx: 0.506, fy: 0.166, rot: 0.05 },
+      { fx: 0.472, fy: 0.166, rot: -0.08 },
+      { fx: 0.565, fy: 0.172, rot: 0.14 },
     ],
     torsoAnchors: [
       { fx: 0.495, fy: 0.382, rot: 0 },
-      { fx: 0.495, fy: 0.382, rot: 0 },
-      { fx: 0.495, fy: 0.382, rot: 0 },
-      { fx: 0.490, fy: 0.382, rot: 0 },
-      { fx: 0.495, fy: 0.388, rot: -0.08 },
-      { fx: 0.545, fy: 0.385, rot: 0.10 },
+      { fx: 0.495, fy: 0.390, rot: -0.03 },
+      { fx: 0.495, fy: 0.390, rot: 0.03 },
+      { fx: 0.526, fy: 0.384, rot: 0.06 },
+      { fx: 0.498, fy: 0.388, rot: -0.10 },
+      { fx: 0.538, fy: 0.384, rot: 0.14 },
     ],
     amuletAnchors: [
       { fx: 0.485, fy: 0.262, rot: 0 },
-      { fx: 0.485, fy: 0.262, rot: 0 },
-      { fx: 0.485, fy: 0.262, rot: 0 },
-      { fx: 0.480, fy: 0.262, rot: 0 },
-      { fx: 0.485, fy: 0.265, rot: -0.06 },
-      { fx: 0.555, fy: 0.262, rot: 0.08 },
+      { fx: 0.485, fy: 0.268, rot: -0.02 },
+      { fx: 0.485, fy: 0.268, rot: 0.02 },
+      { fx: 0.515, fy: 0.264, rot: 0.05 },
+      { fx: 0.485, fy: 0.266, rot: -0.08 },
+      { fx: 0.552, fy: 0.268, rot: 0.14 },
+    ],
+    backHeadAnchors: [
+      { fx: 0.490, fy: 0.166, rot: 0 },
+      { fx: 0.496, fy: 0.166, rot: -0.02 },
+      { fx: 0.508, fy: 0.168, rot: 0.02 },
+      { fx: 0.460, fy: 0.170, rot: 0.04 },
+      { fx: 0.440, fy: 0.170, rot: -0.12 },
+      { fx: 0.612, fy: 0.176, rot: 0.18 },
+    ],
+    backTorsoAnchors: [
+      { fx: 0.505, fy: 0.382, rot: 0 },
+      { fx: 0.496, fy: 0.382, rot: -0.02 },
+      { fx: 0.514, fy: 0.376, rot: 0.02 },
+      { fx: 0.508, fy: 0.372, rot: 0.04 },
+      { fx: 0.542, fy: 0.370, rot: -0.14 },
+      { fx: 0.556, fy: 0.380, rot: 0.18 },
     ],
     backHandAnchors: [
       // 0: idle (arms hanging down in assassin_back_strip6.webp)
@@ -969,8 +1064,8 @@ const HERO_REF_SPECS = {
     bodyHeightFrac: 0.875,
     shadowWidthFrac: 0.33,
     chestScale: 0.86,
-    headMaskBox: { frontRx: 14, backRx: 18, topY: -20, botY: 9, crownCutY: -4 },
-    bodyClip: { neckOff: -27, waistOff: 26, shoulderW: 44, clipRx: 14, headCutOff: 14 },
+    headMaskBox: { frontRx: 14, backRx: 18, topY: -18, botY: 11, crownCutY: -4 },
+    bodyClip: { neckOff: -27, waistOff: 26, shoulderW: 44, torsoW: 26, clipRx: 14, headCutOff: 16 },
     archetype: 'caster',
     vfx: { outline: '#090a10', deep: '#0f766e', mid: '#2dd4bf', bright: '#ccfbf1' },
     handAnchors: [
@@ -988,28 +1083,44 @@ const HERO_REF_SPECS = {
       { main: { fx: 0.662, fy: 0.266, rot: -0.15 }, off: { fx: 0.475, fy: 0.377, rot: 0, behind: false } },
     ],
     headAnchors: [
-      { fx: 0.530, fy: 0.195, rot: 0 },
-      { fx: 0.530, fy: 0.195, rot: 0 },
-      { fx: 0.530, fy: 0.195, rot: 0 },
-      { fx: 0.540, fy: 0.195, rot: 0 },
-      { fx: 0.585, fy: 0.245, rot: 0.10 },
-      { fx: 0.395, fy: 0.202, rot: -0.12 },
+      { fx: 0.530, fy: 0.184, rot: 0 },
+      { fx: 0.512, fy: 0.166, rot: 0.02 },
+      { fx: 0.528, fy: 0.166, rot: -0.02 },
+      { fx: 0.526, fy: 0.162, rot: -0.03 },
+      { fx: 0.598, fy: 0.240, rot: 0.15 },
+      { fx: 0.422, fy: 0.186, rot: -0.14 },
+    ],
+    backHeadAnchors: [
+      { fx: 0.542, fy: 0.184, rot: 0 },
+      { fx: 0.518, fy: 0.166, rot: 0.02 },
+      { fx: 0.536, fy: 0.166, rot: -0.02 },
+      { fx: 0.536, fy: 0.162, rot: -0.03 },
+      { fx: 0.624, fy: 0.234, rot: 0.16 },
+      { fx: 0.402, fy: 0.178, rot: -0.16 },
     ],
     torsoAnchors: [
       { fx: 0.515, fy: 0.440, rot: 0 },
-      { fx: 0.515, fy: 0.440, rot: 0 },
-      { fx: 0.515, fy: 0.440, rot: 0 },
-      { fx: 0.530, fy: 0.438, rot: 0 },
-      { fx: 0.545, fy: 0.460, rot: 0.14 },
-      { fx: 0.465, fy: 0.440, rot: -0.12 },
+      { fx: 0.496, fy: 0.428, rot: 0.03 },
+      { fx: 0.512, fy: 0.432, rot: -0.02 },
+      { fx: 0.516, fy: 0.430, rot: -0.04 },
+      { fx: 0.500, fy: 0.468, rot: 0.20 },
+      { fx: 0.478, fy: 0.436, rot: -0.15 },
+    ],
+    backTorsoAnchors: [
+      { fx: 0.525, fy: 0.440, rot: 0 },
+      { fx: 0.504, fy: 0.418, rot: 0.02 },
+      { fx: 0.518, fy: 0.412, rot: -0.02 },
+      { fx: 0.514, fy: 0.416, rot: -0.03 },
+      { fx: 0.512, fy: 0.458, rot: 0.20 },
+      { fx: 0.480, fy: 0.418, rot: -0.18 },
     ],
     amuletAnchors: [
-      { fx: 0.520, fy: 0.320, rot: 0 },
-      { fx: 0.520, fy: 0.320, rot: 0 },
-      { fx: 0.520, fy: 0.320, rot: 0 },
-      { fx: 0.535, fy: 0.318, rot: 0 },
-      { fx: 0.565, fy: 0.340, rot: 0.10 },
-      { fx: 0.475, fy: 0.320, rot: -0.10 },
+      { fx: 0.522, fy: 0.315, rot: 0 },
+      { fx: 0.504, fy: 0.298, rot: 0.02 },
+      { fx: 0.520, fy: 0.300, rot: -0.02 },
+      { fx: 0.521, fy: 0.298, rot: -0.03 },
+      { fx: 0.562, fy: 0.354, rot: 0.16 },
+      { fx: 0.454, fy: 0.312, rot: -0.14 },
     ],
     backHandAnchors: [
       // 0: idle (arms hanging down at sides in necromancer_back_strip6.webp)
@@ -1068,7 +1179,7 @@ function buildWhiteFlashCanvas(img) {
   return c;
 }
 
-function buildHelmMaskedHeroCanvas(img, spec, mode) {
+function buildHelmMaskedHeroCanvas(img, spec, mode, isBackView = false) {
   if (typeof document === 'undefined' || !spec?.headAnchors?.length) return null;
   const w = img.naturalWidth || img.width;
   const h = img.naturalHeight || img.height;
@@ -1090,13 +1201,14 @@ function buildHelmMaskedHeroCanvas(img, spec, mode) {
   const backDir = spec.baseFlip ? 1 : -1;
   const scaleY = frameH / 160;
   const scaleX = frameW / 160;
+  const anchors = isBackView && spec.backHeadAnchors?.length ? spec.backHeadAnchors : spec.headAnchors;
 
   mctx.save();
   mctx.globalCompositeOperation = 'destination-out';
   mctx.fillStyle = '#000000';
 
   for (let fi = 0; fi < frameCount; fi++) {
-    const anchor = spec.headAnchors[fi];
+    const anchor = anchors[fi] || spec.headAnchors[fi];
     if (!anchor) continue;
     const ax = fi * frameW + anchor.fx * frameW;
     const ay = anchor.fy * frameH;
@@ -1140,9 +1252,9 @@ function buildHelmMaskedHeroCanvas(img, spec, mode) {
       mctx.closePath();
       mctx.fill();
     } else if (mode === 'brow') {
-      // Crowns & circlets: trim ONLY stray top hair spikes poking above the brow rim
-      // while leaving face, eyes, ears, and lower back hair 100% intact.
-      const browCutY = ((box.crownCutY ?? -4) - 2) * scaleY;
+      // Crowns, circlets & hats: trim ONLY tall stray hair spikes above the top hairline
+      // while leaving the scalp, face, eyes, ears, and lower back hair intact.
+      const browCutY = ((box.crownCutY ?? -4) - 3.5) * scaleY;
       const upperMidY = (topY + browCutY) * 0.5;
       const upperHalfH = Math.max(3, (browCutY - topY) * 0.5 + 1);
       mctx.beginPath();
@@ -1222,19 +1334,20 @@ function buildHelmMaskedHeroCanvas(img, spec, mode) {
   return c;
 }
 
-function getHelmMaskedHeroCanvas(entry, spec, mode, useFlash) {
+function getHelmMaskedHeroCanvas(entry, spec, mode, useFlash, isBackView = false) {
   if (!entry || !mode || mode === 'none') {
     return useFlash && entry?.flashCanvas ? entry.flashCanvas : entry?.img || null;
   }
   if (!entry.helmMaskedCanvases) entry.helmMaskedCanvases = new Map();
-  const cacheKey = useFlash ? `${mode}:flash` : mode;
+  const baseKey = isBackView ? `${mode}:back` : mode;
+  const cacheKey = useFlash ? `${baseKey}:flash` : baseKey;
   let cached = entry.helmMaskedCanvases.get(cacheKey);
   if (cached) return cached;
 
-  let baseMasked = entry.helmMaskedCanvases.get(mode);
+  let baseMasked = entry.helmMaskedCanvases.get(baseKey);
   if (!baseMasked) {
-    baseMasked = buildHelmMaskedHeroCanvas(entry.img, spec, mode);
-    if (baseMasked) entry.helmMaskedCanvases.set(mode, baseMasked);
+    baseMasked = buildHelmMaskedHeroCanvas(entry.img, spec, mode, isBackView);
+    if (baseMasked) entry.helmMaskedCanvases.set(baseKey, baseMasked);
   }
   if (!baseMasked) {
     return useFlash && entry.flashCanvas ? entry.flashCanvas : entry.img;
@@ -1302,7 +1415,7 @@ function getGearTrimBox(entry) {
  * and snug inner torso cleanly clipped out so equipped chest models replace
  * the default shirt instead of floating as small patches over it.
  */
-function buildPaperdollParts(sourceImg, spec, hasOpenNeck) {
+function buildPaperdollParts(sourceImg, spec, hasOpenNeck, isBackView = false) {
   if (typeof document === 'undefined' || !sourceImg || !spec?.torsoAnchors?.length) return null;
   const w = sourceImg.naturalWidth || sourceImg.width;
   const h = sourceImg.naturalHeight || sourceImg.height;
@@ -1313,6 +1426,9 @@ function buildPaperdollParts(sourceImg, spec, hasOpenNeck) {
   const scaleX = frameW / 160;
   const scaleY = frameH / 160;
   const clip = spec.bodyClip || { neckOff: -25, waistOff: 26, shoulderW: 46, clipRx: 14, headCutOff: 14 };
+  const torsoAnchors = isBackView && spec.backTorsoAnchors?.length ? spec.backTorsoAnchors : spec.torsoAnchors;
+  const headAnchors = isBackView && spec.backHeadAnchors?.length ? spec.backHeadAnchors : spec.headAnchors;
+  const handAnchors = isBackView && spec.backHandAnchors?.length ? spec.backHandAnchors : spec.handAnchors;
 
   // 1. Clipped body strip (legs + boots + arms/hands, torso core & head clipped out)
   const bodyCanvas = document.createElement('canvas');
@@ -1351,10 +1467,15 @@ function buildPaperdollParts(sourceImg, spec, hasOpenNeck) {
   const htctx = hTmp.getContext('2d');
   if (!htctx) return null;
 
+  const neutralHead = headAnchors?.[0] || spec.headAnchors?.[0] || null;
+  const neutralTorso = torsoAnchors?.[0] || spec.torsoAnchors?.[0] || null;
+  const neutralOffset =
+    neutralHead && neutralTorso ? (neutralHead.fx - neutralTorso.fx) * 0.55 : 0;
+
   for (let fi = 0; fi < frameCount; fi++) {
-    const torso = spec.torsoAnchors[fi];
-    const head = spec.headAnchors?.[fi];
-    const hands = spec.handAnchors?.[fi];
+    const torso = torsoAnchors[fi] || spec.torsoAnchors[fi];
+    const head = headAnchors?.[fi] || spec.headAnchors?.[fi];
+    const hands = handAnchors?.[fi] || spec.handAnchors?.[fi];
     if (!torso || !head) continue;
 
     const fx0 = fi * frameW;
@@ -1372,20 +1493,23 @@ function buildPaperdollParts(sourceImg, spec, hasOpenNeck) {
     mctx.fillRect(0, 0, frameW, Math.max(0, headCutY - 1 * scaleY));
 
     if (!hasOpenNeck) {
-      // Snug inner torso cutout (removes default shirt/shoulder/waist protrusions without touching arms)
+      // Snug neck-to-waist sheared inner torso cutout matching drawFittedChestSprite
       const rx = clip.clipRx * scaleX;
-      const topY = clip.neckOff * scaleY;
-      const botY = (clip.waistOff - 2) * scaleY;
-      const midY = (topY + botY) * 0.5;
-      const hh = Math.max(8, (botY - topY) * 0.5);
+      const waistX = tx;
+      const waistY = ty + (clip.waistOff - 1) * scaleY;
+      const rawCollarX = (head.fx - neutralOffset) * frameW;
+      const collarX = rawCollarX * 0.72 + waistX * 0.28;
+      const collarY = headCutY - 3 * scaleY;
+      const cutH = Math.max(12, waistY - collarY);
+      const shearX = Math.max(-0.68, Math.min(0.68, (waistX - collarX) / cutH));
+      const tiltB = Math.max(-0.22, Math.min(0.22, -shearX * 0.34));
       mctx.save();
-      mctx.translate(tx, ty);
-      if (torso.rot) mctx.rotate(torso.rot);
+      mctx.transform(1, tiltB, shearX, 1, waistX, waistY);
       mctx.beginPath();
       if (typeof mctx.roundRect === 'function') {
-        mctx.roundRect(-rx, midY - hh, rx * 2, hh * 2, 5 * scaleX);
+        mctx.roundRect(-rx, -cutH, rx * 2, cutH, 5 * scaleX);
       } else {
-        mctx.rect(-rx, midY - hh, rx * 2, hh * 2);
+        mctx.rect(-rx, -cutH, rx * 2, cutH);
       }
       mctx.fill();
       mctx.restore();
@@ -1427,21 +1551,33 @@ function buildPaperdollParts(sourceImg, spec, hasOpenNeck) {
     htctx.drawImage(maskCanvas, 0, 0);
     hctx.drawImage(hTmp, fx0, 0);
 
-    // Extract foreground hands/wrists strictly outside the head/collar zone
-    if (hands?.main || hands?.off) {
+    // Extract foreground hands/wrists (plus any front-swinging forearm capsule) on top of chest armor
+    const forearmCap = !isBackView ? spec.forearmCapsules?.[fi] : null;
+    if (hands?.main || hands?.off || forearmCap) {
       mctx.clearRect(0, 0, frameW, frameH);
       mctx.globalCompositeOperation = 'source-over';
       mctx.fillStyle = '#ffffff';
       const fgHandR = 9 * scaleX;
-      if (hands.main) {
+      if (hands?.main) {
         mctx.beginPath();
         mctx.arc(hands.main.fx * frameW, hands.main.fy * frameH, fgHandR, 0, Math.PI * 2);
         mctx.fill();
       }
-      if (hands.off) {
+      if (hands?.off) {
         mctx.beginPath();
         mctx.arc(hands.off.fx * frameW, hands.off.fy * frameH, fgHandR, 0, Math.PI * 2);
         mctx.fill();
+      }
+      if (forearmCap) {
+        mctx.save();
+        mctx.strokeStyle = '#ffffff';
+        mctx.lineCap = 'round';
+        mctx.lineWidth = forearmCap[4] * 2 * scaleX;
+        mctx.beginPath();
+        mctx.moveTo(forearmCap[0] * frameW, forearmCap[1] * frameH);
+        mctx.lineTo(forearmCap[2] * frameW, forearmCap[3] * frameH);
+        mctx.stroke();
+        mctx.restore();
       }
 
       htctx.clearRect(0, 0, frameW, frameH);
@@ -1456,22 +1592,23 @@ function buildPaperdollParts(sourceImg, spec, hasOpenNeck) {
   return { bodyCanvas, headCanvas, handsCanvas };
 }
 
-function getPaperdollHeroParts(entry, baseImg, spec, helmMask, hasOpenNeck, useFlash) {
+function getPaperdollHeroParts(entry, baseImg, spec, helmMask, hasOpenNeck, useFlash, isBackView = false) {
   if (!entry || !baseImg || !spec) return null;
   if (!entry.paperdollCache) entry.paperdollCache = new Map();
-  const key = `${helmMask || 'none'}:${hasOpenNeck ? 'open' : 'clip'}:${useFlash ? 'flash' : 'base'}`;
+  const viewKey = isBackView ? 'back' : 'front';
+  const key = `${helmMask || 'none'}:${hasOpenNeck ? 'open' : 'clip'}:${viewKey}:${useFlash ? 'flash' : 'base'}`;
   let cached = entry.paperdollCache.get(key);
   if (cached) return cached;
 
-  const baseKey = `${helmMask || 'none'}:${hasOpenNeck ? 'open' : 'clip'}:base`;
+  const baseKey = `${helmMask || 'none'}:${hasOpenNeck ? 'open' : 'clip'}:${viewKey}:base`;
   let baseParts = entry.paperdollCache.get(baseKey);
   if (!baseParts) {
     // Always derive from non-flash helm-masked source so flash variant shares identical silhouette
     const nonFlashSrc =
       helmMask && helmMask !== 'none'
-        ? getHelmMaskedHeroCanvas(entry, spec, helmMask, false) || entry.img
+        ? getHelmMaskedHeroCanvas(entry, spec, helmMask, false, isBackView) || entry.img
         : entry.img;
-    baseParts = buildPaperdollParts(nonFlashSrc, spec, hasOpenNeck);
+    baseParts = buildPaperdollParts(nonFlashSrc, spec, hasOpenNeck, isBackView);
     if (baseParts) entry.paperdollCache.set(baseKey, baseParts);
   }
   if (!baseParts) return null;
@@ -2476,16 +2613,20 @@ function resolveGlovePalette(item) {
 }
 
 
-function drawGloveCuffs(ctx, handAnchor, drawX, drawTopY, drawW, drawH, useFlash, gloveItem) {
+function drawGloveCuffs(ctx, handAnchor, drawX, drawTopY, drawW, drawH, useFlash, gloveItem, opts = null) {
   if (!handAnchor || !gloveItem) return;
   const pal = resolveGlovePalette(gloveItem);
   const unit = Math.max(1, Math.round((drawH / 160) * 1.4));
   const w = Math.max(4, Math.round(unit * 4.2));
   const h = Math.max(3, Math.round(unit * 3.0));
-  for (const hPos of [handAnchor.main, handAnchor.off]) {
+  const entries = [
+    [handAnchor.main, opts?.mainDx || 0, opts?.mainDy || 0],
+    [handAnchor.off, opts?.offDx || 0, opts?.offDy || 0],
+  ];
+  for (const [hPos, dx, dy] of entries) {
     if (!hPos) continue;
-    const cx = drawX + Math.round(hPos.fx * drawW);
-    const cy = drawTopY + Math.round(hPos.fy * drawH);
+    const cx = drawX + Math.round(hPos.fx * drawW) + Math.round(dx);
+    const cy = drawTopY + Math.round(hPos.fy * drawH) + Math.round(dy);
     ctx.save();
     ctx.translate(cx, cy);
     ctx.fillStyle = useFlash ? '#ffffff' : OUTLINE;
@@ -2529,13 +2670,28 @@ function drawAnchoredGearSprite(
   const sh = trim ? trim.h : srcH;
   const ww = Math.max(8, Math.round(sw * scale));
   const wh = Math.max(8, Math.round(sh * scale));
-  const hx = drawX + Math.round(anchor.fx * drawW) + Math.round(opts?.dxPx || 0);
-  const hy = drawTopY + Math.round(anchor.fy * drawH) + Math.round(opts?.dyPx || 0);
+  const baseFlip = Boolean(opts?.baseFlip);
+  const useBack = Boolean(opts?.useBackSprite);
+  const uX = drawW / 160;
+  const uY = drawH / 160;
+  const metaDx = useBack && meta.backDx !== undefined ? meta.backDx : (meta.dx || 0);
+  const metaDy = useBack && meta.backDy !== undefined ? meta.backDy : (meta.dy || 0);
+  const metaGx = useBack && meta.backGx !== undefined ? meta.backGx : meta.gx;
+  const metaGy = useBack && meta.backGy !== undefined ? meta.backGy : meta.gy;
+  const hx =
+    drawX +
+    Math.round(anchor.fx * drawW) +
+    Math.round((baseFlip ? -metaDx : metaDx) * uX) +
+    Math.round(opts?.dxPx || 0);
+  const hy =
+    drawTopY +
+    Math.round(anchor.fy * drawH) +
+    Math.round(metaDy * uY) +
+    Math.round(opts?.dyPx || 0);
 
   let flipX = Boolean(opts?.forceFlipX);
-  const baseFlip = Boolean(opts?.baseFlip);
   const activeFacing =
-    opts?.useBackSprite && meta.backFacing !== undefined ? meta.backFacing : meta.facing;
+    useBack && meta.backFacing !== undefined ? meta.backFacing : meta.facing;
   if (activeFacing === 'right' && baseFlip) flipX = !flipX;
   else if (activeFacing === 'left' && !baseFlip) flipX = !flipX;
 
@@ -2545,20 +2701,22 @@ function drawAnchoredGearSprite(
     rot += Math.PI * 0.5;
   }
 
+  const sxScale = (flipX ? -1 : 1) * (opts?.scaleX ?? 1);
+
   ctx.save();
   ctx.imageSmoothingEnabled = false;
   ctx.translate(hx, hy);
   if (rot) ctx.rotate(rot);
-  if (flipX) ctx.scale(-1, 1);
+  if (sxScale !== 1) ctx.scale(sxScale, 1);
   if (trim) {
-    ctx.drawImage(wImg, sx, sy, sw, sh, Math.round(-ww * meta.gx), Math.round(-wh * meta.gy), ww, wh);
+    ctx.drawImage(wImg, sx, sy, sw, sh, Math.round(-ww * metaGx), Math.round(-wh * metaGy), ww, wh);
   } else {
-    ctx.drawImage(wImg, Math.round(-ww * meta.gx), Math.round(-wh * meta.gy), ww, wh);
+    ctx.drawImage(wImg, Math.round(-ww * metaGx), Math.round(-wh * metaGy), ww, wh);
   }
   if (opts?.muzzleFlash && !useFlash) {
     // Crisp pixel starburst muzzle blast right at the barrel tip!
-    const tipX = Math.round(ww * (1 - meta.gx));
-    const tipY = Math.round(wh * (0.44 - meta.gy));
+    const tipX = Math.round(ww * (1 - metaGx));
+    const tipY = Math.round(wh * (0.44 - metaGy));
     const u = Math.max(2, Math.round(scale * 2.2));
     ctx.fillStyle = '#f59e0b';
     ctx.fillRect(tipX - 1, tipY - u * 2, u * 2, u * 4);
@@ -2572,10 +2730,307 @@ function drawAnchoredGearSprite(
   ctx.restore();
 }
 
+const CHEST_RIG_DEFAULTS = Object.freeze({
+  none: { mode: 'none' },
+  pauldron: { mode: 'pauldron', splitL: 0.25, splitR: 0.75, sleeveBot: 0.55, overlap: 0.07, elbowCov: 0.98, maxRotDelta: 1.55, minLenScale: 0.84, maxLenScale: 1.26, twoBone: false },
+  draped:   { mode: 'draped',   splitL: 0.26, splitR: 0.77, sleeveBot: 0.60, overlap: 0.07, elbowCov: 1.08, maxRotDelta: 1.95, minLenScale: 0.82, maxLenScale: 1.32, twoBone: false },
+  full:     { mode: 'full',     splitL: 0.25, splitR: 0.75, sleeveBot: 0.84, overlap: 0.07, elbowCov: 1.14, maxRotDelta: 2.35, minLenScale: 0.66, maxLenScale: 1.44, twoBone: true },
+  fullRobe: { mode: 'fullRobe', splitL: 0.27, splitR: 0.73, sleeveBot: 0.75, overlap: 0.07, elbowCov: 1.12, maxRotDelta: 2.25, minLenScale: 0.68, maxLenScale: 1.40, twoBone: true },
+});
+
+const articulatedChestCache = typeof WeakMap !== 'undefined' ? new WeakMap() : null;
+
+function resolveChestRigSpec(meta) {
+  const raw = meta?.chestRig;
+  const base = CHEST_RIG_DEFAULTS[raw?.mode || 'pauldron'] || CHEST_RIG_DEFAULTS.pauldron;
+  if (!raw) return base;
+  return { ...base, ...raw };
+}
+
 /**
- * Tailor-fits a trimmed chest armor/robe model directly across the hero's exact
- * collarbone-to-waist & shoulder-to-shoulder paper-doll anatomy box so equipped
- * armor replaces the torso cleanly instead of floating as a small chest patch.
+ * 2-bone analytical elbow IK solver so sleeves & pauldrons follow the real
+ * anatomical upper-arm (shoulder -> elbow) and forearm (elbow -> wrist) bones
+ * instead of cutting chords across bent elbows.
+ */
+function solveArmElbowIK(sx, sy, hx, hy, isLeft, L1, L2) {
+  const dx = hx - sx;
+  const dy = hy - sy;
+  const d = Math.max(1, Math.hypot(dx, dy));
+  const effD = Math.max(Math.abs(L1 - L2) + 1, Math.min(d, (L1 + L2) * 0.995));
+  const cosA = Math.max(-1, Math.min(1, (L1 * L1 + effD * effD - L2 * L2) / (2 * L1 * effD)));
+  const a = L1 * cosA;
+  const h = Math.min(Math.sqrt(Math.max(0, L1 * L1 - a * a)), L1 * 0.56);
+  const ux = dx / d;
+  const uy = dy / d;
+  // Elbows bend outward away from the torso, and below-outside when a hand raises overhead
+  let nx;
+  let ny;
+  if (isLeft) {
+    if (dy < -2) {
+      nx = uy;
+      ny = -ux;
+    } else {
+      nx = -uy;
+      ny = ux;
+    }
+  } else if (dy < -2) {
+    nx = -uy;
+    ny = ux;
+  } else {
+    nx = uy;
+    ny = -ux;
+  }
+  return { x: sx + ux * a + nx * h, y: sy + uy * a + ny * h };
+}
+
+/**
+ * Splits a trimmed chest armor/robe image into articulated pixel-art segments:
+ * 1) torsoCanvas (collar, cuirass/tabard, belt, skirt/cloak hem — zero empty hanging sleeves)
+ * 2) leftSleeve & rightSleeve ({ upper, lower }): short pauldrons/draped sleeves use `upper`,
+ *    while long-sleeved coats/robes split at the elbow into `upper` + `lower` forearm tubes.
+ * Each segment centers its pivot perpendicularly onto its sleeve barrel axis and caches once.
+ */
+function getArticulatedChestParts(wImg, sx, sy, sw, sh, rig, flipX) {
+  if (typeof document === 'undefined' || !wImg || rig.mode === 'none' || sw < 12 || sh < 12) {
+    return null;
+  }
+  const cacheKey = `${sx},${sy},${sw},${sh},${flipX ? 1 : 0},${rig.splitL},${rig.splitR},${rig.sleeveBot},${rig.twoBone ? 2 : 1}`;
+  let imgMap = articulatedChestCache?.get(wImg);
+  if (imgMap && imgMap.has(cacheKey)) {
+    return imgMap.get(cacheKey);
+  }
+
+  const normCanvas = document.createElement('canvas');
+  normCanvas.width = sw;
+  normCanvas.height = sh;
+  const nctx = normCanvas.getContext('2d');
+  if (!nctx) return null;
+  nctx.imageSmoothingEnabled = false;
+  nctx.save();
+  if (flipX) {
+    nctx.translate(sw, 0);
+    nctx.scale(-1, 1);
+  }
+  nctx.drawImage(wImg, sx, sy, sw, sh, 0, 0, sw, sh);
+  nctx.restore();
+
+  const sL = flipX ? 1 - rig.splitR : rig.splitL;
+  const sR = flipX ? 1 - rig.splitL : rig.splitR;
+  const cutL = Math.max(3, Math.min(Math.floor(sw * 0.42), Math.round(sw * sL)));
+  const cutR = Math.min(sw - 3, Math.max(Math.ceil(sw * 0.58), Math.round(sw * sR)));
+  const botY = Math.max(8, Math.min(sh, Math.round(sh * rig.sleeveBot)));
+  const ovPx = Math.max(2, Math.round(sw * (rig.overlap ?? 0.07)));
+
+  // 1. Torso Core canvas (keeps collar, chest, belt, tassets & robe hem; removes hanging sleeve wings)
+  const torsoCanvas = document.createElement('canvas');
+  torsoCanvas.width = sw;
+  torsoCanvas.height = sh;
+  const tctx = torsoCanvas.getContext('2d');
+  if (!tctx) return null;
+  tctx.imageSmoothingEnabled = false;
+  tctx.drawImage(normCanvas, 0, 0);
+  tctx.clearRect(0, 0, cutL, botY);
+  tctx.clearRect(cutR, 0, sw - cutR, botY);
+
+  const measureSegment = (segCanvas, segW, segH, rawPx, rawPy, isLeft) => {
+    const sctx = segCanvas.getContext('2d');
+    if (!sctx) return null;
+    const data = sctx.getImageData(0, 0, segW, segH).data;
+    const fallbackAngle = Math.PI * 0.5 + (isLeft ? 0.30 : -0.30);
+    let sumDx = 0;
+    let sumDy = 0;
+    let wSum = 0;
+    const dists = [];
+    const pts = [];
+    let maxY = -1;
+    for (let y = 0; y < segH; y++) {
+      for (let x = 0; x < segW; x++) {
+        if (data[(y * segW + x) * 4 + 3] > 24) {
+          if (y > maxY) maxY = y;
+          if (y < rawPy - 2) continue;
+          pts.push(x, y);
+          const dx = x - rawPx;
+          const dy = y - rawPy;
+          const dist = Math.hypot(dx, dy);
+          if (dist >= 2.0) {
+            const wt = dist * dist;
+            sumDx += dx * wt;
+            sumDy += dy * wt;
+            wSum += wt;
+            dists.push(dist);
+          }
+        }
+      }
+    }
+    if (pts.length < 12) return null;
+
+    let restAngle = fallbackAngle;
+    if (wSum > 0) {
+      const measured = Math.atan2(sumDy, sumDx);
+      let delta = measured - fallbackAngle;
+      while (delta > Math.PI) delta -= Math.PI * 2;
+      while (delta < -Math.PI) delta += Math.PI * 2;
+      restAngle = fallbackAngle + Math.max(-0.55, Math.min(0.55, delta));
+    }
+
+    // Center pivot perpendicularly onto the sleeve tube axis so rotated sleeves wrap symmetrically around the arm bone
+    let pivotX = rawPx;
+    let pivotY = rawPy;
+    const sa = Math.sin(restAngle);
+    const ca = Math.cos(restAngle);
+    let perpSum = 0;
+    const ptCount = pts.length / 2;
+    for (let i = 0; i < pts.length; i += 2) {
+      perpSum += -(pts[i] - rawPx) * sa + (pts[i + 1] - rawPy) * ca;
+    }
+    const meanPerp = Math.max(-5, Math.min(5, perpSum / ptCount));
+    pivotX += -sa * meanPerp;
+    pivotY += ca * meanPerp;
+
+    dists.sort((a, b) => a - b);
+    const p90 = dists.length ? dists[Math.min(dists.length - 1, Math.floor(dists.length * 0.90))] : Math.max(6, maxY - rawPy);
+    return {
+      canvas: segCanvas,
+      w: segW,
+      h: segH,
+      pivotX,
+      pivotY,
+      restAngle,
+      restLen: Math.max(6, p90),
+    };
+  };
+
+  const buildSleeveRig = (isLeft) => {
+    const cropX = isLeft ? 0 : Math.max(0, cutR - ovPx);
+    const cropW = isLeft ? Math.min(sw, cutL + ovPx) : sw - cropX;
+    const cropH = botY;
+    if (cropW < 3 || cropH < 6) return null;
+
+    const sc = document.createElement('canvas');
+    sc.width = cropW;
+    sc.height = cropH;
+    const sctx = sc.getContext('2d');
+    if (!sctx) return null;
+    sctx.imageSmoothingEnabled = false;
+    sctx.drawImage(normCanvas, cropX, 0, cropW, cropH, 0, 0, cropW, cropH);
+
+    // Carve clean anatomical armhole curve on lower-inner edge so lifted arms don't jut under armpit
+    const armholeY = Math.round(cropH * 0.50);
+    if (isLeft) {
+      const clearX = Math.max(0, cutL - 1);
+      sctx.clearRect(clearX, armholeY, cropW - clearX, cropH - armholeY);
+    } else {
+      const clearW = Math.min(cropW, cutR - cropX + 1);
+      if (clearW > 0) sctx.clearRect(0, armholeY, clearW, cropH - armholeY);
+    }
+
+    const imgData = sctx.getImageData(0, 0, cropW, cropH).data;
+    const seamX = isLeft ? Math.min(cropW - 1, cutL) : Math.max(0, cutR - cropX);
+
+    // Measure shoulder socket pivot along inner torso seam (immune to tall decorative wings/horns)
+    let seamMinY = cropH;
+    let seamMaxY = -1;
+    let minY = cropH;
+    let maxY = -1;
+    let opaqueCount = 0;
+    for (let y = 0; y < cropH; y++) {
+      for (let x = 0; x < cropW; x++) {
+        if (imgData[(y * cropW + x) * 4 + 3] > 24) {
+          opaqueCount++;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          if (Math.abs(x - seamX) <= 2) {
+            if (y < seamMinY) seamMinY = y;
+            if (y > seamMaxY) seamMaxY = y;
+          }
+        }
+      }
+    }
+    if (opaqueCount < 8 || maxY <= minY) return null;
+
+    const refTop = seamMaxY > seamMinY ? seamMinY : minY;
+    const refBot = seamMaxY > seamMinY ? seamMaxY : maxY;
+    const pivotX = seamX;
+    const pivotY = refTop + (refBot - refTop) * 0.34;
+
+    if (!rig.twoBone) {
+      const upper = measureSegment(sc, cropW, cropH, pivotX, pivotY, isLeft);
+      return upper ? { upper, lower: null } : null;
+    }
+
+    // 2-bone full sleeve: split at elbow (~52% down sleeve) with 3px elbow joint overlap
+    const elbowY = Math.round(pivotY + (maxY - pivotY) * 0.52);
+    const upH = Math.min(cropH, elbowY + 2);
+    const upCanvas = document.createElement('canvas');
+    upCanvas.width = cropW;
+    upCanvas.height = upH;
+    const upCtx = upCanvas.getContext('2d');
+    if (!upCtx) return null;
+    upCtx.imageSmoothingEnabled = false;
+    upCtx.drawImage(sc, 0, 0, cropW, upH, 0, 0, cropW, upH);
+
+    const loStart = Math.max(0, elbowY - 3);
+    const loH = cropH - loStart;
+    if (loH < 4) {
+      const upper = measureSegment(sc, cropW, cropH, pivotX, pivotY, isLeft);
+      return upper ? { upper, lower: null } : null;
+    }
+    const loCanvas = document.createElement('canvas');
+    loCanvas.width = cropW;
+    loCanvas.height = loH;
+    const loCtx = loCanvas.getContext('2d');
+    if (!loCtx) return null;
+    loCtx.imageSmoothingEnabled = false;
+    loCtx.drawImage(sc, 0, loStart, cropW, loH, 0, 0, cropW, loH);
+    // Clean any stray inner coat-hem pixels from the lower forearm cuff
+    if (isLeft) {
+      const cleanX = Math.max(0, cutL - 2);
+      loCtx.clearRect(cleanX, 0, cropW - cleanX, loH);
+    } else {
+      const cleanW = Math.min(cropW, cutR - cropX + 2);
+      if (cleanW > 0) loCtx.clearRect(0, 0, cleanW, loH);
+    }
+
+    let elbowMinX = cropW;
+    let elbowMaxX = -1;
+    const eRow = Math.max(0, Math.min(cropH - 1, elbowY));
+    for (let x = 0; x < cropW; x++) {
+      if (imgData[(eRow * cropW + x) * 4 + 3] > 24) {
+        if (x < elbowMinX) elbowMinX = x;
+        if (x > elbowMaxX) elbowMaxX = x;
+      }
+    }
+    const elbowX = elbowMaxX >= elbowMinX ? (elbowMinX + elbowMaxX) * 0.5 : pivotX * 0.5;
+    const upper = measureSegment(upCanvas, cropW, upH, pivotX, pivotY, isLeft);
+    const lower = measureSegment(loCanvas, cropW, loH, elbowX, elbowY - loStart, isLeft);
+    if (!upper) return null;
+    return { upper, lower };
+  };
+
+  const result = {
+    torsoCanvas,
+    sw,
+    sh,
+    torsoCenterX: (cutL + cutR) * 0.5,
+    torsoCoreSrcW: Math.max(8, cutR - cutL),
+    leftSleeve: buildSleeveRig(true),
+    rightSleeve: buildSleeveRig(false),
+  };
+
+  if (articulatedChestCache) {
+    if (!imgMap) {
+      imgMap = new Map();
+      articulatedChestCache.set(wImg, imgMap);
+    }
+    imgMap.set(cacheKey, result);
+  }
+  return result;
+}
+
+/**
+ * Tailor-fits a trimmed chest armor/robe model onto the hero with an articulated
+ * skeletal rig: a neck-to-waist sheared torso core plus left & right 2-bone IK
+ * sleeves/pauldrons aligned dynamically to the hero's shoulder -> elbow -> wrist.
  */
 function drawFittedChestSprite(
   ctx,
@@ -2607,16 +3062,12 @@ function drawFittedChestSprite(
 
   const uX = drawW / 160;
   const uY = drawH / 160;
-  const clip = spec.bodyClip || { neckOff: -25, waistOff: 26, shoulderW: 46 };
+  const clip = spec.bodyClip || { neckOff: -25, waistOff: 26, shoulderW: 44, torsoW: 30, headCutOff: 14 };
   const targetH = Math.max(12, Math.round((clip.waistOff - clip.neckOff + 3) * uY));
   const aspect = sw / Math.max(1, sh);
-  const minW = clip.shoulderW * uX;
-  const maxW = clip.shoulderW * 1.22 * uX;
+  const minW = clip.shoulderW * 0.90 * uX;
+  const maxW = clip.shoulderW * 1.08 * uX;
   const targetW = Math.max(12, Math.round(Math.max(minW, Math.min(maxW, targetH * aspect))));
-
-  const tx = drawX + Math.round(torsoAnchor.fx * drawW);
-  const ty = drawTopY + Math.round(torsoAnchor.fy * drawH);
-  const topOffset = Math.round((clip.neckOff - 2) * uY);
 
   let flipX = Boolean(opts?.forceFlipX);
   const baseFlip = Boolean(opts?.baseFlip);
@@ -2630,13 +3081,482 @@ function drawFittedChestSprite(
   if (activeFacing === 'right' && baseFlip) flipX = !flipX;
   else if (activeFacing === 'left' && !baseFlip) flipX = !flipX;
 
+  const headAnchor = opts?.headAnchor || null;
+  const handAnchor = opts?.handAnchor || null;
+  const rig = resolveChestRigSpec(meta);
+
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.translate(tx, ty);
-  if (torsoAnchor.rot) ctx.rotate(torsoAnchor.rot);
-  if (flipX) ctx.scale(-1, 1);
-  ctx.drawImage(wImg, sx, sy, sw, sh, -Math.round(targetW * 0.5), topOffset, targetW, targetH);
+
+  if (headAnchor) {
+    // Neck-to-Waist affine spine matrix: sternum collar blends 72% head / 28% waist so rear clavicle stays covered on deep lunges
+    const neutralHead = opts?.neutralHeadAnchor || null;
+    const neutralTorso = opts?.neutralTorsoAnchor || null;
+    const neutralOffset =
+      neutralHead && neutralTorso ? (neutralHead.fx - neutralTorso.fx) * 0.55 : 0;
+    const waistX = drawX + Math.round(torsoAnchor.fx * drawW) + Math.round(opts?.waistDxPx || 0);
+    const waistY =
+      drawTopY +
+      Math.round(torsoAnchor.fy * drawH) +
+      Math.round((clip.waistOff + 1) * uY) +
+      Math.round(opts?.waistDyPx || 0);
+    const rawCollarX =
+      drawX +
+      (headAnchor.fx - neutralOffset) * drawW +
+      (opts?.collarDxPx || 0);
+    const collarX = Math.round(rawCollarX * 0.72 + waistX * 0.28);
+    const collarY =
+      drawTopY +
+      Math.round(headAnchor.fy * drawH) +
+      Math.round(((clip.headCutOff ?? 14) - 4) * uY) +
+      Math.round(opts?.collarDyPx || 0);
+
+    const dy = Math.max(12, waistY - collarY);
+    const rawShear = (waistX - collarX) / targetH + (opts?.shearOffset || 0);
+    const shearX = Math.max(-0.68, Math.min(0.68, rawShear));
+    const scaleY = Math.max(0.72, Math.min(1.25, dy / targetH));
+    const tiltB = Math.max(-0.22, Math.min(0.22, -shearX * 0.34));
+
+    const parts = handAnchor ? getArticulatedChestParts(wImg, sx, sy, sw, sh, rig, flipX) : null;
+
+    if (parts) {
+      const lungeBroaden = 1 + Math.min(0.18, Math.abs(shearX) * 0.42);
+      const torsoTargetW = (clip.torsoW || Math.round(clip.shoulderW * 0.74)) * lungeBroaden * uX;
+      const torsoScaleX = (torsoTargetW / parts.torsoCoreSrcW) * (opts?.scaleX ?? 1);
+      const torsoScaleY = (targetH * scaleY) / parts.sh;
+
+      // 1. Draw Neck-to-Waist sheared Torso Core (already pre-flipped if flipX)
+      ctx.save();
+      ctx.transform(1, tiltB, shearX, scaleY, waistX, waistY);
+      const drawTorsoW = Math.max(12, Math.round(parts.sw * torsoScaleX));
+      const drawTorsoLeft = -Math.round(parts.torsoCenterX * torsoScaleX);
+      ctx.drawImage(parts.torsoCanvas, 0, 0, parts.sw, parts.sh, drawTorsoLeft, -targetH, drawTorsoW, targetH);
+      ctx.restore();
+
+      // 2. Compute anatomical shoulder sockets + natural shrug lift when arms reach high/horizontal
+      const shoulderHalfW = torsoTargetW * 0.48 * (opts?.scaleX ?? 1);
+      const shoulderYLocal = -targetH * 0.88;
+      let shoulderLX = waistX - shoulderHalfW + shearX * shoulderYLocal;
+      let shoulderLY = waistY + tiltB * -shoulderHalfW + scaleY * shoulderYLocal;
+      let shoulderRX = waistX + shoulderHalfW + shearX * shoulderYLocal;
+      let shoulderRY = waistY + tiltB * shoulderHalfW + scaleY * shoulderYLocal;
+
+      const leftHandAnchor = baseFlip ? handAnchor.main : handAnchor.off;
+      const rightHandAnchor = baseFlip ? handAnchor.off : handAnchor.main;
+      const leftHx = leftHandAnchor ? drawX + leftHandAnchor.fx * drawW : shoulderLX - 12 * uX;
+      const leftHy = leftHandAnchor ? drawTopY + leftHandAnchor.fy * drawH : shoulderLY + 32 * uY;
+      const rightHx = rightHandAnchor ? drawX + rightHandAnchor.fx * drawW : shoulderRX + 12 * uX;
+      const rightHy = rightHandAnchor ? drawTopY + rightHandAnchor.fy * drawH : shoulderRY + 32 * uY;
+
+      if (leftHy < shoulderLY + 14 * uY) {
+        shoulderLY -= Math.min(5.5 * uY, (shoulderLY + 14 * uY - leftHy) * 0.30);
+      }
+      if (rightHy < shoulderRY + 14 * uY) {
+        shoulderRY -= Math.min(5.5 * uY, (shoulderRY + 14 * uY - rightHy) * 0.30);
+      }
+
+      const sU = Math.min(torsoScaleX * 1.08, Math.max(torsoScaleY, (torsoScaleX + torsoScaleY) * 0.54));
+      const upperArmL = 22 * uX;
+      const forearmL = 21 * uX;
+
+      const drawSleeveSegment = (seg, x0, y0, x1, y1, cov, minLS, maxLS, maxRot, extraSwingRot) => {
+        if (!seg) return;
+        const adx = x1 - x0;
+        const ady = y1 - y0;
+        const alen = Math.hypot(adx, ady);
+        const aang = Math.atan2(ady, adx);
+        let dAng = aang - seg.restAngle;
+        while (dAng > Math.PI) dAng -= Math.PI * 2;
+        while (dAng < -Math.PI) dAng += Math.PI * 2;
+        const clampedAng = Math.max(-maxRot, Math.min(maxRot, dAng));
+        const lenBlend = Math.min(1, Math.max(0, (alen - 3 * uX) / (8 * uX)));
+        const rot = clampedAng * lenBlend + (extraSwingRot || 0);
+
+        const naturalLen = Math.max(5, seg.restLen * sU);
+        const desiredLen = Math.max(7 * uY, alen * cov);
+        const lenScale = Math.max(minLS, Math.min(maxLS, desiredLen / naturalLen));
+
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.translate(Math.round(x0), Math.round(y0));
+        ctx.rotate(seg.restAngle + rot);
+        if (Math.abs(lenScale - 1) > 0.02) ctx.scale(lenScale, 1);
+        ctx.rotate(-seg.restAngle);
+        ctx.drawImage(
+          seg.canvas,
+          0,
+          0,
+          seg.w,
+          seg.h,
+          -Math.round(seg.pivotX * sU),
+          -Math.round(seg.pivotY * sU),
+          Math.round(seg.w * sU),
+          Math.round(seg.h * sU)
+        );
+        ctx.restore();
+      };
+
+      const drawArmRig = (sleeveRig, isLeft, sxPos, syPos, hx, hy, swingRot) => {
+        if (!sleeveRig?.upper) return;
+        const elbow = solveArmElbowIK(sxPos, syPos, hx, hy, isLeft, upperArmL, forearmL);
+        if (sleeveRig.lower) {
+          // 2-bone full sleeve: forearm tube (elbow -> wrist) beneath upper sleeve (shoulder -> elbow)
+          drawSleeveSegment(sleeveRig.lower, elbow.x, elbow.y, hx, hy, 0.94, 0.65, 1.45, 2.5, swingRot * 0.5);
+          drawSleeveSegment(sleeveRig.upper, sxPos, syPos, elbow.x, elbow.y, 1.14, 0.72, 1.40, rig.maxRotDelta, swingRot);
+        } else {
+          drawSleeveSegment(
+            sleeveRig.upper,
+            sxPos,
+            syPos,
+            elbow.x,
+            elbow.y,
+            rig.elbowCov,
+            rig.minLenScale,
+            rig.maxLenScale,
+            rig.maxRotDelta,
+            swingRot
+          );
+        }
+      };
+
+      drawArmRig(parts.leftSleeve, true, shoulderLX, shoulderLY, leftHx, leftHy, opts?.sleeveSwingL || 0);
+      drawArmRig(parts.rightSleeve, false, shoulderRX, shoulderRY, rightHx, rightHy, opts?.sleeveSwingR || 0);
+    } else {
+      const flipScaleX = (flipX ? -1 : 1) * (opts?.scaleX ?? 1);
+      ctx.transform(1, tiltB, shearX, scaleY, waistX, waistY);
+      if (flipScaleX !== 1) ctx.scale(flipScaleX, 1);
+      ctx.drawImage(wImg, sx, sy, sw, sh, -Math.round(targetW * 0.5), -targetH, targetW, targetH);
+    }
+  } else {
+    const flipScaleX = (flipX ? -1 : 1) * (opts?.scaleX ?? 1);
+    const tx = drawX + Math.round(torsoAnchor.fx * drawW) + Math.round(opts?.dxPx || 0);
+    const ty = drawTopY + Math.round(torsoAnchor.fy * drawH) + Math.round(opts?.dyPx || 0);
+    const topOffset = Math.round((clip.neckOff - 2) * uY);
+    const rot = (torsoAnchor.rot || 0) + (opts?.rotOffset || 0);
+    const scaleY = opts?.scaleY ?? 1;
+    ctx.translate(tx, ty);
+    if (rot) ctx.rotate(rot);
+    if (flipScaleX !== 1 || scaleY !== 1) ctx.scale(flipScaleX, scaleY);
+    ctx.drawImage(wImg, sx, sy, sw, sh, -Math.round(targetW * 0.5), topOffset, targetW, targetH);
+  }
   ctx.restore();
+}
+
+/**
+ * Computes coupled per-slot kinematics across walk, idle, windup, attack/strike,
+ * cast, recover, dash, and hit states so equipped armor, helmets, amulets,
+ * quivers, gloves, and weapons move cohesively with the body instead of sitting
+ * rigidly frozen on top of animated sprite frames.
+ *
+ * All forward-directed dx and rot values use canonical screen-forward sign
+ * (+dx = forward, +rot = lean/swing forward); callers inside `baseFlip` flip
+ * those signs with `fwdSign = spec.baseFlip ? -1 : 1`.
+ */
+function computeGearKinematics(pose, poseInput, tClock, scaleRatio, opts = {}) {
+  const s = scaleRatio || 1;
+  const state = pose.state || 'idle';
+  const p = clamp01(pose.t || 0);
+  const activeStance = opts.activeStance || 'none';
+  const hasCustomStance = Boolean(opts.hasCustomStance);
+  const isHoldingBow = Boolean(opts.isHoldingBow);
+  const isHoldingRifle = Boolean(opts.isHoldingRifle);
+  const isSpinning = Boolean(poseInput?.spinTimer > 0);
+  const isCastAction =
+    state === 'cast' ||
+    poseInput?.motionAction === 'cast' ||
+    activeStance === 'war_cry' ||
+    activeStance === 'channel_hover' ||
+    activeStance === 'ground_plant';
+
+  const k = {
+    bodyOx: 0,
+    bodyOy: 0,
+    bodyLeanRot: 0,
+    headDx: 0,
+    headDy: 0,
+    chestDx: 0,
+    chestDy: 0,
+    chestRot: 0,
+    chestScaleX: 1,
+    helmDx: 0,
+    helmDy: 0,
+    helmRot: 0,
+    amuletDx: 0,
+    amuletDy: 0,
+    amuletRot: 0,
+    quiverDx: 0,
+    quiverDy: 0,
+    quiverRot: 0,
+    mainDx: 0,
+    mainDy: 0,
+    mainRot: 0,
+    offDx: 0,
+    offDy: 0,
+    offRot: 0,
+    dustAlpha: 0,
+    dustProgress: 0,
+  };
+
+  if (state === 'idle') {
+    const breath = Math.sin(tClock * 2.4);
+    const lagBreath = Math.sin(tClock * 2.4 - 0.45);
+    k.chestDy = Math.round(breath * 0.5 * s);
+    k.headDy = Math.round(lagBreath * 0.4 * s);
+    k.helmDy = k.headDy;
+    k.amuletDy = Math.round(breath * 0.5 * s);
+    k.amuletRot = lagBreath * 0.025;
+    k.quiverDy = Math.round(breath * 0.45 * s);
+    k.mainRot = breath * 0.02;
+    k.offRot = -breath * 0.014;
+    return k;
+  }
+
+  if (state === 'walk') {
+    const hasWp = typeof poseInput?.walkPhase === 'number' && poseInput.walkPhase > 0;
+    const wAngle = hasWp
+      ? poseInput.walkPhase
+      : ((pose.strideStep || 0) % 4) * (Math.PI * 0.5) + Math.PI * 0.25;
+    // Stride oscillation: +1 on beat 0 (walk_a), 0 on beat 1 (passing), -1 on beat 2 (walk_b), 0 on beat 3
+    const strideSwing = Math.sin(wAngle + Math.PI * 0.25);
+    // Double-frequency step bounce: +1 on foot-plant (beats 0 & 2), -1 on passing apex (beats 1 & 3)
+    const bounceWave = Math.sin(2 * wAngle);
+    // Quarter-beat secondary lag for worn gear inertia
+    const lagBounce = Math.sin(2 * wAngle - 0.62);
+    const lagSwing = Math.sin(wAngle + Math.PI * 0.25 - 0.42);
+
+    k.bodyOx = Math.round(strideSwing * 1.0);
+    k.bodyOy = Math.round(bounceWave * 1.5);
+    k.bodyLeanRot = 0.03 + strideSwing * 0.014;
+
+    k.chestDx = Math.round(strideSwing * 0.7 * s);
+    k.chestDy = Math.round(bounceWave * 0.5 * s);
+    k.chestRot = strideSwing * 0.032;
+    k.chestScaleX = 1 - Math.abs(strideSwing) * 0.03 + strideSwing * 0.016;
+
+    k.headDx = Math.round(lagSwing * 0.4 * s);
+    k.headDy = Math.round(lagBounce * 0.55 * s);
+    k.helmDx = k.headDx;
+    k.helmDy = k.headDy;
+    k.helmRot = lagSwing * 0.025;
+
+    k.amuletDx = Math.round(lagSwing * 0.75 * s);
+    k.amuletDy = Math.round(lagBounce * 0.75 * s);
+    k.amuletRot = -lagSwing * 0.09;
+
+    k.quiverDx = Math.round(-lagSwing * 0.65 * s);
+    k.quiverDy = Math.round(lagBounce * 0.85 * s);
+    k.quiverRot = -lagSwing * 0.07;
+
+    // Keep weapons strictly welded to the baked fist anchor (mainDx/Dy = 0); swing via wrist pivot
+    const mainSwingAmp = isHoldingBow ? 0.075 : 0.16;
+    k.mainRot = strideSwing * mainSwingAmp;
+    k.offRot = -strideSwing * 0.095;
+
+    if (bounceWave > 0.35) {
+      k.dustProgress = clamp01((bounceWave - 0.35) / 0.65);
+      k.dustAlpha = (1 - k.dustProgress * 0.65) * 0.48;
+    }
+    return k;
+  }
+
+  if (state === 'windup') {
+    const coil = Math.sin(p * Math.PI * 0.5);
+    const leanMag =
+      activeStance === 'overhead_slam'
+        ? -0.09
+        : activeStance === 'bat_swing'
+          ? -0.10
+          : activeStance === 'bow_draw' || isHoldingBow
+            ? -0.042
+            : activeStance === 'ground_plant'
+              ? 0.03
+              : isCastAction
+                ? -0.05
+                : -0.07;
+
+    k.bodyLeanRot = isSpinning ? 0 : leanMag * coil;
+    k.chestDx = Math.round(-0.8 * coil * s);
+    k.chestDy = Math.round((activeStance === 'war_cry' ? 1.0 : 0.7) * coil * s);
+    k.chestRot = (activeStance === 'bat_swing' ? -0.085 : -0.05) * coil;
+    k.chestScaleX = 1 - (activeStance === 'bat_swing' ? 0.07 : 0.045) * coil;
+
+    k.headDx = Math.round(-0.5 * coil * s);
+    k.headDy = Math.round(0.45 * coil * s);
+    k.helmDx = k.headDx;
+    k.helmDy = k.headDy;
+    k.helmRot = -0.04 * coil;
+
+    k.amuletDx = Math.round(-0.9 * coil * s);
+    k.amuletDy = Math.round(0.6 * coil * s);
+    k.amuletRot = 0.12 * coil;
+
+    k.quiverDx = Math.round(-0.75 * coil * s);
+    k.quiverDy = Math.round(0.6 * coil * s);
+    k.quiverRot = -0.085 * coil;
+
+    if (!hasCustomStance && !isHoldingRifle) {
+      if (isHoldingBow) {
+        k.mainRot = -0.09 * coil;
+      } else if (isCastAction) {
+        k.mainRot = -0.28 * coil;
+        k.offRot = 0.14 * coil;
+      } else {
+        k.mainRot = -0.38 * coil;
+        k.offRot = 0.12 * coil;
+      }
+    }
+    return k;
+  }
+
+  if (state === 'attack' || state === 'strike' || state === 'cast') {
+    const snap = clamp01(p * 1.85);
+    const easeSnap = 1 - (1 - snap) * (1 - snap);
+    const impact = Math.sin(clamp01(p * 1.4) * Math.PI);
+
+    if (activeStance === 'rifle_auto' || isHoldingRifle) {
+      const kick = Math.max(0, 1 - p * 1.65);
+      k.bodyLeanRot = -0.042 * kick;
+      k.chestDx = Math.round(-0.8 * kick * s);
+      k.chestRot = -0.035 * kick;
+      k.headDx = Math.round(-0.5 * kick * s);
+      k.helmDx = k.headDx;
+      k.helmRot = -0.035 * kick;
+      k.quiverDx = Math.round(-0.75 * kick * s);
+      k.quiverRot = -0.08 * kick;
+      return k;
+    }
+
+    if (isCastAction) {
+      k.bodyLeanRot = isSpinning ? 0 : (activeStance === 'ground_plant' ? 0.08 : 0.045) * easeSnap;
+      k.chestDy = Math.round((activeStance === 'ground_plant' ? 1.0 : -0.8) * impact * s);
+      k.chestRot = 0.045 * easeSnap;
+      k.chestScaleX = 1 + 0.03 * impact;
+
+      k.headDy = Math.round((activeStance === 'ground_plant' ? 0.55 : -0.5) * impact * s);
+      k.helmDy = k.headDy;
+      k.helmRot = 0.038 * easeSnap;
+
+      k.amuletDy = Math.round(-0.9 * impact * s);
+      k.amuletRot = -0.14 * impact;
+      k.quiverDy = Math.round(-0.7 * impact * s);
+      k.quiverRot = 0.08 * impact;
+
+      if (!hasCustomStance) {
+        k.mainRot = 0.26 * easeSnap;
+        k.offRot = -0.12 * easeSnap;
+      }
+      return k;
+    }
+
+    if (isHoldingBow || activeStance === 'bow_draw') {
+      const kick = Math.max(0, 1 - p * 1.65);
+      k.bodyLeanRot = 0.04 * easeSnap - 0.025 * kick;
+      k.chestDx = Math.round((0.8 * easeSnap - 0.7 * kick) * s);
+      k.chestRot = 0.04 * easeSnap;
+      k.chestScaleX = 1 - 0.038 * easeSnap;
+      k.headDx = Math.round(0.45 * easeSnap * s);
+      k.helmDx = k.headDx;
+      k.helmRot = 0.028 * easeSnap;
+      k.amuletRot = -0.10 * kick;
+      k.quiverDx = Math.round(-0.8 * kick * s);
+      k.quiverRot = 0.11 * kick;
+
+      if (!hasCustomStance) {
+        k.mainRot = 0.10 * easeSnap;
+      }
+      return k;
+    }
+
+    // Melee strike / custom melee stances: wrist-pivot weapon snap with zero grip detachment
+    const strikeLean =
+      activeStance === 'overhead_slam'
+        ? 0.11
+        : activeStance === 'bat_swing'
+          ? 0.095
+          : activeStance === 'shield_thrust'
+            ? 0.085
+            : 0.08;
+    k.bodyLeanRot = isSpinning ? 0 : strikeLean * easeSnap;
+    k.chestDx = Math.round(1.0 * easeSnap * s);
+    k.chestDy = Math.round(0.45 * easeSnap * s);
+    k.chestRot = (activeStance === 'bat_swing' ? 0.095 : 0.07) * easeSnap;
+    k.chestScaleX = 1 + 0.04 * Math.sin(easeSnap * Math.PI) - 0.028 * easeSnap;
+
+    k.headDx = Math.round(0.55 * easeSnap * s);
+    k.headDy = Math.round(0.35 * easeSnap * s);
+    k.helmDx = k.headDx;
+    k.helmDy = k.headDy;
+    k.helmRot = 0.045 * easeSnap;
+
+    k.amuletDx = Math.round(1.1 * easeSnap * s);
+    k.amuletRot = -0.17 * impact;
+    k.quiverDx = Math.round(0.75 * easeSnap * s);
+    k.quiverRot = 0.12 * impact;
+
+    if (!hasCustomStance) {
+      k.mainRot = -0.28 + 0.78 * easeSnap;
+      k.offRot = -0.14 * easeSnap;
+    }
+    return k;
+  }
+
+  if (state === 'recover') {
+    if (activeStance === 'rifle_auto' || isHoldingRifle) {
+      const hold = p < 0.82 ? 1 : Math.max(0, 1 - (p - 0.82) / 0.18);
+      k.bodyLeanRot = 0.015 * hold;
+      return k;
+    }
+    const back = (1 - p) * (1 - p);
+    const settleWave = Math.sin(p * Math.PI);
+    k.bodyLeanRot = 0.05 * back;
+    k.chestDx = Math.round(0.65 * back * s);
+    k.chestRot = 0.042 * back;
+    k.chestScaleX = 1 - 0.02 * back;
+    k.headDx = Math.round(0.4 * back * s);
+    k.helmDx = k.headDx;
+    k.helmRot = 0.028 * back;
+    k.amuletRot = 0.08 * settleWave;
+    k.quiverRot = -0.055 * settleWave;
+
+    if (!hasCustomStance) {
+      k.mainRot = (isHoldingBow ? 0.07 : 0.28) * back;
+      k.offRot = -0.07 * back;
+    }
+    return k;
+  }
+
+  if (state === 'dash') {
+    k.bodyLeanRot = 0.095;
+    k.chestRot = 0.05;
+    k.chestScaleX = 0.95;
+    k.helmRot = 0.04;
+    k.amuletRot = 0.15;
+    k.quiverRot = -0.13;
+    k.mainRot = -0.20;
+    k.offRot = 0.12;
+    return k;
+  }
+
+  if (state === 'hit' || state === 'stun') {
+    const recoil = state === 'hit' ? 1 : 0.55;
+    k.bodyLeanRot = -0.08 * recoil;
+    k.chestDx = Math.round(-0.85 * recoil * s);
+    k.chestRot = -0.065 * recoil;
+    k.headDx = Math.round(-0.6 * recoil * s);
+    k.headDy = Math.round(-0.3 * recoil * s);
+    k.helmDx = k.headDx;
+    k.helmDy = k.headDy;
+    k.helmRot = -0.08 * recoil;
+    k.amuletDx = Math.round(-1.0 * recoil * s);
+    k.amuletRot = 0.16 * recoil;
+    k.quiverDx = Math.round(-0.8 * recoil * s);
+    k.quiverRot = -0.12 * recoil;
+    k.mainRot = 0.22 * recoil;
+    k.offRot = -0.16 * recoil;
+    return k;
+  }
+
+  return k;
 }
 
 function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, eq = null) {
@@ -2681,6 +3601,17 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
     activeStance !== 'cast_raise' &&
     activeStance !== 'spin_360';
 
+  const hasEqObj = Boolean(eq && typeof eq === 'object');
+  const mainItemPre = hasEqObj ? eq.MainHand || null : null;
+  const mainKeyPre = resolveEquippedGearSpriteKey(mainItemPre, 'MainHand', classId);
+  const mainMetaPre = mainKeyPre ? GEAR_SPRITE_META[mainKeyPre] : null;
+  const gearKin = computeGearKinematics(pose, poseInput, tClock, scaleRatio, {
+    activeStance,
+    hasCustomStance,
+    isHoldingBow: Boolean(mainMetaPre?.isBow),
+    isHoldingRifle: Boolean(mainMetaPre?.isRifle),
+  });
+
   // Crisp discrete integer anchor offsets kept firmly grounded on the floor
   let ox = 0;
   let oy = 0;
@@ -2690,10 +3621,8 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
   } else if (pose.state === 'idle') {
     oy = 0;
   } else if (pose.state === 'walk') {
-    if (pose.strideStep === 0) ox = -1;
-    else if (pose.strideStep === 1) oy = -1;
-    else if (pose.strideStep === 2) ox = 1;
-    else oy = -1;
+    ox = gearKin.bodyOx;
+    oy = gearKin.bodyOy;
   } else if (pose.state === 'windup') {
     ox = poseInput?.motionAction === 'cast' ? -2 : -3;
     oy = 1;
@@ -2740,6 +3669,24 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
     ctx.beginPath();
     ctx.ellipse(x, y, innerRx, innerRy, 0, 0, Math.PI * 2);
     ctx.fill();
+
+    // Subtle grounded pixel dust specks behind the planted heel during walk contact beats
+    if (pose.state === 'walk' && gearKin.dustAlpha > 0.04) {
+      const fDir = pose.flip ? -1 : 1;
+      const dProg = gearKin.dustProgress;
+      const dustU = Math.max(2, Math.round(2 * scaleRatio));
+      const d1x = Math.round(x - fDir * (9 + dProg * 7) * scaleRatio);
+      const d1y = Math.round(y - (1 + dProg * 3) * scaleRatio);
+      const d2x = Math.round(x - fDir * (5 + dProg * 5) * scaleRatio);
+      const d2y = Math.round(y + Math.round(1 * scaleRatio) - dProg * 2 * scaleRatio);
+      ctx.save();
+      ctx.globalAlpha = gearKin.dustAlpha * (pose.stealth ? 0.45 : 1);
+      ctx.fillStyle = '#c8bca6';
+      ctx.fillRect(d1x, d1y, dustU, dustU);
+      ctx.fillStyle = '#9c907b';
+      ctx.fillRect(d2x, d2y, Math.max(1, dustU - 1), Math.max(1, dustU - 1));
+      ctx.restore();
+    }
   }
 
   const baseAlpha = pose.stealth ? 0.52 : 1;
@@ -2758,10 +3705,12 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
     ctx.scale(facingDir, 1);
     ctx.translate(scaledOx, scaledOy);
     if (rollRot) ctx.rotate(rollRot);
+    if (gearKin.bodyLeanRot) ctx.rotate(gearKin.bodyLeanRot);
     if (spinScaleX !== 1) ctx.scale(spinScaleX, 1);
 
     ctx.save();
     if (spec.baseFlip) ctx.scale(-1, 1);
+    const fwdSign = spec.baseFlip ? -1 : 1;
     const drawX = -Math.round(drawW * spec.footFracX);
     // Sink the 3/4 stance slightly so both front and rear soles press directly into the contact shadow
     const groundSinkPx = options.drawShadow !== false ? Math.round(drawH * 0.07) : 2;
@@ -2776,11 +3725,14 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
       : (spec.handAnchors?.[frameIndex] || null);
     const headAnchor =
       (isBackView && spec.backHeadAnchors?.[frameIndex]) || spec.headAnchors?.[frameIndex] || null;
+    const neutralHeadAnchor =
+      (isBackView && spec.backHeadAnchors?.[0]) || spec.headAnchors?.[0] || null;
     const torsoAnchor =
       (isBackView && spec.backTorsoAnchors?.[frameIndex]) || spec.torsoAnchors?.[frameIndex] || null;
+    const neutralTorsoAnchor =
+      (isBackView && spec.backTorsoAnchors?.[0]) || spec.torsoAnchors?.[0] || null;
     const amuletAnchor = spec.amuletAnchors?.[frameIndex] || null;
     const backAnchor = spec.backAnchors?.[frameIndex] || null;
-    const hasEqObj = Boolean(eq && typeof eq === 'object');
     const mainItem = hasEqObj ? eq.MainHand || null : null;
     const offItem = hasEqObj ? eq.OffHand || null : null;
     const helmItem = hasEqObj ? eq.Helmet || null : null;
@@ -2808,7 +3760,7 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
         ((isBackView && getLoadedBackGearSprite(chestKey)) || getLoadedWeaponSprite(chestKey))
     );
     const heroBaseImg = helmHeadMask !== 'none'
-      ? getHelmMaskedHeroCanvas(activeBaseEntry, spec, helmHeadMask, useFlash) || srcImg
+      ? getHelmMaskedHeroCanvas(activeBaseEntry, spec, helmHeadMask, useFlash, isBackView) || srcImg
       : srcImg;
     // Paper-doll part-clipping: clip out default shirt torso & isolate Head+Neck so equipped
     // chest armor slots seamlessly between legs/arms and head/collar!
@@ -2820,9 +3772,35 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
           spec,
           helmHeadMask,
           Boolean(chestMeta?.hasOpenNeck),
-          useFlash
+          useFlash,
+          isBackView
         )
       : null;
+
+    // Coupled head & helmet offsets: when headCanvas is separate we shift head + helm together;
+    // when head is baked into heroBaseImg, damp helm translational offset so it stays seated on scalp.
+    const headShiftX = paperdollParts ? Math.round(gearKin.headDx * fwdSign) : 0;
+    const headShiftY = paperdollParts ? Math.round(gearKin.headDy) : 0;
+    const helmDxPx = paperdollParts
+      ? Math.round(gearKin.helmDx * fwdSign)
+      : Math.round(gearKin.helmDx * 0.45 * fwdSign);
+    const helmDyPx = paperdollParts
+      ? Math.round(gearKin.helmDy)
+      : Math.round(gearKin.helmDy * 0.45);
+    const helmRotOffset = gearKin.helmRot * fwdSign;
+
+    const chestDxPx = Math.round(gearKin.chestDx * fwdSign);
+    const chestDyPx = Math.round(gearKin.chestDy);
+    const chestRotOffset = gearKin.chestRot * fwdSign;
+    const chestScaleX = gearKin.chestScaleX;
+
+    const amuletDxPx = Math.round(gearKin.amuletDx * fwdSign);
+    const amuletDyPx = Math.round(gearKin.amuletDy);
+    const amuletRotOffset = gearKin.amuletRot * fwdSign;
+
+    const quiverDxPx = Math.round(gearKin.quiverDx * fwdSign);
+    const quiverDyPx = Math.round(gearKin.quiverDy);
+    const quiverRotOffset = gearKin.quiverRot * fwdSign;
 
     const offMeta = offKey ? GEAR_SPRITE_META[offKey] : null;
     const isBackOffhand = Boolean(offMeta?.isBack);
@@ -2839,6 +3817,20 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
     const mainMeta = mainKey ? GEAR_SPRITE_META[mainKey] : null;
     const isHoldingRifle = Boolean(mainMeta?.isRifle);
     const isHoldingBow = Boolean(mainMeta?.isBow);
+
+    const combinedMainDx = (stanceTf.mainDx + gearKin.mainDx) * fwdSign;
+    const combinedMainDy = stanceTf.mainDy + gearKin.mainDy;
+    const combinedMainRot = stanceTf.mainRot + gearKin.mainRot;
+    const combinedOffDx = (stanceTf.offDx + gearKin.offDx) * fwdSign;
+    const combinedOffDy = stanceTf.offDy + gearKin.offDy;
+    const combinedOffRot = stanceTf.offRot + gearKin.offRot;
+
+    const gloveOpts = {
+      mainDx: Math.round(combinedMainDx * 0.6),
+      mainDy: Math.round(combinedMainDy * 0.6),
+      offDx: Math.round(combinedOffDx * 0.6),
+      offDy: Math.round(combinedOffDy * 0.6),
+    };
 
     const drawMainWeaponLayer = () => {
       if (!showMainWeapon || !mainKey) return;
@@ -2868,12 +3860,9 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
           rifleDx = -Math.round(drawW * (0.07 + 0.01 * lowerT));
           rifleDy = Math.round(drawH * (-0.01 + 0.03 * lowerT)) + backAimLift;
         } else {
-          const walkBob =
-            pose.state === 'walk' && (pose.strideStep === 1 || pose.strideStep === 3)
-              ? Math.round(1.5 * scaleRatio)
-              : 0;
-          rifleRot = isBackView ? 0.18 : 0.34;
-          rifleDx = -Math.round(drawW * 0.08);
+          const walkBob = Math.round(gearKin.mainDy);
+          rifleRot = (isBackView ? 0.18 : 0.34) + gearKin.mainRot * 0.4;
+          rifleDx = -Math.round(drawW * 0.08) + Math.round(gearKin.mainDx * 0.5);
           rifleDy = Math.round(drawH * (isBackView ? 0.01 : 0.04)) + walkBob;
         }
         drawAnchoredGearSprite(ctx, mainKey, handAnchor.main, drawX, drawTopY, drawW, drawH, useFlash, mainItem, {
@@ -2887,19 +3876,19 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
         const bowBase = mainMeta.isUprightBow ? 0 : (mainMeta.bowBaseRot ?? -0.74);
         const frameTilt =
           frameIndex === 3 ? -0.04 : frameIndex === 4 ? -0.02 : frameIndex === 5 ? 0.19 : 0;
-        const bowScreenRot = bowBase + frameTilt + stanceTf.mainRot + (isBackView ? -0.14 : 0);
+        const bowScreenRot = bowBase + frameTilt + combinedMainRot + (isBackView ? -0.14 : 0);
         drawAnchoredGearSprite(ctx, mainKey, handAnchor.main, drawX, drawTopY, drawW, drawH, useFlash, mainItem, {
           baseFlip: spec.baseFlip,
           overrideRot: spec.baseFlip ? -bowScreenRot : bowScreenRot,
-          dxPx: spec.baseFlip ? -stanceTf.mainDx : stanceTf.mainDx,
-          dyPx: stanceTf.mainDy + (isBackView ? -Math.round(2 * scaleRatio) : 0),
+          dxPx: combinedMainDx,
+          dyPx: combinedMainDy + (isBackView ? -Math.round(2 * scaleRatio) : 0),
         });
       } else {
         drawAnchoredGearSprite(ctx, mainKey, handAnchor.main, drawX, drawTopY, drawW, drawH, useFlash, mainItem, {
           baseFlip: spec.baseFlip,
-          rotOffset: (spec.baseFlip ? -stanceTf.mainRot : stanceTf.mainRot) + (isBackView ? (spec.baseFlip ? 0.14 : -0.14) : 0),
-          dxPx: spec.baseFlip ? -stanceTf.mainDx : stanceTf.mainDx,
-          dyPx: stanceTf.mainDy + (isBackView ? -Math.round(2 * scaleRatio) : 0),
+          rotOffset: combinedMainRot * fwdSign + (isBackView ? (spec.baseFlip ? 0.14 : -0.14) : 0),
+          dxPx: combinedMainDx,
+          dyPx: combinedMainDy + (isBackView ? -Math.round(2 * scaleRatio) : 0),
         });
       }
     };
@@ -2910,9 +3899,9 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
         baseFlip: spec.baseFlip,
         isOffHand: true,
         useBackSprite: isBackView,
-        rotOffset: offRotOffset + (spec.baseFlip ? -stanceTf.offRot : stanceTf.offRot),
-        dxPx: spec.baseFlip ? -stanceTf.offDx : stanceTf.offDx,
-        dyPx: offFloatDy + stanceTf.offDy + (isBackView ? -Math.round(2 * scaleRatio) : 0),
+        rotOffset: offRotOffset + combinedOffRot * fwdSign,
+        dxPx: combinedOffDx,
+        dyPx: offFloatDy + combinedOffDy + (isBackView ? -Math.round(2 * scaleRatio) : 0),
       });
     };
 
@@ -2922,7 +3911,7 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
       drawOffHandLayer();
       drawMainWeaponLayer();
       if (gloveItem) {
-        drawGloveCuffs(ctx, handAnchor, drawX, drawTopY, drawW, drawH, useFlash, gloveItem);
+        drawGloveCuffs(ctx, handAnchor, drawX, drawTopY, drawW, drawH, useFlash, gloveItem, gloveOpts);
       }
 
       // 2. Hero Back body (clipped to legs + arms when chest armor is equipped)
@@ -2938,11 +3927,23 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
         drawH
       );
 
-      // 3. Tailor-fitted collar-to-waist rear chest armor / cape / backplate
+      // 3. Articulated neck-to-waist rear chest armor + shoulder-rigged sleeves/pauldrons
       if (showChest && chestKey) {
         drawFittedChestSprite(ctx, chestKey, torsoAnchor, spec, drawX, drawTopY, drawW, drawH, useFlash, chestItem, {
           baseFlip: spec.baseFlip,
           useBackSprite: true,
+          headAnchor,
+          handAnchor,
+          neutralHeadAnchor,
+          neutralTorsoAnchor,
+          collarDxPx: headShiftX,
+          collarDyPx: headShiftY,
+          waistDxPx: Math.round(chestDxPx * 0.35),
+          waistDyPx: chestDyPx,
+          shearOffset: -chestRotOffset * 0.5,
+          scaleX: chestScaleX,
+          sleeveSwingL: (spec.baseFlip ? gearKin.mainRot : gearKin.offRot) * 0.2 * fwdSign,
+          sleeveSwingR: (spec.baseFlip ? gearKin.offRot : gearKin.mainRot) * 0.2 * fwdSign,
         });
       }
 
@@ -2954,8 +3955,8 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
           0,
           frameW,
           frameH,
-          drawX,
-          drawTopY,
+          drawX + headShiftX,
+          drawTopY + headShiftY,
           drawW,
           drawH
         );
@@ -2966,21 +3967,26 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
         const quiverBackAnchor = {
           fx: torsoAnchor ? torsoAnchor.fx + (spec.baseFlip ? 0.03 : -0.03) : backAnchor.fx,
           fy: torsoAnchor ? torsoAnchor.fy - 0.04 : backAnchor.fy,
-          rot: spec.baseFlip ? 0.28 : -0.28,
+          rot: (torsoAnchor?.rot || 0) + (spec.baseFlip ? 0.28 : -0.28),
         };
         drawAnchoredGearSprite(ctx, offKey, quiverBackAnchor, drawX, drawTopY, drawW, drawH, useFlash, offItem, {
           baseFlip: spec.baseFlip,
           useBackSprite: true,
           forceFlipX: false,
+          dxPx: quiverDxPx,
+          dyPx: quiverDyPx,
+          rotOffset: quiverRotOffset,
         });
       }
 
-      // 6. Dedicated rear-view helmet (procedural nape-guard fallback only while loading)
+      // 6. Dedicated rear-view helmet (per-model calibrated offset & trim bounds)
       if (showHelmet && helmKey) {
         drawAnchoredGearSprite(ctx, helmKey, headAnchor, drawX, drawTopY, drawW, drawH, useFlash, helmItem, {
           baseFlip: spec.baseFlip,
           useBackSprite: true,
-          dyPx: Math.round(3 * scaleRatio),
+          dxPx: helmDxPx,
+          dyPx: helmDyPx,
+          rotOffset: helmRotOffset,
         });
       }
     } else {
@@ -2990,6 +3996,9 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
         drawAnchoredGearSprite(ctx, offKey, backAnchor, drawX, drawTopY, drawW, drawH, useFlash, offItem, {
           baseFlip: spec.baseFlip,
           forceFlipX: true,
+          dxPx: quiverDxPx,
+          dyPx: quiverDyPx,
+          rotOffset: quiverRotOffset,
         });
       } else if (showOffWeapon && !offInFront && handAnchor?.off) {
         drawOffHandLayer();
@@ -3008,10 +4017,22 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
         drawH
       );
 
-      // 3. Tailor-fitted collar-to-waist front chest armor
+      // 3. Articulated neck-to-waist front chest armor + shoulder-rigged sleeves/pauldrons
       if (showChest && chestKey) {
         drawFittedChestSprite(ctx, chestKey, torsoAnchor, spec, drawX, drawTopY, drawW, drawH, useFlash, chestItem, {
           baseFlip: spec.baseFlip,
+          headAnchor,
+          handAnchor,
+          neutralHeadAnchor,
+          neutralTorsoAnchor,
+          collarDxPx: headShiftX,
+          collarDyPx: headShiftY,
+          waistDxPx: Math.round(chestDxPx * 0.35),
+          waistDyPx: chestDyPx,
+          shearOffset: -chestRotOffset * 0.5,
+          scaleX: chestScaleX,
+          sleeveSwingL: (spec.baseFlip ? gearKin.mainRot : gearKin.offRot) * 0.2 * fwdSign,
+          sleeveSwingR: (spec.baseFlip ? gearKin.offRot : gearKin.mainRot) * 0.2 * fwdSign,
         });
       }
 
@@ -3036,8 +4057,8 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
           0,
           frameW,
           frameH,
-          drawX,
-          drawTopY,
+          drawX + headShiftX,
+          drawTopY + headShiftY,
           drawW,
           drawH
         );
@@ -3047,20 +4068,25 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
       if (showAmulet && amuletKey) {
         drawAnchoredGearSprite(ctx, amuletKey, amuletAnchor, drawX, drawTopY, drawW, drawH, useFlash, amuletItem, {
           baseFlip: spec.baseFlip,
+          dxPx: amuletDxPx,
+          dyPx: amuletDyPx,
+          rotOffset: amuletRotOffset,
         });
       }
 
-      // 5. Helmet / Beret / Crown / Bone Diadem
+      // 5. Helmet / Beret / Crown / Bone Diadem (per-model calibrated offset & trim bounds)
       if (showHelmet && helmKey) {
         drawAnchoredGearSprite(ctx, helmKey, headAnchor, drawX, drawTopY, drawW, drawH, useFlash, helmItem, {
           baseFlip: spec.baseFlip,
-          dyPx: Math.round(3 * scaleRatio),
+          dxPx: helmDxPx,
+          dyPx: helmDyPx,
+          rotOffset: helmRotOffset,
         });
       }
 
       // 6. Gloves wrist cuffs
       if (gloveItem) {
-        drawGloveCuffs(ctx, handAnchor, drawX, drawTopY, drawW, drawH, useFlash, gloveItem);
+        drawGloveCuffs(ctx, handAnchor, drawX, drawTopY, drawW, drawH, useFlash, gloveItem, gloveOpts);
       }
 
       // 7. MainHand weapon
@@ -3189,3 +4215,12 @@ export function drawHeroThumb(canvas, classId) {
     drawHeroThumb(canvas, classId);
   });
 }
+
+export {
+  HERO_REF_SPECS,
+  GEAR_SPRITE_META,
+  resolveEquippedGearSpriteKey,
+  getLoadedWeaponSprite,
+  getLoadedBackGearSprite,
+};
+

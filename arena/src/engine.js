@@ -24,6 +24,12 @@ import {
 import { drawCompositeNpc } from './render/npcs.js';
 import { drawFloorLootDrop } from './render/items.js';
 import { PixiArenaRenderer } from './render/pixiRenderer.js';
+import {
+  resolvePixiRigEnabled,
+  persistPixiRigEnabled,
+  resolveRigDebugEnabled,
+  resolveRigTelemetryEnabled,
+} from './rig/config.ts';
 import { MinimapRenderer } from './render/minimap.js';
 import { CoopSession } from './net/coopSession.js';
 import {
@@ -388,6 +394,9 @@ export class ArenaEngine {
     this.clearedDens = new Set();
     this.activeDenContext = null;
     this.nearbyDen = null;
+    const initialPixiRig = resolvePixiRigEnabled();
+    const initialRigDebug = resolveRigDebugEnabled();
+    const initialRigTelemetry = resolveRigTelemetryEnabled();
     this.sandboxInspector = {
       showHitboxes: false,
       showSpawns: false,
@@ -396,6 +405,9 @@ export class ArenaEngine {
       showEnemyMeta: false,
       showBossSpots: false,
       showDens: false,
+      showRigDebug: initialRigDebug,
+      showRigTelemetry: initialRigTelemetry,
+      usePixiRig: initialPixiRig,
     };
     this.debugInspector = {
       hitboxes: false,
@@ -405,6 +417,14 @@ export class ArenaEngine {
       enemyMeta: false,
       bossSpots: false,
       dens: false,
+      rigDebug: initialRigDebug,
+      rigTelemetry: initialRigTelemetry,
+      usePixiRig: initialPixiRig,
+    };
+    this.rigDebugControl = {
+      animName: 'live',
+      frameIndex: 0,
+      flipOverride: null,
     };
 
     this._bindEvents();
@@ -1569,12 +1589,72 @@ export class ArenaEngine {
       showBossSpots: ['bossSpots', 'showBossSpots'],
       dens: ['dens', 'showDens'],
       showDens: ['dens', 'showDens'],
+      rigDebug: ['rigDebug', 'showRigDebug'],
+      showRigDebug: ['rigDebug', 'showRigDebug'],
+      rigTelemetry: ['rigTelemetry', 'showRigTelemetry'],
+      showRigTelemetry: ['rigTelemetry', 'showRigTelemetry'],
+      usePixiRig: ['usePixiRig', 'usePixiRig'],
     };
     const pair = map[key];
     if (!pair) return;
     const enabled = Boolean(val);
     this.debugInspector[pair[0]] = enabled;
     this.sandboxInspector[pair[1]] = enabled;
+    if (pair[0] === 'usePixiRig') {
+      persistPixiRigEnabled(enabled);
+    }
+    if (pair[0] === 'rigTelemetry' || pair[0] === 'rigDebug') {
+      const bridge = this.pixiRenderer?.heroRigBridge;
+      if (bridge) {
+        bridge.setTelemetryEnabled(Boolean(this.debugInspector.rigDebug || this.debugInspector.rigTelemetry));
+        if (enabled) bridge.telemetry.flush(true);
+      }
+    }
+  }
+
+  setPixiRigEnabled(enabled) {
+    this.setInspectorFlag('usePixiRig', Boolean(enabled));
+    return this.debugInspector.usePixiRig;
+  }
+
+  getRigTelemetryReport() {
+    return this.pixiRenderer?.heroRigBridge?.getTelemetryReport() ?? null;
+  }
+
+  toggleRigDebugOverlay() {
+    const next = !this.debugInspector.rigDebug;
+    this.setInspectorFlag('rigDebug', next);
+    return next;
+  }
+
+  setRigPreviewAnim(animName) {
+    this.rigDebugControl.animName = animName || 'live';
+    this.rigDebugControl.frameIndex = 0;
+  }
+
+  stepRigPreviewFrame(delta = 1) {
+    const anim = this.rigDebugControl.animName;
+    if (!anim || anim === 'live') return 0;
+    const isWalk = anim === 'walk' || anim === 'walk_back';
+    const count = isWalk ? 4 : 1;
+    const next = (((this.rigDebugControl.frameIndex + delta) % count) + count) % count;
+    this.rigDebugControl.frameIndex = next;
+    return next;
+  }
+
+  toggleRigPreviewFlip() {
+    const cur = this.rigDebugControl.flipOverride;
+    this.rigDebugControl.flipOverride = cur === null ? !Boolean(this.player?.flip) : !cur;
+    return this.rigDebugControl.flipOverride;
+  }
+
+  triggerRigTestHit() {
+    if (this.player) {
+      this.player.hitFlash = 0.45;
+      this.player.motionState = 'hit';
+      this.player.motionTimer = 0.45;
+      this.player.motionDur = 0.45;
+    }
   }
 
   setInspectorOption(key, value) {

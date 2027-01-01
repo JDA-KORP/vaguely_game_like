@@ -164,6 +164,15 @@ const els = {
   inspBossSpots: document.getElementById('insp-boss-spots'),
   inspDens: document.getElementById('insp-dens'),
   inspEnemyMeta: document.getElementById('insp-enemy-meta'),
+  inspRigDebug: document.getElementById('insp-rig-debug'),
+  inspUsePixiRig: document.getElementById('insp-use-pixi-rig'),
+  inspRigTelemetry: document.getElementById('insp-rig-telemetry'),
+  rigAnimSelect: document.getElementById('rig-anim-select'),
+  btnRigPrev: document.getElementById('btn-rig-prev'),
+  btnRigNext: document.getElementById('btn-rig-next'),
+  btnRigFlip: document.getElementById('btn-rig-flip'),
+  btnRigTestHit: document.getElementById('btn-rig-test-hit'),
+  rigFrameBadge: document.getElementById('rig-frame-badge'),
   btnResetProps: document.getElementById('btn-reset-props'),
   btnRespawnZone: document.getElementById('btn-respawn-zone'),
   btnRevealSecrets: document.getElementById('btn-reveal-secrets'),
@@ -928,6 +937,9 @@ function renderMapInspector(force = false) {
     if (els.inspBossSpots) els.inspBossSpots.checked = Boolean(insp.bossSpots);
     if (els.inspDens) els.inspDens.checked = Boolean(insp.dens);
     if (els.inspEnemyMeta) els.inspEnemyMeta.checked = Boolean(insp.enemyMeta);
+    if (els.inspRigDebug) els.inspRigDebug.checked = Boolean(insp.rigDebug);
+    if (els.inspUsePixiRig) els.inspUsePixiRig.checked = Boolean(insp.usePixiRig);
+    if (els.inspRigTelemetry) els.inspRigTelemetry.checked = Boolean(insp.rigTelemetry);
   }
 
   const activeBoss = engine.enemies.find((e) => e.isBoss && e.hp > 0);
@@ -3121,6 +3133,11 @@ window.addEventListener('keydown', (e) => {
     toggleMouseLock();
   } else if (e.code === 'KeyG' || e.code === 'Enter') {
     engine.interactNearbyDen();
+  } else if (e.code === 'F8') {
+    e.preventDefault();
+    const on = engine.toggleRigDebugOverlay();
+    if (els.inspRigDebug) els.inspRigDebug.checked = on;
+    showBanner(on ? 'RIG DEBUG OVERLAY ON [F8]' : 'RIG DEBUG OVERLAY OFF');
   } else if (e.code === 'Escape' && !els.serviceDrawer.classList.contains('hidden')) {
     closeServiceDrawer();
   }
@@ -3254,10 +3271,53 @@ els.btnJumpDen?.addEventListener('click', () => {
   [els.inspBossSpots, 'bossSpots'],
   [els.inspDens, 'dens'],
   [els.inspEnemyMeta, 'enemyMeta'],
+  [els.inspRigDebug, 'rigDebug'],
+  [els.inspUsePixiRig, 'usePixiRig'],
+  [els.inspRigTelemetry, 'rigTelemetry'],
 ].forEach(([checkbox, flag]) => {
   checkbox?.addEventListener('change', () => {
     engine.setInspectorFlag(flag, checkbox.checked);
+    checkbox.blur();
   });
+});
+
+function syncRigStepperBadge() {
+  const ctrl = engine.rigDebugControl;
+  if (!ctrl || !els.rigFrameBadge) return;
+  els.rigFrameBadge.textContent = ctrl.animName === 'live' ? 'LIVE' : `#${ctrl.frameIndex}`;
+}
+
+els.rigAnimSelect?.addEventListener('change', () => {
+  const anim = els.rigAnimSelect.value || 'live';
+  engine.setRigPreviewAnim(anim);
+  if (anim !== 'live' && !engine.debugInspector.rigDebug && !engine.debugInspector.usePixiRig) {
+    engine.setInspectorFlag('rigDebug', true);
+    if (els.inspRigDebug) els.inspRigDebug.checked = true;
+  }
+  syncRigStepperBadge();
+  els.rigAnimSelect.blur();
+});
+
+els.btnRigPrev?.addEventListener('click', () => {
+  engine.stepRigPreviewFrame(-1);
+  syncRigStepperBadge();
+  els.btnRigPrev.blur();
+});
+
+els.btnRigNext?.addEventListener('click', () => {
+  engine.stepRigPreviewFrame(1);
+  syncRigStepperBadge();
+  els.btnRigNext.blur();
+});
+
+els.btnRigFlip?.addEventListener('click', () => {
+  engine.toggleRigPreviewFlip();
+  els.btnRigFlip.blur();
+});
+
+els.btnRigTestHit?.addEventListener('click', () => {
+  engine.triggerRigTestHit();
+  els.btnRigTestHit.blur();
 });
 
 els.btnResetProps?.addEventListener('click', () => {
