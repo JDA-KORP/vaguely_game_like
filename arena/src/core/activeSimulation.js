@@ -9,13 +9,13 @@ import { instantiateEnemyPack } from './enemyGen.js';
 export const ACTIVE_SIM_RADIUS = 26;
 export const SLEEP_SIM_RADIUS = 36;
 
-export function isWithinRadius(ax, ay, bx, by, radius) {
+function isWithinRadius(ax, ay, bx, by, radius) {
   const dx = ax - bx;
   const dy = ay - by;
   return dx * dx + dy * dy <= radius * radius;
 }
 
-export function getActiveSpawners(
+function getActiveSpawners(
   spawnPoints,
   playerX,
   playerY,
@@ -38,7 +38,7 @@ export function getActiveSpawners(
  * from their originating `sp._activeIds`, and resets `sp._timer = 0` so the
  * spawner immediately re-populates when the player returns.
  */
-export function sleepDistantEnemies({
+function sleepDistantEnemies({
   enemies,
   spawnPoints = [],
   playerX,

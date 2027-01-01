@@ -160,54 +160,6 @@ const HERO_BACK_REF_SPRITE_URLS = Object.seal({
   necromancer: necromancerBackStripUrl,
 });
 
-const HERO_BACK_PALETTES = Object.freeze({
-  warrior: {
-    hair: { out: '#0b0c12', deep: '#171a22', mid: '#262c3a', hi: '#3f485e', style: 'crop', nape: '#b47b55' },
-    tunic: { deep: '#564a38', mid: '#786952', hi: '#968468', belt: '#463120' },
-    cape: { out: '#090a10', deep: '#5c1d1d', mid: '#8b2929', hi: '#b83c3c', trim: '#d4a259', style: 'mantle' },
-  },
-  paladin: {
-    hair: { out: '#0d0f15', deep: '#1f232c', mid: '#343a47', hi: '#525b6e', style: 'crop', nape: '#b9815d' },
-    tunic: { deep: '#8a8578', mid: '#b8b1a0', hi: '#dad4c5', belt: '#665e52' },
-    cape: { out: '#090a10', deep: '#1e3a5f', mid: '#2d5488', hi: '#4674b0', trim: '#f2c96b', style: 'cape' },
-  },
-  cleric: {
-    hair: { out: '#261d13', deep: '#634f34', mid: '#927852', hi: '#bca276', style: 'crop', nape: '#c99874' },
-    tunic: { deep: '#978d7d', mid: '#c6bcaa', hi: '#e3dccb', belt: '#584634' },
-    cape: { out: '#090a10', deep: '#9a8f7a', mid: '#cfc5b0', hi: '#eee7d6', trim: '#eab308', style: 'cape' },
-  },
-  witch: {
-    hair: { out: '#09080c', deep: '#1a1519', mid: '#30272d', hi: '#4f4148', style: 'long_wild', bead: '#d4b886', nape: '#b88b70' },
-    tunic: { deep: '#18171e', mid: '#2a2832', hi: '#3f3c4a', belt: '#3c2e25' },
-    cape: { out: '#090a10', deep: '#2b1442', mid: '#47216b', hi: '#6a3599', trim: '#c084fc', style: 'tattered' },
-  },
-  ranger: {
-    hair: { out: '#0a0b10', deep: '#171a22', mid: '#2a2e3a', hi: '#474f61', style: 'shaggy', nape: '#b98664' },
-    tunic: { deep: '#383120', mid: '#52482f', hi: '#6e6142', belt: '#382a1a' },
-    cape: { out: '#090a10', deep: '#193824', mid: '#265436', hi: '#39784e', trim: '#927246', style: 'scarf' },
-  },
-  assassin: {
-    hair: { out: '#08090e', deep: '#171922', mid: '#282c3a', hi: '#40475c', style: 'hood', nape: '#171922' },
-    tunic: { deep: '#1a171e', mid: '#2c2731', hi: '#423b49', belt: '#18151b' },
-    cape: { out: '#08090e', deep: '#261424', mid: '#43203d', hi: '#66315c', trim: '#a855f7', style: 'scarf' },
-  },
-  necromancer: {
-    hair: { out: '#0f1516', deep: '#324243', mid: '#4e6466', hi: '#738e90', style: 'shaggy', nape: '#9b988b' },
-    tunic: { deep: '#221c24', mid: '#382f3a', hi: '#504352', belt: '#36322b' },
-    cape: { out: '#090a10', deep: '#122c2c', mid: '#1d4545', hi: '#2c6666', trim: '#5eead4', style: 'tattered' },
-  },
-});
-
-const BACK_VISOR_GUARD_HELMS = new Set([
-  'helm_iron',
-  'helm_bone',
-  'set_titan_helm',
-  'set_marrow_helm',
-  'set_bloodreaver_helm',
-  'set_alphas_helm',
-  'set_tempest_helm',
-  'mythic_stormcaller_crest',
-]);
 
 const WEAPON_SPRITE_URLS = Object.freeze({
   dagger_crimson: daggerCrimsonUrl,
@@ -651,6 +603,36 @@ const HERO_REF_SPECS = {
       { fx: 0.410, fy: 0.280, rot: -0.16 },
       { fx: 0.560, fy: 0.260, rot: 0.08 },
     ],
+    backHeadAnchors: [
+      { fx: 0.480, fy: 0.160, rot: 0 },
+      { fx: 0.490, fy: 0.160, rot: 0 },
+      { fx: 0.490, fy: 0.160, rot: 0 },
+      { fx: 0.530, fy: 0.200, rot: 0 },
+      { fx: 0.480, fy: 0.160, rot: -0.05 },
+      { fx: 0.620, fy: 0.170, rot: 0.15 },
+    ],
+    backTorsoAnchors: [
+      { fx: 0.490, fy: 0.390, rot: 0 },
+      { fx: 0.500, fy: 0.390, rot: 0 },
+      { fx: 0.500, fy: 0.390, rot: 0 },
+      { fx: 0.510, fy: 0.410, rot: 0 },
+      { fx: 0.550, fy: 0.390, rot: -0.10 },
+      { fx: 0.520, fy: 0.400, rot: 0.22 },
+    ],
+    backHandAnchors: [
+      // 0: idle (matching original warrior_back_strip6.webp swinging arm on screen-left)
+      { main: { fx: 0.29, fy: 0.56, rot: -1.35 }, off: { fx: 0.68, fy: 0.55, rot: 0, behind: false } },
+      // 1: walk_a
+      { main: { fx: 0.32, fy: 0.53, rot: -1.25 }, off: { fx: 0.68, fy: 0.55, rot: 0, behind: false } },
+      // 2: walk_b
+      { main: { fx: 0.30, fy: 0.50, rot: -1.10 }, off: { fx: 0.67, fy: 0.51, rot: 0, behind: false } },
+      // 3: windup
+      { main: { fx: 0.34, fy: 0.18, rot: -0.35 }, off: { fx: 0.70, fy: 0.41, rot: 0, behind: false } },
+      // 4: action
+      { main: { fx: 0.13, fy: 0.28, rot: -2.05 }, off: { fx: 0.71, fy: 0.42, rot: 0, behind: false } },
+      // 5: hit
+      { main: { fx: 0.16, fy: 0.52, rot: -1.15 }, off: { fx: 0.84, fy: 0.33, rot: 0, behind: false } },
+    ],
   },
   paladin: {
     footFracX: 0.5,
@@ -665,17 +647,17 @@ const HERO_REF_SPECS = {
     vfx: { outline: '#090a10', deep: '#b45309', mid: '#facc15', bright: '#fef9c3' },
     handAnchors: [
       // 0: idle
-      { main: { fx: 0.725, fy: 0.540, rot: 0.10 }, off: { fx: 0.375, fy: 0.545, rot: 0, behind: false } },
+      { main: { fx: 0.692, fy: 0.508, rot: 0.10 }, off: { fx: 0.362, fy: 0.551, rot: 0, behind: false } },
       // 1: walk_a
-      { main: { fx: 0.720, fy: 0.500, rot: 0.12 }, off: { fx: 0.345, fy: 0.535, rot: 0, behind: false } },
+      { main: { fx: 0.712, fy: 0.511, rot: 0.12 }, off: { fx: 0.345, fy: 0.535, rot: 0, behind: false } },
       // 2: walk_b
-      { main: { fx: 0.720, fy: 0.490, rot: 0.12 }, off: { fx: 0.360, fy: 0.520, rot: 0, behind: false } },
+      { main: { fx: 0.676, fy: 0.485, rot: 0.12 }, off: { fx: 0.360, fy: 0.520, rot: 0, behind: false } },
       // 3: windup
-      { main: { fx: 0.680, fy: 0.215, rot: -0.55 }, off: { fx: 0.410, fy: 0.395, rot: 0, behind: false } },
+      { main: { fx: 0.667, fy: 0.137, rot: -1.15 }, off: { fx: 0.410, fy: 0.395, rot: 0, behind: false } },
       // 4: action
-      { main: { fx: 0.870, fy: 0.500, rot: 0.76 }, off: { fx: 0.420, fy: 0.395, rot: 0, behind: false } },
+      { main: { fx: 0.945, fy: 0.513, rot: 0.65 }, off: { fx: 0.420, fy: 0.395, rot: 0, behind: false } },
       // 5: hit
-      { main: { fx: 0.790, fy: 0.360, rot: -0.25 }, off: { fx: 0.580, fy: 0.390, rot: 0, behind: false } },
+      { main: { fx: 0.812, fy: 0.356, rot: -0.25 }, off: { fx: 0.580, fy: 0.390, rot: 0, behind: false } },
     ],
     headAnchors: [
       { fx: 0.520, fy: 0.168, rot: 0 },
@@ -701,6 +683,20 @@ const HERO_REF_SPECS = {
       { fx: 0.655, fy: 0.305, rot: 0.16 },
       { fx: 0.595, fy: 0.280, rot: -0.05 },
     ],
+    backHandAnchors: [
+      // 0: idle
+      { main: { fx: 0.672, fy: 0.542, rot: 0.10 }, off: { fx: 0.374, fy: 0.540, rot: 0, behind: true } },
+      // 1: walk_a
+      { main: { fx: 0.693, fy: 0.569, rot: 0.12 }, off: { fx: 0.351, fy: 0.453, rot: 0, behind: true } },
+      // 2: walk_b
+      { main: { fx: 0.678, fy: 0.511, rot: 0.12 }, off: { fx: 0.298, fy: 0.464, rot: 0, behind: true } },
+      // 3: windup (raised fist high overhead)
+      { main: { fx: 0.669, fy: 0.135, rot: -1.15 }, off: { fx: 0.339, fy: 0.389, rot: 0, behind: true } },
+      // 4: action (fist punched up-right in paladin_back_strip6.webp)
+      { main: { fx: 0.953, fy: 0.229, rot: 0.55 }, off: { fx: 0.422, fy: 0.478, rot: 0, behind: true } },
+      // 5: hit
+      { main: { fx: 0.813, fy: 0.501, rot: 0.35 }, off: { fx: 0.580, fy: 0.254, rot: 0, behind: true } },
+    ],
   },
   cleric: {
     footFracX: 0.5,
@@ -715,17 +711,17 @@ const HERO_REF_SPECS = {
     vfx: { outline: '#090a10', deep: '#d97706', mid: '#fde047', bright: '#ffffff' },
     handAnchors: [
       // 0: idle
-      { main: { fx: 0.670, fy: 0.540, rot: 0.22 }, off: { fx: 0.365, fy: 0.480, rot: 0, behind: false } },
+      { main: { fx: 0.650, fy: 0.414, rot: 0.22 }, off: { fx: 0.380, fy: 0.415, rot: 0, behind: false } },
       // 1: walk_a
-      { main: { fx: 0.690, fy: 0.560, rot: 0.26 }, off: { fx: 0.335, fy: 0.555, rot: 0, behind: false } },
+      { main: { fx: 0.675, fy: 0.503, rot: 0.26 }, off: { fx: 0.320, fy: 0.577, rot: 0, behind: false } },
       // 2: walk_b
-      { main: { fx: 0.690, fy: 0.550, rot: 0.26 }, off: { fx: 0.340, fy: 0.550, rot: 0, behind: false } },
+      { main: { fx: 0.676, fy: 0.520, rot: 0.26 }, off: { fx: 0.332, fy: 0.562, rot: 0, behind: false } },
       // 3: windup
-      { main: { fx: 0.640, fy: 0.210, rot: -0.45 }, off: { fx: 0.365, fy: 0.460, rot: 0, behind: false } },
+      { main: { fx: 0.620, fy: 0.132, rot: -0.45 }, off: { fx: 0.314, fy: 0.364, rot: 0, behind: false } },
       // 4: action
-      { main: { fx: 0.835, fy: 0.400, rot: 0.40 }, off: { fx: 0.425, fy: 0.460, rot: 0, behind: false } },
+      { main: { fx: 0.873, fy: 0.336, rot: 0.40 }, off: { fx: 0.380, fy: 0.460, rot: 0, behind: false } },
       // 5: hit
-      { main: { fx: 0.660, fy: 0.310, rot: -0.30 }, off: { fx: 0.570, fy: 0.440, rot: 0, behind: false } },
+      { main: { fx: 0.607, fy: 0.227, rot: -0.30 }, off: { fx: 0.535, fy: 0.322, rot: 0, behind: false } },
     ],
     headAnchors: [
       { fx: 0.485, fy: 0.190, rot: 0 },
@@ -751,6 +747,20 @@ const HERO_REF_SPECS = {
       { fx: 0.535, fy: 0.318, rot: 0.08 },
       { fx: 0.445, fy: 0.320, rot: -0.10 },
     ],
+    backHandAnchors: [
+      // 0: idle (arms hanging down at sides in cleric_back_strip6.webp)
+      { main: { fx: 0.609, fy: 0.611, rot: 0.22 }, off: { fx: 0.346, fy: 0.571, rot: 0, behind: true } },
+      // 1: walk_a
+      { main: { fx: 0.667, fy: 0.511, rot: 0.26 }, off: { fx: 0.338, fy: 0.581, rot: 0, behind: true } },
+      // 2: walk_b
+      { main: { fx: 0.665, fy: 0.519, rot: 0.26 }, off: { fx: 0.346, fy: 0.563, rot: 0, behind: true } },
+      // 3: windup (right hand raised high overhead)
+      { main: { fx: 0.619, fy: 0.140, rot: -0.45 }, off: { fx: 0.326, fy: 0.360, rot: 0, behind: true } },
+      // 4: action (right arm punched forward-right)
+      { main: { fx: 0.844, fy: 0.328, rot: 0.40 }, off: { fx: 0.420, fy: 0.460, rot: 0, behind: true } },
+      // 5: hit
+      { main: { fx: 0.606, fy: 0.235, rot: -0.30 }, off: { fx: 0.538, fy: 0.325, rot: 0, behind: true } },
+    ],
   },
   witch: {
     footFracX: 0.5,
@@ -765,17 +775,17 @@ const HERO_REF_SPECS = {
     vfx: { outline: '#090a10', deep: '#6b21a8', mid: '#c084fc', bright: '#f5d0fe' },
     handAnchors: [
       // 0: idle
-      { main: { fx: 0.720, fy: 0.450, rot: 0.16 }, off: { fx: 0.370, fy: 0.440, rot: 0, behind: false } },
+      { main: { fx: 0.700, fy: 0.395, rot: 0.16 }, off: { fx: 0.442, fy: 0.392, rot: 0, behind: false } },
       // 1: walk_a
-      { main: { fx: 0.700, fy: 0.545, rot: 0.24 }, off: { fx: 0.335, fy: 0.505, rot: 0, behind: false } },
+      { main: { fx: 0.680, fy: 0.525, rot: 0.24 }, off: { fx: 0.331, fy: 0.560, rot: 0, behind: false } },
       // 2: walk_b
-      { main: { fx: 0.710, fy: 0.530, rot: 0.24 }, off: { fx: 0.340, fy: 0.500, rot: 0, behind: false } },
+      { main: { fx: 0.700, fy: 0.505, rot: 0.24 }, off: { fx: 0.328, fy: 0.535, rot: 0, behind: false } },
       // 3: windup
-      { main: { fx: 0.710, fy: 0.430, rot: -0.25 }, off: { fx: 0.370, fy: 0.425, rot: 0, behind: false } },
+      { main: { fx: 0.715, fy: 0.372, rot: -0.25 }, off: { fx: 0.438, fy: 0.371, rot: 0, behind: false } },
       // 4: action
-      { main: { fx: 0.850, fy: 0.420, rot: 0.58 }, off: { fx: 0.415, fy: 0.485, rot: 0, behind: false } },
+      { main: { fx: 0.895, fy: 0.390, rot: 0.58 }, off: { fx: 0.467, fy: 0.441, rot: 0, behind: false } },
       // 5: hit
-      { main: { fx: 0.760, fy: 0.450, rot: 0.10 }, off: { fx: 0.600, fy: 0.400, rot: 0, behind: false } },
+      { main: { fx: 0.595, fy: 0.386, rot: 0.10 }, off: { fx: 0.463, fy: 0.352, rot: 0, behind: false } },
     ],
     headAnchors: [
       { fx: 0.530, fy: 0.195, rot: 0 },
@@ -801,6 +811,20 @@ const HERO_REF_SPECS = {
       { fx: 0.560, fy: 0.345, rot: 0.10 },
       { fx: 0.430, fy: 0.310, rot: -0.12 },
     ],
+    backHandAnchors: [
+      // 0: idle (arms hanging down in witch_back_strip6.webp)
+      { main: { fx: 0.663, fy: 0.580, rot: 0.16 }, off: { fx: 0.431, fy: 0.540, rot: 0, behind: true } },
+      // 1: walk_a
+      { main: { fx: 0.670, fy: 0.555, rot: 0.24 }, off: { fx: 0.363, fy: 0.545, rot: 0, behind: true } },
+      // 2: walk_b
+      { main: { fx: 0.680, fy: 0.550, rot: 0.24 }, off: { fx: 0.342, fy: 0.535, rot: 0, behind: true } },
+      // 3: windup (both hands raised forward-right)
+      { main: { fx: 0.710, fy: 0.340, rot: -0.25 }, off: { fx: 0.652, fy: 0.308, rot: 0, behind: true } },
+      // 4: action (both hands thrust high-forward-right)
+      { main: { fx: 0.830, fy: 0.315, rot: 0.58 }, off: { fx: 0.687, fy: 0.303, rot: 0, behind: true } },
+      // 5: hit
+      { main: { fx: 0.585, fy: 0.379, rot: 0.10 }, off: { fx: 0.448, fy: 0.342, rot: 0, behind: true } },
+    ],
   },
   ranger: {
     footFracX: 0.5,
@@ -821,9 +845,9 @@ const HERO_REF_SPECS = {
       // 2: walk_b
       { main: { fx: 0.720, fy: 0.540, rot: -0.74 }, off: { fx: 0.340, fy: 0.550, rot: 0, behind: true } },
       // 3: windup (bow drawn forward!)
-      { main: { fx: 0.845, fy: 0.410, rot: -0.78 }, off: { fx: 0.420, fy: 0.390, rot: 0, behind: true } },
+      { main: { fx: 0.877, fy: 0.320, rot: -0.78 }, off: { fx: 0.420, fy: 0.280, rot: 0, behind: true } },
       // 4: action (bow release!)
-      { main: { fx: 0.875, fy: 0.410, rot: -0.76 }, off: { fx: 0.375, fy: 0.390, rot: 0, behind: true } },
+      { main: { fx: 0.938, fy: 0.312, rot: -0.76 }, off: { fx: 0.375, fy: 0.310, rot: 0, behind: true } },
       // 5: hit
       { main: { fx: 0.840, fy: 0.370, rot: -0.55 }, off: { fx: 0.640, fy: 0.430, rot: 0, behind: true } },
     ],
@@ -859,6 +883,20 @@ const HERO_REF_SPECS = {
       { fx: 0.425, fy: 0.380, rot: -0.15 },
       { fx: 0.430, fy: 0.390, rot: -0.20 },
     ],
+    backHandAnchors: [
+      // 0: idle
+      { main: { fx: 0.730, fy: 0.540, rot: -0.74 }, off: { fx: 0.380, fy: 0.530, rot: 0, behind: true } },
+      // 1: walk_a
+      { main: { fx: 0.720, fy: 0.540, rot: -0.74 }, off: { fx: 0.340, fy: 0.560, rot: 0, behind: true } },
+      // 2: walk_b
+      { main: { fx: 0.720, fy: 0.540, rot: -0.74 }, off: { fx: 0.340, fy: 0.550, rot: 0, behind: true } },
+      // 3: windup (lead hand raised high in ranger_back_strip6.webp)
+      { main: { fx: 0.820, fy: 0.270, rot: -0.78 }, off: { fx: 0.360, fy: 0.300, rot: 0, behind: true } },
+      // 4: action (lead hand extended high-forward on release)
+      { main: { fx: 0.860, fy: 0.260, rot: -0.76 }, off: { fx: 0.280, fy: 0.310, rot: 0, behind: true } },
+      // 5: hit
+      { main: { fx: 0.840, fy: 0.370, rot: -0.55 }, off: { fx: 0.640, fy: 0.430, rot: 0, behind: true } },
+    ],
   },
   assassin: {
     footFracX: 0.5,
@@ -873,17 +911,17 @@ const HERO_REF_SPECS = {
     vfx: { outline: '#090a10', deep: '#9d174d', mid: '#e879f9', bright: '#84cc16' },
     handAnchors: [
       // 0: idle
-      { main: { fx: 0.278, fy: 0.457, rot: -1.45 }, off: { fx: 0.664, fy: 0.536, rot: 1.75 } },
+      { main: { fx: 0.277, fy: 0.458, rot: -1.45 }, off: { fx: 0.663, fy: 0.538, rot: 1.75 } },
       // 1: walk_a
-      { main: { fx: 0.297, fy: 0.503, rot: -1.35 }, off: { fx: 0.660, fy: 0.554, rot: 1.75 } },
+      { main: { fx: 0.296, fy: 0.501, rot: -1.35 }, off: { fx: 0.660, fy: 0.554, rot: 1.75 } },
       // 2: walk_b
-      { main: { fx: 0.297, fy: 0.503, rot: -1.35 }, off: { fx: 0.660, fy: 0.554, rot: 1.75 } },
+      { main: { fx: 0.296, fy: 0.502, rot: -1.35 }, off: { fx: 0.660, fy: 0.554, rot: 1.75 } },
       // 3: windup
-      { main: { fx: 0.230, fy: 0.300, rot: -0.50 }, off: { fx: 0.702, fy: 0.536, rot: 1.80 } },
+      { main: { fx: 0.250, fy: 0.261, rot: -0.50 }, off: { fx: 0.700, fy: 0.538, rot: 1.80 } },
       // 4: action
-      { main: { fx: 0.267, fy: 0.296, rot: -2.20 }, off: { fx: 0.650, fy: 0.430, rot: 1.90 } },
+      { main: { fx: 0.269, fy: 0.282, rot: -1.55 }, off: { fx: 0.619, fy: 0.455, rot: 1.90, behind: true } },
       // 5: hit
-      { main: { fx: 0.370, fy: 0.280, rot: -1.10 }, off: { fx: 0.330, fy: 0.410, rot: -1.90 } },
+      { main: { fx: 0.386, fy: 0.253, rot: -1.10 }, off: { fx: 0.330, fy: 0.410, rot: -1.90 } },
     ],
     headAnchors: [
       { fx: 0.475, fy: 0.166, rot: 0 },
@@ -909,6 +947,20 @@ const HERO_REF_SPECS = {
       { fx: 0.485, fy: 0.265, rot: -0.06 },
       { fx: 0.555, fy: 0.262, rot: 0.08 },
     ],
+    backHandAnchors: [
+      // 0: idle (arms hanging down in assassin_back_strip6.webp)
+      { main: { fx: 0.299, fy: 0.601, rot: -1.45 }, off: { fx: 0.698, fy: 0.560, rot: 1.75, behind: true } },
+      // 1: walk_a
+      { main: { fx: 0.304, fy: 0.538, rot: -1.35 }, off: { fx: 0.672, fy: 0.540, rot: 1.75, behind: true } },
+      // 2: walk_b
+      { main: { fx: 0.333, fy: 0.535, rot: -1.35 }, off: { fx: 0.667, fy: 0.530, rot: 1.75, behind: true } },
+      // 3: windup
+      { main: { fx: 0.305, fy: 0.237, rot: -0.50 }, off: { fx: 0.664, fy: 0.383, rot: 1.80, behind: true } },
+      // 4: action (lead fist punched high up-left)
+      { main: { fx: 0.191, fy: 0.192, rot: -1.55 }, off: { fx: 0.692, fy: 0.403, rot: 1.90, behind: true } },
+      // 5: hit
+      { main: { fx: 0.305, fy: 0.483, rot: -1.10 }, off: { fx: 0.717, fy: 0.401, rot: 1.90, behind: true } },
+    ],
   },
   necromancer: {
     footFracX: 0.5,
@@ -923,17 +975,17 @@ const HERO_REF_SPECS = {
     vfx: { outline: '#090a10', deep: '#0f766e', mid: '#2dd4bf', bright: '#ccfbf1' },
     handAnchors: [
       // 0: idle
-      { main: { fx: 0.700, fy: 0.560, rot: 0.22 }, off: { fx: 0.395, fy: 0.550, rot: 0, behind: false } },
+      { main: { fx: 0.690, fy: 0.497, rot: 0.22 }, off: { fx: 0.399, fy: 0.564, rot: 0, behind: false } },
       // 1: walk_a
-      { main: { fx: 0.710, fy: 0.560, rot: 0.24 }, off: { fx: 0.390, fy: 0.550, rot: 0, behind: false } },
+      { main: { fx: 0.663, fy: 0.515, rot: 0.24 }, off: { fx: 0.351, fy: 0.559, rot: 0, behind: false } },
       // 2: walk_b
-      { main: { fx: 0.720, fy: 0.550, rot: 0.24 }, off: { fx: 0.390, fy: 0.550, rot: 0, behind: false } },
+      { main: { fx: 0.697, fy: 0.478, rot: 0.24 }, off: { fx: 0.371, fy: 0.548, rot: 0, behind: false } },
       // 3: windup
-      { main: { fx: 0.750, fy: 0.280, rot: -0.35 }, off: { fx: 0.365, fy: 0.295, rot: 0, behind: false } },
+      { main: { fx: 0.753, fy: 0.236, rot: -0.35 }, off: { fx: 0.322, fy: 0.229, rot: 0, behind: false } },
       // 4: action
-      { main: { fx: 0.840, fy: 0.420, rot: 0.50 }, off: { fx: 0.440, fy: 0.445, rot: 0, behind: false } },
+      { main: { fx: 0.900, fy: 0.384, rot: 0.85 }, off: { fx: 0.440, fy: 0.445, rot: 0, behind: true } },
       // 5: hit
-      { main: { fx: 0.780, fy: 0.330, rot: -0.15 }, off: { fx: 0.610, fy: 0.420, rot: 0, behind: false } },
+      { main: { fx: 0.662, fy: 0.266, rot: -0.15 }, off: { fx: 0.475, fy: 0.377, rot: 0, behind: false } },
     ],
     headAnchors: [
       { fx: 0.530, fy: 0.195, rot: 0 },
@@ -959,6 +1011,20 @@ const HERO_REF_SPECS = {
       { fx: 0.565, fy: 0.340, rot: 0.10 },
       { fx: 0.475, fy: 0.320, rot: -0.10 },
     ],
+    backHandAnchors: [
+      // 0: idle (arms hanging down at sides in necromancer_back_strip6.webp)
+      { main: { fx: 0.675, fy: 0.609, rot: 0.22 }, off: { fx: 0.412, fy: 0.573, rot: 0, behind: true } },
+      // 1: walk_a
+      { main: { fx: 0.655, fy: 0.508, rot: 0.24 }, off: { fx: 0.355, fy: 0.553, rot: 0, behind: true } },
+      // 2: walk_b
+      { main: { fx: 0.686, fy: 0.467, rot: 0.24 }, off: { fx: 0.374, fy: 0.543, rot: 0, behind: true } },
+      // 3: windup (both hands raised high)
+      { main: { fx: 0.747, fy: 0.240, rot: -0.35 }, off: { fx: 0.335, fy: 0.233, rot: 0, behind: true } },
+      // 4: action (lead arm lunged forward-right)
+      { main: { fx: 0.889, fy: 0.368, rot: 0.85 }, off: { fx: 0.440, fy: 0.445, rot: 0, behind: true } },
+      // 5: hit
+      { main: { fx: 0.662, fy: 0.257, rot: -0.15 }, off: { fx: 0.483, fy: 0.373, rot: 0, behind: true } },
+    ],
   },
 };
 
@@ -983,15 +1049,6 @@ export function registerHeroStripSprite(classId, url, specOverrides = {}) {
   heroRefSpriteCache.delete(id);
 }
 
-/**
- * Registers an optional dedicated 6-frame 3/4 Back strip asset for a class.
- */
-export function registerHeroBackStripSprite(classId, url) {
-  const id = classId === 'hero' ? 'warrior' : classId;
-  if (!id || !url) return;
-  HERO_BACK_REF_SPRITE_URLS[id] = url;
-  heroBackRefSpriteCache.delete(id);
-}
 
 function buildWhiteFlashCanvas(img) {
   if (typeof document === 'undefined') return null;
@@ -1353,36 +1410,45 @@ function buildPaperdollParts(sourceImg, spec, hasOpenNeck) {
     bctx.drawImage(maskCanvas, fx0, 0);
     bctx.restore();
 
-    // Extract clean Head + Chin + Neck onto headCanvas
+    // Extract clean Head + Chin + Neck onto headCanvas using a combined mask
+    // (multiple fills under 'destination-in' intersect instead of unioning)
+    mctx.clearRect(0, 0, frameW, frameH);
+    mctx.globalCompositeOperation = 'source-over';
+    mctx.fillStyle = '#ffffff';
+    mctx.fillRect(0, 0, frameW, Math.max(0, headCutY));
+    mctx.beginPath();
+    mctx.ellipse(hx, headCutY, 10 * scaleX, 4 * scaleY, 0, 0, Math.PI * 2);
+    mctx.fill();
+
     htctx.clearRect(0, 0, frameW, frameH);
     htctx.globalCompositeOperation = 'source-over';
     htctx.drawImage(sourceImg, fx0, 0, frameW, frameH, 0, 0, frameW, frameH);
     htctx.globalCompositeOperation = 'destination-in';
-    htctx.fillStyle = '#ffffff';
-    htctx.fillRect(0, 0, frameW, Math.max(0, headCutY));
-    htctx.beginPath();
-    htctx.ellipse(hx, headCutY, 10 * scaleX, 4 * scaleY, 0, 0, Math.PI * 2);
-    htctx.fill();
+    htctx.drawImage(maskCanvas, 0, 0);
     hctx.drawImage(hTmp, fx0, 0);
 
     // Extract foreground hands/wrists strictly outside the head/collar zone
     if (hands?.main || hands?.off) {
+      mctx.clearRect(0, 0, frameW, frameH);
+      mctx.globalCompositeOperation = 'source-over';
+      mctx.fillStyle = '#ffffff';
+      const fgHandR = 9 * scaleX;
+      if (hands.main) {
+        mctx.beginPath();
+        mctx.arc(hands.main.fx * frameW, hands.main.fy * frameH, fgHandR, 0, Math.PI * 2);
+        mctx.fill();
+      }
+      if (hands.off) {
+        mctx.beginPath();
+        mctx.arc(hands.off.fx * frameW, hands.off.fy * frameH, fgHandR, 0, Math.PI * 2);
+        mctx.fill();
+      }
+
       htctx.clearRect(0, 0, frameW, frameH);
       htctx.globalCompositeOperation = 'source-over';
       htctx.drawImage(sourceImg, fx0, 0, frameW, frameH, 0, 0, frameW, frameH);
       htctx.globalCompositeOperation = 'destination-in';
-      htctx.fillStyle = '#ffffff';
-      const fgHandR = 9 * scaleX;
-      if (hands.main) {
-        htctx.beginPath();
-        htctx.arc(hands.main.fx * frameW, hands.main.fy * frameH, fgHandR, 0, Math.PI * 2);
-        htctx.fill();
-      }
-      if (hands.off) {
-        htctx.beginPath();
-        htctx.arc(hands.off.fx * frameW, hands.off.fy * frameH, fgHandR, 0, Math.PI * 2);
-        htctx.fill();
-      }
+      htctx.drawImage(maskCanvas, 0, 0);
       haCtx.drawImage(hTmp, fx0, 0);
     }
   }
@@ -1422,216 +1488,6 @@ function getPaperdollHeroParts(entry, baseImg, spec, helmMask, hasOpenNeck, useF
   return baseParts;
 }
 
-function pxSnap(v, grid = 2) {
-  return Math.round(v / grid) * grid;
-}
-
-/**
- * Synthesizes a pixel-locked 6-frame 3/4 Back strip canvas from the class's
- * 6-frame Front strip so body height, limb poses, and anchor coordinates match
- * 1:1 with zero size pop when turning between Front and Back views.
- */
-function buildBackViewHeroCanvas(img, spec, classId) {
-  if (typeof document === 'undefined' || !img || !spec) return null;
-  const w = img.naturalWidth || img.width;
-  const h = img.naturalHeight || img.height;
-  if (!w || !h) return null;
-
-  const frameCount = spec.frames && spec.frames > 1 ? spec.frames : 1;
-  const frameW = Math.max(1, Math.floor(w / frameCount));
-  const frameH = h;
-  const scaleX = frameW / 160;
-  const scaleY = frameH / 160;
-  const px = Math.max(1, Math.round(2 * scaleX));
-  const pal = HERO_BACK_PALETTES[classId] || HERO_BACK_PALETTES.warrior;
-  // In raw sprite space, baseFlip=true classes face LEFT (front is -x, back is +x).
-  const frontDir = spec.baseFlip ? -1 : 1;
-  const backDir = -frontDir;
-
-  const out = document.createElement('canvas');
-  out.width = w;
-  out.height = h;
-  const octx = out.getContext('2d');
-  if (!octx) return null;
-  octx.imageSmoothingEnabled = false;
-
-  const fc = document.createElement('canvas');
-  fc.width = frameW;
-  fc.height = frameH;
-  const fctx = fc.getContext('2d');
-  if (!fctx) return null;
-  fctx.imageSmoothingEnabled = false;
-
-  for (let fi = 0; fi < frameCount; fi++) {
-    fctx.clearRect(0, 0, frameW, frameH);
-    fctx.globalCompositeOperation = 'source-over';
-    fctx.drawImage(img, fi * frameW, 0, frameW, frameH, 0, 0, frameW, frameH);
-
-    const torso = spec.torsoAnchors?.[fi];
-    const head = spec.headAnchors?.[fi];
-    const box = spec.headMaskBox || { frontRx: 13, backRx: 16, topY: -16, botY: 9 };
-
-    // 1. Convert open chest / neckline into closed back-of-tunic (clipped strictly inside sprite silhouette!)
-    if (torso) {
-      const tx = pxSnap(torso.fx * frameW, px);
-      const ty = pxSnap(torso.fy * frameH, px);
-      const halfW = pxSnap(15 * scaleX, px);
-      const topOff = pxSnap(-22 * scaleY, px);
-      const torsoH = pxSnap(34 * scaleY, px);
-
-      fctx.save();
-      fctx.globalCompositeOperation = 'source-atop';
-      // Main back fabric block (closes V-neck & chest muscles into solid back)
-      fctx.fillStyle = pal.tunic.mid;
-      fctx.fillRect(tx - halfW, ty + topOff, halfW * 2, torsoH);
-
-      // Shoulder-top rim highlight along upper traps
-      fctx.fillStyle = pal.tunic.hi;
-      fctx.fillRect(tx - halfW + px, ty + topOff, halfW * 2 - px * 2, px * 2);
-
-      // Vertical spine / shoulder-blade shadow crease down center-back
-      const spineX = pxSnap(tx + backDir * 2 * scaleX, px);
-      fctx.fillStyle = pal.tunic.deep;
-      fctx.fillRect(spineX - px, ty + topOff + px * 3, px * 2, torsoH - px * 6);
-      // Far shoulder shadow edge
-      fctx.fillRect(
-        frontDir > 0 ? tx + halfW - px * 3 : tx - halfW,
-        ty + topOff + px * 2,
-        px * 3,
-        torsoH - px * 4
-      );
-      // Back belt strap (no front buckle)
-      const beltY = pxSnap(ty + 9 * scaleY, px);
-      fctx.fillStyle = pal.tunic.belt;
-      fctx.fillRect(tx - halfW, beltY, halfW * 2, px * 2);
-
-      // Subtle cool back-lighting shadow glaze over torso so character reads turned away
-      fctx.fillStyle = 'rgba(8, 10, 20, 0.14)';
-      fctx.fillRect(tx - halfW - px * 2, ty + topOff - px * 2, halfW * 2 + px * 4, torsoH + px * 6);
-      fctx.restore();
-    }
-
-    // 2. Paint crisp 16-bit Back-of-Head (hair / hood) over face & brow at headAnchors[fi]
-    if (head) {
-      const hx = pxSnap(head.fx * frameW, px);
-      const hy = pxSnap(head.fy * frameH, px);
-      const fRx = Math.max(px * 4, pxSnap((box.frontRx || 13) * 0.92 * scaleX, px));
-      const bRx = Math.max(px * 5, pxSnap(Math.min(18, box.backRx || 15) * 0.90 * scaleX, px));
-      const topY = pxSnap(Math.max(-18, box.topY || -16) * 0.92 * scaleY, px);
-      const botY = pxSnap((box.botY || 9) * 1.02 * scaleY, px);
-      const leftX = frontDir > 0 ? hx - bRx : hx - fRx;
-      const rightX = frontDir > 0 ? hx + fRx : hx + bRx;
-      const headW = Math.max(px * 8, rightX - leftX);
-      const headH = Math.max(px * 8, botY - topY);
-
-      // Step 2a: Inside existing head silhouette, erase all facial pixels with back-hair/hood tone
-      fctx.save();
-      fctx.globalCompositeOperation = 'source-atop';
-      fctx.fillStyle = pal.hair.mid;
-      fctx.fillRect(leftX - px * 2, hy + topY - px, headW + px * 4, headH + px * 3);
-
-      // Step 2b: Draw stepped pixel nape of neck right below the hairline (for non-hooded classes)
-      if (pal.hair.style !== 'hood' && pal.hair.style !== 'long_wild') {
-        const napeW = pxSnap(headW * 0.48, px);
-        const napeX = pxSnap(hx - napeW * 0.5, px);
-        const napeY = pxSnap(hy + botY - px * 2, px);
-        fctx.fillStyle = pal.hair.nape;
-        fctx.fillRect(napeX, napeY, napeW, px * 3);
-        fctx.fillStyle = 'rgba(18, 10, 8, 0.28)';
-        fctx.fillRect(napeX, napeY, napeW, px);
-      }
-
-      // Step 2c: Deep lower hairline / cranium under-shadow
-      const hairBot = pal.hair.style === 'hood' || pal.hair.style === 'long_wild'
-        ? hy + botY + px * 2
-        : hy + botY - px * 2;
-      fctx.fillStyle = pal.hair.deep;
-      fctx.fillRect(leftX - px, hairBot - px * 3, headW + px * 2, px * 4);
-
-      // Step 2d: Top crown highlight cluster (3/4 top-back rim light)
-      const hiW = pxSnap(headW * 0.56, px);
-      const hiX = pxSnap(hx + backDir * px - hiW * 0.5, px);
-      fctx.fillStyle = pal.hair.hi;
-      fctx.fillRect(hiX, hy + topY + px * 2, hiW, px * 2);
-      fctx.fillRect(hiX + px, hy + topY + px * 4, Math.max(px * 2, hiW - px * 2), px);
-
-      // Step 2e: Class-specific back-head pixel texture
-      if (pal.hair.style === 'hood') {
-        // Pointed assassin cowl fold + central back seam
-        fctx.fillStyle = pal.hair.out;
-        fctx.fillRect(pxSnap(hx + backDir * px, px), hy + topY + px * 3, px, headH - px * 3);
-        fctx.fillStyle = pal.hair.hi;
-        fctx.fillRect(pxSnap(hx - px * 2, px), hy + topY + px * 2, px * 4, px * 2);
-        fctx.fillStyle = pal.hair.deep;
-        fctx.fillRect(leftX, hy + botY - px * 2, headW, px * 4);
-      } else if (pal.hair.style === 'long_wild') {
-        // Witch wild dreadlocked locks draping down across nape & upper back
-        for (let s = 0; s < 5; s++) {
-          const sx = pxSnap(leftX + px + s * ((headW - px * 2) / 4.4), px);
-          const len = px * (4 + (s % 2) * 2);
-          fctx.fillStyle = s % 2 === 0 ? pal.hair.deep : pal.hair.mid;
-          fctx.fillRect(sx, hairBot - px * 2, px * 2, len);
-          if (pal.hair.bead && (s === 1 || s === 3)) {
-            fctx.fillStyle = pal.hair.bead;
-            fctx.fillRect(sx, hairBot + px, px, px);
-          }
-        }
-      } else if (pal.hair.style === 'shaggy') {
-        // Ranger / Necromancer notched shaggy hair tufts at nape
-        for (let s = 0; s < 4; s++) {
-          const sx = pxSnap(leftX + px + s * ((headW - px * 2) / 3.5), px);
-          fctx.fillStyle = s % 2 === 0 ? pal.hair.deep : pal.hair.out;
-          fctx.fillRect(sx, hairBot - px, px * 2, px * 2);
-        }
-      } else {
-        // Crisp short back-hair taper & shadow band
-        fctx.fillStyle = pal.hair.out;
-        fctx.fillRect(leftX + px, hairBot, headW - px * 2, px);
-      }
-
-      // Subtle dark contour rim along the far cheek edge so no front eye/nose edge bleeds through
-      const cheekRimX = frontDir > 0 ? rightX - px * 2 : leftX;
-      fctx.fillStyle = pal.hair.out;
-      fctx.fillRect(cheekRimX, hy + topY + px * 2, px * 2, headH - px * 4);
-      fctx.restore();
-    }
-
-    octx.drawImage(fc, fi * frameW, 0);
-  }
-
-  return out;
-}
-
-function getBackViewHeroCanvas(entry, spec, classId, mode, useFlash) {
-  if (!entry) return null;
-  if (!entry.backBaseCanvas) {
-    entry.backBaseCanvas = buildBackViewHeroCanvas(entry.img, spec, classId);
-    entry.backFlashCanvas = entry.backBaseCanvas ? buildWhiteFlashCanvas(entry.backBaseCanvas) : null;
-  }
-  const baseBack = entry.backBaseCanvas || entry.img;
-  if (!mode || mode === 'none') {
-    return useFlash && entry.backFlashCanvas ? entry.backFlashCanvas : baseBack;
-  }
-  if (!entry.backHelmMaskedCanvases) entry.backHelmMaskedCanvases = new Map();
-  const cacheKey = useFlash ? `${mode}:flash` : mode;
-  let cached = entry.backHelmMaskedCanvases.get(cacheKey);
-  if (cached) return cached;
-
-  let masked = entry.backHelmMaskedCanvases.get(mode);
-  if (!masked) {
-    masked = buildHelmMaskedHeroCanvas(baseBack, spec, mode);
-    if (masked) entry.backHelmMaskedCanvases.set(mode, masked);
-  }
-  if (!masked) {
-    return useFlash && entry.backFlashCanvas ? entry.backFlashCanvas : baseBack;
-  }
-  if (useFlash) {
-    cached = buildWhiteFlashCanvas(masked) || masked;
-    entry.backHelmMaskedCanvases.set(cacheKey, cached);
-    return cached;
-  }
-  return masked;
-}
 
 function getLoadedHeroBackRefSprite(classId) {
   const id = classId === 'hero' ? 'warrior' : classId;
@@ -2546,8 +2402,8 @@ function drawPixelCombatActionCue(ctx, spec, scaleRatio, pose, poseInput) {
 
   if (isCast) {
     // Crisp expanding pixel spell burst & rising diamond motes
-    const cx = Math.round(18 * scaleRatio);
-    const cy = Math.round(-58 * scaleRatio);
+    const cx = Math.round((pose.facingBack ? 32 : 34) * scaleRatio);
+    const cy = Math.round((pose.facingBack ? -66 : -62) * scaleRatio);
     const burstR = Math.round((9 + 16 * phaseT) * scaleRatio);
     const starSpan = Math.max(4, Math.round((9 - 3 * phaseT) * scaleRatio));
     ctx.fillStyle = vfx.outline;
@@ -2589,38 +2445,6 @@ function drawPixelCombatActionCue(ctx, spec, scaleRatio, pose, poseInput) {
     drawPixelDot(ctx, ox + len + 2, oy, Math.max(2, Math.round(2 * scaleRatio)), '#ffffff', vfx.outline);
     return;
   }
-
-  // Stepped crisp pixel crescent slash arc in front of melee / close strike
-  const cx = Math.round(12 * scaleRatio);
-  const cy = Math.round(-54 * scaleRatio);
-  const radius = Math.round((archetype === 'caster' ? 21 : 25) * scaleRatio);
-  const steps = 11;
-  const reverse = (poseInput?.comboStep || 0) % 2 === 1;
-  const startAng = reverse ? 0.92 : -1.05;
-  const endAng = reverse ? -1.05 : 0.92;
-  const sweepProg = clamp01(phaseT * 1.35 + 0.25);
-
-  for (let i = 0; i <= steps; i++) {
-    const frac = i / steps;
-    if (frac > sweepProg) break;
-    const ang = startAng + (endAng - startAng) * frac;
-    const sx = Math.round(cx + Math.cos(ang) * radius);
-    const sy = Math.round(cy + Math.sin(ang) * (radius * 0.78));
-    const headDist = sweepProg - frac;
-    const size =
-      headDist < 0.18
-        ? Math.max(3, Math.round(4 * scaleRatio))
-        : headDist < 0.45
-          ? Math.max(2, Math.round(3 * scaleRatio))
-          : Math.max(1, Math.round(2 * scaleRatio));
-    const col =
-      headDist < 0.14
-        ? vfx.bright
-        : headDist < 0.48
-          ? vfx.mid
-          : vfx.deep;
-    drawPixelDot(ctx, sx, sy, size, col, vfx.outline);
-  }
 }
 
 function drawPixelHitSparks(ctx, spec, scaleRatio) {
@@ -2651,168 +2475,6 @@ function resolveGlovePalette(item) {
   return { main: '#94a3b8', hi: '#f1f5f9', rim: '#334155' };
 }
 
-function resolveBackMantlePalette(classId, chestItem) {
-  const base = (HERO_BACK_PALETTES[classId] || HERO_BACK_PALETTES.warrior).cape;
-  if (!chestItem) return base;
-  const variant = chestItem.variant || 'base';
-  const setId = chestItem.setId || '';
-  const mythicId = chestItem.mythicEffect?.id || '';
-  if (variant === 'pyro' || mythicId === 'emberward' || setId === 'bloodreavers_fury') {
-    return { ...base, deep: '#5c1814', mid: '#9a2a1e', hi: '#dc4a2e', trim: '#fbbf24' };
-  }
-  if (variant === 'cryo' || setId === 'astral_conduit') {
-    return { ...base, deep: '#13314d', mid: '#1e507c', hi: '#3882b8', trim: '#bae6fd' };
-  }
-  if (variant === 'venom' || setId === 'tempest_quiver' || setId === 'alphas_kin') {
-    return { ...base, deep: '#143822', mid: '#1f5a35', hi: '#2f824e', trim: '#a3e635' };
-  }
-  if (variant === 'arcane' || setId === 'coven_of_ruin' || setId === 'stormweavers_regalia') {
-    return { ...base, deep: '#2a1548', mid: '#48247a', hi: '#6d39b0', trim: '#e879f9' };
-  }
-  if (variant === 'holy' || mythicId === 'aegis_bubble' || setId === 'bulwark_of_the_titan') {
-    return { ...base, deep: '#5c4716', mid: '#8f6f23', hi: '#c79f38', trim: '#fef08a' };
-  }
-  if (setId === 'ossuary_sovereign' || setId === 'marrow_harvester') {
-    return { ...base, deep: '#1c2b2c', mid: '#2f494a', hi: '#4c7374', trim: '#d6d3d1' };
-  }
-  return base;
-}
-
-/**
- * Draws a crisp 16-bit pixel-art flowing back mantle / shoulder cape / scarf when facing north.
- * Gives the classic Ragnarok Online back-view silhouette while keeping boots and stride readable.
- */
-function drawHeroBackMantle(
-  ctx,
-  classId,
-  torsoAnchor,
-  drawX,
-  drawTopY,
-  drawW,
-  drawH,
-  pose,
-  useFlash,
-  chestItem,
-  baseFlip
-) {
-  if (!torsoAnchor) return;
-  const pal = resolveBackMantlePalette(classId, chestItem);
-  const u = Math.max(1, Math.round((drawH / 160) * 1.8));
-  const cx = drawX + Math.round(torsoAnchor.fx * drawW);
-  const cy = drawTopY + Math.round(torsoAnchor.fy * drawH);
-  // In raw sprite space, rear direction is opposite of facing
-  const backSign = baseFlip ? 1 : -1;
-  const swayDir =
-    pose.state === 'dash'
-      ? 2.2
-      : pose.state === 'walk'
-        ? (pose.strideStep === 1 || pose.strideStep === 3 ? 1.4 : 0.6)
-        : pose.state === 'attack' || pose.state === 'strike'
-          ? 1.8
-          : 0;
-  const sway = Math.round(swayDir * u) * backSign;
-
-  const isShort = pal.style === 'scarf' || pal.style === 'mantle';
-  const topW = Math.round((isShort ? 10 : 11) * u);
-  const botW = Math.round((isShort ? 12 : 14) * u);
-  const topY = cy - Math.round(9.5 * u);
-  const lenH = Math.round((isShort ? 14 : 21) * u);
-  const rows = isShort ? 5 : 7;
-  const rowH = Math.max(2, Math.round(lenH / rows));
-
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  if (torsoAnchor.rot) {
-    ctx.translate(cx, cy);
-    ctx.rotate(torsoAnchor.rot * 0.75);
-    ctx.translate(-cx, -cy);
-  }
-
-  for (let r = 0; r < rows; r++) {
-    const f = r / Math.max(1, rows - 1);
-    const rw = Math.round(topW + (botW - topW) * f);
-    const rx = Math.round(cx - rw * 0.5 + sway * f * f);
-    const ry = topY + r * rowH;
-
-    // Outer pixel outline
-    ctx.fillStyle = useFlash ? '#ffffff' : pal.out;
-    ctx.fillRect(rx - u, ry - (r === 0 ? u : 0), rw + u * 2, rowH + (r === rows - 1 ? u : 1));
-
-    // Main cloth band
-    ctx.fillStyle = useFlash ? '#ffffff' : pal.mid;
-    ctx.fillRect(rx, ry, rw, rowH);
-
-    // Side shadow folds for 3D cloth volume
-    if (!useFlash) {
-      ctx.fillStyle = pal.deep;
-      ctx.fillRect(rx, ry, Math.max(u, Math.round(rw * 0.24)), rowH);
-      ctx.fillRect(rx + rw - Math.max(u, Math.round(rw * 0.18)), ry, Math.max(u, Math.round(rw * 0.18)), rowH);
-      // Center-back vertical crease
-      ctx.fillRect(Math.round(rx + rw * 0.48), ry + (r === 0 ? u : 0), u, rowH);
-
-      // Shoulder highlight on upper cape
-      if (r <= 1) {
-        ctx.fillStyle = pal.hi;
-        ctx.fillRect(rx + u * 2, ry, Math.max(u * 2, rw - u * 4), Math.max(1, Math.round(rowH * 0.55)));
-      }
-      // Trim hem or tattered bottom edge
-      if (r === rows - 1) {
-        ctx.fillStyle = pal.trim;
-        if (pal.style === 'tattered') {
-          ctx.fillRect(rx + u, ry + rowH - u, Math.max(u, Math.round(rw * 0.28)), u);
-          ctx.fillRect(rx + Math.round(rw * 0.56), ry + rowH - u, Math.max(u, Math.round(rw * 0.28)), u);
-        } else {
-          ctx.fillRect(rx + u, ry + rowH - u, Math.max(u * 2, rw - u * 2), u);
-        }
-      }
-    }
-  }
-  ctx.restore();
-}
-
-/**
- * Stamps a crisp armored back-of-helmet nape/dome guard over visored helms in Back view
- * so eye slits / faceplates don't appear on the back of the hero's head.
- */
-function drawBackHelmGuard(ctx, helmKey, headAnchor, drawX, drawTopY, drawW, drawH, useFlash, helmItem) {
-  if (!headAnchor || !BACK_VISOR_GUARD_HELMS.has(helmKey)) return;
-  const u = Math.max(1, Math.round((drawH / 160) * 1.8));
-  const hx = drawX + Math.round(headAnchor.fx * drawW);
-  const hy = drawTopY + Math.round(headAnchor.fy * drawH);
-  const variant = helmItem?.variant || 'base';
-  const main =
-    useFlash
-      ? '#ffffff'
-      : variant === 'pyro'
-        ? '#9a3412'
-        : variant === 'cryo'
-          ? '#0369a1'
-          : variant === 'arcane'
-            ? '#6b21a8'
-            : variant === 'venom'
-              ? '#166534'
-              : helmKey === 'helm_bone' || helmKey === 'set_marrow_helm'
-                ? '#a8a29e'
-                : '#64748b';
-  const deep = useFlash ? '#ffffff' : '#1e293b';
-  const hi = useFlash ? '#ffffff' : '#cbd5e1';
-  const w = Math.round(8.5 * u);
-  const h = Math.round(5.5 * u);
-
-  ctx.save();
-  ctx.imageSmoothingEnabled = false;
-  ctx.fillStyle = useFlash ? '#ffffff' : OUTLINE;
-  ctx.fillRect(hx - Math.floor(w / 2) - u, hy - Math.floor(h * 0.3) - u, w + u * 2, h + u * 2);
-  ctx.fillStyle = main;
-  ctx.fillRect(hx - Math.floor(w / 2), hy - Math.floor(h * 0.3), w, h);
-  if (!useFlash) {
-    ctx.fillStyle = hi;
-    ctx.fillRect(hx - Math.floor(w / 2) + u, hy - Math.floor(h * 0.3), Math.max(u, w - u * 2), u);
-    ctx.fillStyle = deep;
-    ctx.fillRect(hx - Math.floor(w / 2), hy - Math.floor(h * 0.3) + h - u, w, u);
-  }
-  ctx.restore();
-}
 
 function drawGloveCuffs(ctx, handAnchor, drawX, drawTopY, drawW, drawH, useFlash, gloveItem) {
   if (!handAnchor || !gloveItem) return;
@@ -2958,8 +2620,13 @@ function drawFittedChestSprite(
 
   let flipX = Boolean(opts?.forceFlipX);
   const baseFlip = Boolean(opts?.baseFlip);
-  const activeFacing =
-    opts?.useBackSprite && meta.backFacing !== undefined ? meta.backFacing : meta.facing;
+  const activeFacing = opts?.useBackSprite
+    ? meta.backFacing !== undefined
+      ? meta.backFacing
+      : meta.facing === 'left'
+        ? 'right'
+        : 'left'
+    : meta.facing;
   if (activeFacing === 'right' && baseFlip) flipX = !flipX;
   else if (activeFacing === 'left' && !baseFlip) flipX = !flipX;
 
@@ -3103,9 +2770,14 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
     const dedicatedBackEntry = isBackView ? getLoadedHeroBackRefSprite(classId) : null;
     const activeBaseEntry = dedicatedBackEntry || entry;
     const srcImg = useFlash && activeBaseEntry.flashCanvas ? activeBaseEntry.flashCanvas : activeBaseEntry.img;
-    const handAnchor = spec.handAnchors?.[frameIndex] || null;
-    const headAnchor = spec.headAnchors?.[frameIndex] || null;
-    const torsoAnchor = spec.torsoAnchors?.[frameIndex] || null;
+    const hasDedicatedBackHands = Boolean(isBackView && spec.backHandAnchors?.[frameIndex]);
+    const handAnchor = hasDedicatedBackHands
+      ? spec.backHandAnchors[frameIndex]
+      : (spec.handAnchors?.[frameIndex] || null);
+    const headAnchor =
+      (isBackView && spec.backHeadAnchors?.[frameIndex]) || spec.headAnchors?.[frameIndex] || null;
+    const torsoAnchor =
+      (isBackView && spec.backTorsoAnchors?.[frameIndex]) || spec.torsoAnchors?.[frameIndex] || null;
     const amuletAnchor = spec.amuletAnchors?.[frameIndex] || null;
     const backAnchor = spec.backAnchors?.[frameIndex] || null;
     const hasEqObj = Boolean(eq && typeof eq === 'object');
@@ -3135,15 +2807,9 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
         chestKey &&
         ((isBackView && getLoadedBackGearSprite(chestKey)) || getLoadedWeaponSprite(chestKey))
     );
-    const heroBaseImg = isBackView
-      ? dedicatedBackEntry
-        ? helmHeadMask !== 'none'
-          ? getHelmMaskedHeroCanvas(dedicatedBackEntry, spec, helmHeadMask, useFlash) || srcImg
-          : srcImg
-        : getBackViewHeroCanvas(entry, spec, classId, helmHeadMask, useFlash) || srcImg
-      : helmHeadMask !== 'none'
-        ? getHelmMaskedHeroCanvas(entry, spec, helmHeadMask, useFlash) || srcImg
-        : srcImg;
+    const heroBaseImg = helmHeadMask !== 'none'
+      ? getHelmMaskedHeroCanvas(activeBaseEntry, spec, helmHeadMask, useFlash) || srcImg
+      : srcImg;
     // Paper-doll part-clipping: clip out default shirt torso & isolate Head+Neck so equipped
     // chest armor slots seamlessly between legs/arms and head/collar!
     const usePaperdollChest = Boolean(chestSpriteReady && (!isBackView || dedicatedBackEntry));
@@ -3295,11 +2961,6 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
         );
       }
 
-      // 4. Procedural back mantle fallback only while a dedicated rear strip is still loading
-      if (!dedicatedBackEntry) {
-        drawHeroBackMantle(ctx, classId, torsoAnchor, drawX, drawTopY, drawW, drawH, pose, useFlash, chestItem, spec.baseFlip);
-      }
-
       // 5. Back-mounted quiver (rear-view seam & strap) ON TOP OF THE BACK/CLOAK in back view!
       if (showOffWeapon && isBackOffhand && backAnchor) {
         const quiverBackAnchor = {
@@ -3319,10 +2980,8 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
         drawAnchoredGearSprite(ctx, helmKey, headAnchor, drawX, drawTopY, drawW, drawH, useFlash, helmItem, {
           baseFlip: spec.baseFlip,
           useBackSprite: true,
+          dyPx: Math.round(3 * scaleRatio),
         });
-        if (!getLoadedBackGearSprite(helmKey)) {
-          drawBackHelmGuard(ctx, helmKey, headAnchor, drawX, drawTopY, drawW, drawH, useFlash, helmItem);
-        }
       }
     } else {
       // === 3/4 FRONT VIEW DEPTH ORDER (Paper-doll part-clipped compositing) ===
@@ -3395,6 +3054,7 @@ function drawHeroReferenceSprite(ctx, classId, pose, poseInput, options, entry, 
       if (showHelmet && helmKey) {
         drawAnchoredGearSprite(ctx, helmKey, headAnchor, drawX, drawTopY, drawW, drawH, useFlash, helmItem, {
           baseFlip: spec.baseFlip,
+          dyPx: Math.round(3 * scaleRatio),
         });
       }
 

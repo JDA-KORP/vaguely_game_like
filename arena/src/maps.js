@@ -131,7 +131,7 @@ export function resolveZoneId(zoneId = DEFAULT_ZONE_ID) {
 /**
  * Creates a normalized Obstacle definition.
  */
-export function createObstacle(opts = {}) {
+function createObstacle(opts = {}) {
   const destructibleHp = Math.max(0, Number(opts.destructibleHp ?? 0));
   const kind = VALID_OBSTACLE_KINDS.has(opts.kind) ? opts.kind : 'pillar';
   const metrics = PROP_WORLD_METRICS[kind];
@@ -179,7 +179,7 @@ export function createObstacle(opts = {}) {
 /**
  * Creates a normalized SpawnPoint definition.
  */
-export function createSpawnPoint(opts = {}) {
+function createSpawnPoint(opts = {}) {
   const respawnSec =
     opts.respawnSec == null || Number(opts.respawnSec) <= 0
       ? null
@@ -212,7 +212,7 @@ export function createSpawnPoint(opts = {}) {
 /**
  * Creates a normalized SecretZone definition.
  */
-export function createSecretZone(opts = {}) {
+function createSecretZone(opts = {}) {
   const rewardKind = VALID_REWARD_KINDS.has(opts.rewardKind)
     ? opts.rewardKind
     : 'loot_rare';
@@ -238,7 +238,7 @@ export function createSecretZone(opts = {}) {
 /**
  * Creates a normalized EdgeExit portal definition.
  */
-export function createEdgeExit(opts = {}) {
+function createEdgeExit(opts = {}) {
   const direction = VALID_DIRECTIONS.has(opts.direction) ? opts.direction : 'N';
   const mood = VALID_MOODS.has(opts.mood) ? opts.mood : 'hub';
   const targetSpawn = opts.targetSpawn || { x: 0, y: 0 };
@@ -265,7 +265,7 @@ export function createEdgeExit(opts = {}) {
 /**
  * Creates a normalized Service NPC definition.
  */
-export function createNpc(opts = {}) {
+function createNpc(opts = {}) {
   return {
     id: String(opts.id || `npc-${Math.random().toString(36).slice(2, 8)}`),
     roleId: String(opts.roleId || 'equipment_merchant'),
@@ -371,7 +371,7 @@ function cloneZoneRuntime(src) {
 /**
  * Deterministically generates a ZoneDef for any of the 7 maps or endless_8+ rifts.
  */
-export function generateZone(zoneId = DEFAULT_ZONE_ID, seed) {
+function generateZone(zoneId = DEFAULT_ZONE_ID, seed) {
   const resolvedId = resolveZoneId(zoneId);
   const hasExplicitSeed = seed !== undefined && seed !== null && seed !== '';
   const preliminaryArc = getWorldArcDef(resolvedId, hasExplicitSeed ? seed : 1);

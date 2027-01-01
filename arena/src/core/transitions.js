@@ -3,11 +3,11 @@
  * Pure deterministic logic — zero DOM/browser/Canvas globals.
  */
 
-export const DEFAULT_PORTAL_COOLDOWN_SEC = 1.0;
-export const DEFAULT_ARRIVAL_SAFE_BUFFER_RADIUS = 5.5;
-export const DEFAULT_ARRIVAL_INSET_M = 4.5;
+const DEFAULT_PORTAL_COOLDOWN_SEC = 1.0;
+const DEFAULT_ARRIVAL_SAFE_BUFFER_RADIUS = 5.5;
+const DEFAULT_ARRIVAL_INSET_M = 4.5;
 
-export const OPPOSITE_DIRECTION = Object.freeze({
+const OPPOSITE_DIRECTION = Object.freeze({
   N: 'S',
   S: 'N',
   E: 'W',
@@ -20,7 +20,7 @@ export const OPPOSITE_DIRECTION = Object.freeze({
 
 const INV_SQRT2 = Math.SQRT1_2; // 0.70710678...
 
-export const DIRECTION_VECTORS = Object.freeze({
+const DIRECTION_VECTORS = Object.freeze({
   N: Object.freeze({ x: 0, y: -1 }),
   S: Object.freeze({ x: 0, y: 1 }),
   E: Object.freeze({ x: 1, y: 0 }),
@@ -41,7 +41,7 @@ function normalizeDirection(dir) {
  * @param {string} dir
  * @returns {'N'|'S'|'E'|'W'|'NE'|'SW'|'NW'|'SE'}
  */
-export function getOppositeDirection(dir) {
+function getOppositeDirection(dir) {
   const norm = String(dir || 'N').trim().toUpperCase();
   return OPPOSITE_DIRECTION[norm] || 'S';
 }

@@ -23,7 +23,6 @@ import {
 } from './render/enemies.js';
 import { drawCompositeNpc } from './render/npcs.js';
 import { drawFloorLootDrop } from './render/items.js';
-import { worldRendererMethods } from './render/worldRenderer.js';
 import { PixiArenaRenderer } from './render/pixiRenderer.js';
 import { MinimapRenderer } from './render/minimap.js';
 import { CoopSession } from './net/coopSession.js';
@@ -7887,96 +7886,45 @@ export class ArenaEngine {
   render() {
     if (this.usePixi && this.pixiRenderer?.ready) {
       this.pixiRenderer.renderFrame();
-      return;
     }
-    const ctx = this.ctx;
-    if (!ctx) return;
-    const rs = this.renderScale || 1;
-    const cw = this.getViewWidth();
-    const ch = this.getViewHeight();
+  }
 
-    this._frameShakeX = this.cam.shake > 0 ? (Math.random() - 0.5) * this.cam.shake : 0;
-    this._frameShakeY = this.cam.shake > 0 ? (Math.random() - 0.5) * this.cam.shake : 0;
-
-    ctx.save();
-    if (rs !== 1) {
-      ctx.scale(rs, rs);
-    }
-    ctx.imageSmoothingEnabled = false;
-    ctx.fillStyle = this.currentZone?.palette?.bg || '#07090e';
-    ctx.fillRect(0, 0, cw, ch);
-
-    this._renderIsoFloor(ctx);
-    this._renderPortalsAndSecrets(ctx);
-    this._renderGroundZones(ctx);
-    this._renderCorpses(ctx);
-    this._renderGroundDrops(ctx);
-    ctx.save();
-    try {
-      this._renderAurasAndRings(ctx);
-    } catch (err) {
-      console.error('[RenderVfx] _renderAurasAndRings', err);
-    } finally {
-      ctx.restore();
-    }
-    this._renderDepthSortedActors(ctx);
-    if (this.remotePlayers && this.remotePlayers.size > 0) {
-      ctx.save();
-      for (const rp of this.remotePlayers.values()) {
-        if (rp.zoneId && rp.zoneId !== this.currentZoneId) continue;
-        const sc = this.worldToScreen(rp.x, rp.y);
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
-        ctx.beginPath();
-        ctx.ellipse(sc.x, sc.y, 16, 8, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#38bdf8';
-        ctx.beginPath();
-        ctx.arc(sc.x, sc.y - 18, 10, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 1.5;
-        ctx.stroke();
-        ctx.font = '600 10px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#e0f2fe';
-        ctx.fillText(`${rp.name || 'Ally'} (${rp.classId || 'hero'})`, sc.x, sc.y - 34);
-      }
-      ctx.restore();
-    }
-    for (const fn of ['_renderAurasAndRings', '_renderSlashesAndProjectiles', '_renderParticlesAndFloatText']) {
-      if (fn === '_renderAurasAndRings') continue; // already rendered before depth sort
-      ctx.save();
-      try {
-        this[fn](ctx);
-      } catch (err) {
-        console.error('[RenderVfx]', fn, err);
-      } finally {
-        ctx.restore();
+  _computeMotionPose(actor) {
+    let rawState = actor.motionState;
+    if (!rawState) {
+      if (actor.hitFlash > 0) {
+        rawState = 'hit';
+      } else if ((actor.stunTimer || 0) > 0) {
+        rawState = 'stun';
+      } else if (actor.activeTelegraph || actor.motionType === 'windup') {
+        rawState = 'windup';
+      } else if (actor.castRaiseTimer > 0) {
+        rawState = 'cast';
+      } else if (actor.motionTimer > 0) {
+        const dur = actor.motionDur > 0 ? actor.motionDur : 0.28;
+        const t = Math.max(0, Math.min(1, 1 - actor.motionTimer / dur));
+        rawState = t < 0.25 ? 'windup' : t < 0.72 ? 'strike' : 'recover';
+      } else if (actor.lungeTimer > 0) {
+        rawState = 'strike';
+      } else if (actor.dashTimer > 0) {
+        rawState = 'dash';
+      } else if (actor.walkPhase > 0) {
+        rawState = 'walk';
+      } else {
+        rawState = 'idle';
       }
     }
-    if (this.currentZone?.caveLayout) {
-      this._renderCaveAtmosphere(ctx, cw, ch, 1.0);
-    } else if (
-      this.currentZone?.terrainTheme === 'cavern' ||
-      this.currentZone?.terrainTheme === 'hell' ||
-      this.currentZone?.mood === 'cavern' ||
-      this.currentZone?.mood === 'hell'
-    ) {
-      this._renderCaveAtmosphere(ctx, cw, ch, 0.55);
+
+    const state = rawState === 'move' ? 'walk' : rawState === 'hitstun' ? 'hit' : rawState;
+    const pose = computeHeroPose({ ...actor, state }, this.time);
+
+    if (actor.spinTimer > 0 && actor.spinType === 'roll') {
+      pose.bodyRot = (1 - actor.spinTimer / 0.24) * Math.PI * 2;
+      pose.sx = 1;
+      pose.sy = 1;
     }
-    this._renderInspectorOverlays(ctx);
-    this._renderSafeZoneBadge(ctx);
-    if (this.showMinimap && this.minimap) {
-      ctx.save();
-      try {
-        this.minimap.render(ctx, this);
-      } catch (err) {
-        console.error('[RenderMinimap]', err);
-      } finally {
-        ctx.restore();
-      }
-    }
-    ctx.restore();
+
+    return pose;
   }
 
   _getCaveVignetteCanvas(theme) {
@@ -8017,290 +7965,11 @@ export class ArenaEngine {
     return c;
   }
 
-  _renderCaveAtmosphere(ctx, cw, ch, intensity = 1.0) {
-    const p = this.player;
-    if (!p) return;
-    const theme = this.currentZone?.caveTheme || this.currentZone?.terrainTheme || this.currentZone?.mood || 'meadow';
-    const vigCanvas = this._getCaveVignetteCanvas(theme);
-    if (!vigCanvas) return;
-
-    const pSc = this.worldToScreen(p.x, p.y);
-    const pulse = this.performanceMode ? 1 : 1 + Math.sin(this.time * 4.6) * 0.018;
-    const spanW = Math.max(cw, ch) * 1.48 * pulse;
-    const spanH = spanW;
-    const dx = Math.round(pSc.x - spanW * 0.5);
-    const dy = Math.round(pSc.y - 24 - spanH * 0.5);
-
-    ctx.save();
-    ctx.globalAlpha = Math.max(0.2, Math.min(1, intensity));
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(vigCanvas, dx, dy, spanW, spanH);
-    ctx.restore();
-  }
-
   _isInViewport(wx, wy, marginX = 160, marginY = 220) {
     const cw = this.getViewWidth();
     const ch = this.getViewHeight();
     const sc = this.worldToScreen(wx, wy);
     return sc.x >= -marginX && sc.x <= cw + marginX && sc.y >= -marginY && sc.y <= ch + marginY;
-  }
-
-  _renderIsoFloor(ctx) {
-    const cw = this.getViewWidth();
-    const ch = this.getViewHeight();
-    const c0 = this.screenToWorld(0, 0);
-    const c1 = this.screenToWorld(cw, 0);
-    const c2 = this.screenToWorld(cw, ch);
-    const c3 = this.screenToWorld(0, ch);
-    const padM = 2;
-    const minWx = Math.min(c0.x, c1.x, c2.x, c3.x) - padM;
-    const maxWx = Math.max(c0.x, c1.x, c2.x, c3.x) + padM;
-    const minWy = Math.min(c0.y, c1.y, c2.y, c3.y) - padM;
-    const maxWy = Math.max(c0.y, c1.y, c2.y, c3.y) + padM;
-
-    const halfW = Number(this.currentZone?.halfW ?? this.halfArena ?? 48);
-    const halfH = Number(this.currentZone?.halfH ?? this.halfArena ?? 48);
-    const zoneMinCx = Math.floor(-halfW / CHUNK_SIZE);
-    const zoneMaxCx = Math.floor((halfW - 1e-6) / CHUNK_SIZE);
-    const zoneMinCy = Math.floor(-halfH / CHUNK_SIZE);
-    const zoneMaxCy = Math.floor((halfH - 1e-6) / CHUNK_SIZE);
-
-    const minCx = Math.max(zoneMinCx, Math.floor(minWx / CHUNK_SIZE));
-    const maxCx = Math.min(zoneMaxCx, Math.floor(maxWx / CHUNK_SIZE));
-    const minCy = Math.max(zoneMinCy, Math.floor(minWy / CHUNK_SIZE));
-    const maxCy = Math.min(zoneMaxCy, Math.floor(maxWy / CHUNK_SIZE));
-
-    const chunkStep = this.performanceMode ? 4 : 2;
-    const maxBakesPerFrame = this.performanceMode ? 1 : 2;
-    const uncached = [];
-
-    ctx.imageSmoothingEnabled = false;
-    for (let cy = minCy; cy <= maxCy; cy++) {
-      for (let cx = minCx; cx <= maxCx; cx++) {
-        const cached = getBakedChunkGround(this.currentZone, cx, cy, TILE_W, TILE_H, {
-          cacheOnly: true,
-          step: chunkStep,
-        });
-        if (cached) {
-          const centerSc = this.worldToScreen(cached._centerWx, cached._centerWy);
-          const dx = Math.round(centerSc.x - cached._originX);
-          const dy = Math.round(centerSc.y - cached._originY);
-          if (dx + cached.width >= 0 && dx <= cw && dy + cached.height >= 0 && dy <= ch) {
-            ctx.drawImage(cached, dx, dy);
-          }
-        } else {
-          const cWx = (cx + 0.5) * CHUNK_SIZE;
-          const cWy = (cy + 0.5) * CHUNK_SIZE;
-          const dSq = (cWx - this.cam.x) ** 2 + (cWy - this.cam.y) ** 2;
-          uncached.push({ cx, cy, cWx, cWy, dSq });
-        }
-      }
-    }
-
-    if (uncached.length > 0) {
-      // Prioritize baking chunks closest to camera center first, capped per frame to prevent hitches
-      if (uncached.length > maxBakesPerFrame) {
-        uncached.sort((a, b) => a.dSq - b.dSq);
-      }
-      const fallbackColor = this.currentZone?.palette?.floorA || this.currentZone?.palette?.bg || '#141923';
-      for (let i = 0; i < uncached.length; i++) {
-        const u = uncached[i];
-        if (i < maxBakesPerFrame) {
-          const baked = getBakedChunkGround(this.currentZone, u.cx, u.cy, TILE_W, TILE_H, {
-            step: chunkStep,
-          });
-          const centerSc = this.worldToScreen(baked._centerWx, baked._centerWy);
-          const dx = Math.round(centerSc.x - baked._originX);
-          const dy = Math.round(centerSc.y - baked._originY);
-          if (dx + baked.width >= 0 && dx <= cw && dy + baked.height >= 0 && dy <= ch) {
-            ctx.drawImage(baked, dx, dy);
-          }
-        } else {
-          // Ultra-cheap 1-frame isometric diamond placeholder until baked on the next frame
-          const x0 = Math.max(u.cx * CHUNK_SIZE, -halfW);
-          const x1 = Math.min((u.cx + 1) * CHUNK_SIZE, halfW);
-          const y0 = Math.max(u.cy * CHUNK_SIZE, -halfH);
-          const y1 = Math.min((u.cy + 1) * CHUNK_SIZE, halfH);
-          if (x0 < x1 && y0 < y1) {
-            const p0 = this.worldToScreen(x0, y0);
-            const p1 = this.worldToScreen(x1, y0);
-            const p2 = this.worldToScreen(x1, y1);
-            const p3 = this.worldToScreen(x0, y1);
-            ctx.fillStyle = fallbackColor;
-            ctx.beginPath();
-            ctx.moveTo(p0.x, p0.y);
-            ctx.lineTo(p1.x, p1.y);
-            ctx.lineTo(p2.x, p2.y);
-            ctx.lineTo(p3.x, p3.y);
-            ctx.closePath();
-            ctx.fill();
-          }
-        }
-      }
-    }
-  }
-
-  _drawIsoRect(ctx, x, y, w, h, fill, stroke = null, lineWidth = 1.5, dashed = false) {
-    const hw = w / 2;
-    const hh = h / 2;
-    const p0 = this.worldToScreen(x - hw, y - hh);
-    const p1 = this.worldToScreen(x + hw, y - hh);
-    const p2 = this.worldToScreen(x + hw, y + hh);
-    const p3 = this.worldToScreen(x - hw, y + hh);
-    ctx.save();
-    if (dashed) ctx.setLineDash([4, 3]);
-    ctx.beginPath();
-    ctx.moveTo(p0.x, p0.y);
-    ctx.lineTo(p1.x, p1.y);
-    ctx.lineTo(p2.x, p2.y);
-    ctx.lineTo(p3.x, p3.y);
-    ctx.closePath();
-    if (fill) {
-      ctx.fillStyle = fill;
-      ctx.fill();
-    }
-    if (stroke) {
-      ctx.strokeStyle = stroke;
-      ctx.lineWidth = lineWidth;
-      ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  _renderPortalsAndSecrets(ctx) {
-    const pulse = 0.65 + 0.35 * Math.sin(this.time * 4.0);
-    const safeZone = this._getSafeZone();
-    if (
-      safeZone &&
-      this._isInViewport(
-        safeZone.x,
-        safeZone.y,
-        safeZone.radius * (TILE_W * 0.5) + 60,
-        safeZone.radius * (TILE_H * 0.5) + 60
-      )
-    ) {
-      const szSc = this.worldToScreen(safeZone.x, safeZone.y);
-      const isSanctuary = safeZone.type === 'sanctuary';
-      const strokeAlpha = this._inSafeZone ? 0.34 : 0.14;
-      const fillAlpha = this._inSafeZone ? 0.04 : 0.0;
-      const rgb = isSanctuary ? '251, 191, 36' : '74, 222, 128';
-      ctx.save();
-      ctx.setLineDash([6, 4]);
-      ctx.beginPath();
-      ctx.ellipse(
-        szSc.x,
-        szSc.y,
-        safeZone.radius * (TILE_W * 0.5),
-        safeZone.radius * (TILE_H * 0.5),
-        0,
-        0,
-        Math.PI * 2
-      );
-      if (fillAlpha > 0) {
-        ctx.fillStyle = `rgba(${rgb}, ${fillAlpha})`;
-        ctx.fill();
-      }
-      ctx.strokeStyle = `rgba(${rgb}, ${strokeAlpha})`;
-      ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    const moodColors = {
-      hub: { fill: 'rgba(251, 191, 36, 0.22)', stroke: '#fbbf24' },
-      meadow: { fill: 'rgba(74, 222, 128, 0.22)', stroke: '#4ade80' },
-      wilds: { fill: 'rgba(52, 211, 153, 0.22)', stroke: '#34d399' },
-      ruins: { fill: 'rgba(167, 139, 250, 0.24)', stroke: '#a78bfa' },
-      cavern: { fill: 'rgba(96, 165, 250, 0.22)', stroke: '#60a5fa' },
-      mire: { fill: 'rgba(163, 230, 53, 0.22)', stroke: '#a3e635' },
-      twilight: { fill: 'rgba(167, 139, 250, 0.24)', stroke: '#a78bfa' },
-      hell: { fill: 'rgba(248, 113, 113, 0.26)', stroke: '#f87171' },
-    };
-
-    // Render randomized dens if not already represented in Y-sorted obstacles
-    const hasDenObs = this.obstacles.some((o) => !o.destroyed && o.spriteKey === 'den_nest');
-    if (!hasDenObs) {
-      for (const den of this.dens) {
-        if (!this._isInViewport(den.x, den.y)) continue;
-        const sc = this.worldToScreen(den.x, den.y);
-        drawDenVisual(ctx, den, sc.x, sc.y, this.time);
-      }
-    }
-
-    // Render inactive candidate boss spots as subtle ground rune-stone rings
-    for (const spot of this.candidateBossSpots) {
-      if (spot.isAnchor) continue;
-      if (!this._isInViewport(spot.x, spot.y)) continue;
-      const sc = this.worldToScreen(spot.x, spot.y);
-      drawBossShrineVisual(ctx, spot, sc.x, sc.y, this.time);
-    }
-    const hasBossObs = this.obstacles.some((o) => !o.destroyed && o.spriteKey === 'boss_altar_distinct');
-    if (this.bossAnchor && !hasBossObs && this._isInViewport(this.bossAnchor.x, this.bossAnchor.y)) {
-      const bsc = this.worldToScreen(this.bossAnchor.x, this.bossAnchor.y);
-      drawBossShrineVisual(ctx, { ...this.bossAnchor, isAnchor: true }, bsc.x, bsc.y, this.time);
-    }
-
-    for (const sec of this.secretZones) {
-      if (!sec.discovered) continue;
-      if (!this._isInViewport(sec.x, sec.y, 200, 160)) continue;
-      this._drawIsoRect(
-        ctx,
-        sec.x,
-        sec.y,
-        sec.w,
-        sec.h,
-        'rgba(250, 204, 21, 0.16)',
-        'rgba(250, 204, 21, 0.65)',
-        1.5,
-        true
-      );
-      const sc = this.worldToScreen(sec.x, sec.y);
-      ctx.save();
-      ctx.font = 'bold 9px monospace';
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#fde047';
-      ctx.fillText(sec.label.toUpperCase(), sc.x, sc.y + 4);
-      ctx.restore();
-    }
-
-    for (const ex of this.edgeExits) {
-      if (!this._isInViewport(ex.x, ex.y, 220, 180)) continue;
-      const col = moodColors[ex.mood] || moodColors.hub;
-      this._drawIsoRect(ctx, ex.x, ex.y, ex.w, ex.h, col.fill, col.stroke, 1.5, false);
-      const sc = this.worldToScreen(ex.x, ex.y);
-      drawEdgePortalVisual(ctx, ex, sc.x, sc.y, this.time, 'pad');
-    }
-  }
-
-  _renderSafeZoneBadge(ctx) {
-    if (!this._inSafeZone) return;
-    const sz = this._getSafeZone();
-    if (!sz) return;
-    const isSanctuary = sz.type === 'sanctuary';
-    const label = (sz.label || (isSanctuary ? 'Prontera Sanctuary' : 'Forward Camp')).toUpperCase();
-    const text = `SAFE ZONE · ${label}`;
-    const accent = isSanctuary ? '#fbbf24' : '#4ade80';
-    const border = isSanctuary ? 'rgba(251, 191, 36, 0.55)' : 'rgba(74, 222, 128, 0.55)';
-    ctx.save();
-    ctx.font = 'bold 10px monospace';
-    const tw = ctx.measureText(text).width;
-    const padX = 10;
-    const bw = Math.round(tw + padX * 2 + 10);
-    const bh = 20;
-    const bx = Math.round((this.getViewWidth() - bw) / 2);
-    const by = 52;
-    ctx.fillStyle = 'rgba(9, 11, 16, 0.78)';
-    ctx.fillRect(bx, by, bw, bh);
-    ctx.strokeStyle = border;
-    ctx.lineWidth = 1;
-    ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
-    ctx.fillStyle = accent;
-    ctx.fillRect(bx + 7, by + 7, 6, 6);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#f8fafc';
-    ctx.fillText(text, bx + 18, by + bh / 2 + 0.5);
-    ctx.restore();
   }
 
   _hitTestGroundDrop(sx, sy) {
@@ -8900,6 +8569,3 @@ function closestPointOnSegment(px, py, x1, y1, x2, y2) {
 function clamp(v, lo, hi) {
   return v < lo ? lo : v > hi ? hi : v;
 }
-
-
-Object.assign(ArenaEngine.prototype, worldRendererMethods);

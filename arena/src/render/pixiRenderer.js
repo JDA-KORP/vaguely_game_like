@@ -159,8 +159,9 @@ class LruTextureCache {
 // Zero-allocation Sprite Pool (resets transforms cleanly per frame)
 // ---------------------------------------------------------------------------
 class SpritePool {
-  constructor(container) {
+  constructor(container, defaultBlendMode = 'normal') {
     this.container = container;
+    this.defaultBlendMode = defaultBlendMode;
     this.sprites = [];
     this.used = 0;
   }
@@ -186,7 +187,7 @@ class SpritePool {
     spr.rotation = 0;
     spr.scale.set(1, 1);
     spr.anchor.set(0, 0);
-    spr.blendMode = 'normal';
+    spr.blendMode = this.defaultBlendMode;
     return spr;
   }
 
@@ -449,8 +450,7 @@ export class PixiArenaRenderer {
 
     // 3. Floor loot beams (additive) & item icons
     this.lootBeamLayer = new Container();
-    this.lootBeamLayer.blendMode = 'add';
-    this.lootBeamPool = new SpritePool(this.lootBeamLayer);
+    this.lootBeamPool = new SpritePool(this.lootBeamLayer, 'add');
 
     this.lootSpriteLayer = new Container();
     this.lootSpritePool = new SpritePool(this.lootSpriteLayer);
@@ -477,8 +477,7 @@ export class PixiArenaRenderer {
     this.particlePool = new SpritePool(this.particleLayer);
 
     this.particleAddLayer = new Container();
-    this.particleAddLayer.blendMode = 'add';
-    this.particleAddPool = new SpritePool(this.particleAddLayer);
+    this.particleAddPool = new SpritePool(this.particleAddLayer, 'add');
 
     // 7. Floating combat text & world/loot labels
     this.textLayer = new Container();
@@ -1996,7 +1995,19 @@ export class PixiArenaRenderer {
         const obs = item.data;
         const sc = engine.worldToScreen(obs.x, obs.y);
         let alpha = obs._overlapAlpha != null ? obs._overlapAlpha : 1;
-        if (item.layer !== 'base' && playerBodyRect) {
+        if (item.layer === 'base' && playerBodyRect) {
+          const obsBounds = getObstacleScreenBounds(obs, sc.x, sc.y);
+          if (obsBounds) {
+            const overheadDepth = obs.x + obs.y + (obs.depthOffset ?? 0.65);
+            const isOccluding = isPlayerOccludedByObstacle(playerDepth, playerBodyRect, overheadDepth, obsBounds);
+            const occAlpha = updateObstacleOcclusionAlpha(obs, isOccluding, engine._lastDt);
+            obs._archOccAlpha = occAlpha;
+            alpha *= occAlpha;
+          }
+        } else if (item.layer === 'overhead' && obs._archOccAlpha != null) {
+          alpha *= obs._archOccAlpha;
+          obs._archOccAlpha = undefined;
+        } else if (item.layer !== 'base' && playerBodyRect) {
           const obsBounds = getObstacleScreenBounds(obs, sc.x, sc.y);
           if (obsBounds) {
             const isOccluding = isPlayerOccludedByObstacle(playerDepth, playerBodyRect, item.depth, obsBounds);
@@ -2459,12 +2470,16 @@ export class PixiArenaRenderer {
         const expand = s.slashStyle === 'shield_bash' ? 0.88 + easeT * 0.28 : 1;
         const dw = Math.round(s.radius * pr.w * expand);
         const dh = Math.round(s.radius * pr.h * expand);
-        this._drawTaperedSlashArcGfx(sc.x, sc.y + pr.y, dw * 0.44, -Math.PI * 0.85, -Math.PI * 0.15, pr.sw * (1 - t * 0.4), s.color || pr.out, pr.core, (1 - t) * 0.88, 1, sweepRot, Boolean(s.flip));
+        const upFactor = Math.max(0, -Math.sin(screenAng));
+        const baseLift = pr.y > -30 ? 22 : 0;
+        const sxPos = sc.x + Math.round(Math.cos(screenAng) * 14);
+        const syPos = sc.y + pr.y - baseLift - Math.round(upFactor * 8);
+        this._drawTaperedSlashArcGfx(sxPos, syPos, dw * 0.44, -Math.PI * 0.85, -Math.PI * 0.15, pr.sw * (1 - t * 0.4), s.color || pr.out, pr.core, (1 - t) * 0.88, 1, sweepRot, Boolean(s.flip));
         const tex = this._getStaticCanvasTex(getVfxSprite(pr.spr));
         if (tex) {
           const spr = this.slashSpritePool.acquire(tex);
           spr.anchor.set(0.5, 0.85);
-          spr.position.set(sc.x, sc.y + pr.y);
+          spr.position.set(sxPos, syPos);
           spr.rotation = sweepRot;
           const sx = dw / Math.max(1, tex.width);
           const sy = dh / Math.max(1, tex.height);

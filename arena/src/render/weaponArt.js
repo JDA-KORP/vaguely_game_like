@@ -40,7 +40,9 @@ function createPixelGrid(size = 32) {
   };
 
   const disc = (cx, cy, rx, ry, col) => {
-    const rY = ry ?? rx;
+    const isCircle = typeof ry === 'string';
+    const rY = isCircle ? rx : (ry ?? rx);
+    const fill = isCircle ? ry : col;
     const minX = Math.floor(cx - rx - 1);
     const maxX = Math.ceil(cx + rx + 1);
     const minY = Math.floor(cy - rY - 1);
@@ -49,7 +51,7 @@ function createPixelGrid(size = 32) {
       for (let x = minX; x <= maxX; x++) {
         const nx = (x - cx) / Math.max(0.5, rx);
         const ny = (y - cy) / Math.max(0.5, rY);
-        if (nx * nx + ny * ny <= 1.0) px(x, y, col);
+        if (nx * nx + ny * ny <= 1.0) px(x, y, fill);
       }
     }
   };

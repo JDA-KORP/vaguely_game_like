@@ -15,7 +15,7 @@ import {
   upgradeGearItem,
 } from './economy.js';
 
-export const SERVICE_ACTIONS = Object.freeze({
+const SERVICE_ACTIONS = Object.freeze({
   equipment_merchant: Object.freeze({
     buy_gear: Object.freeze({
       id: 'buy_gear',
@@ -142,7 +142,7 @@ export function createServiceSession(npc, playerState = {}, zoneState = {}) {
  * @param {string|{ id: string, [key: string]: any }} action
  * @param {object} [state={}]
  */
-export function executeServiceAction(session, action, state = {}) {
+function executeServiceAction(session, action, state = {}) {
   if (!session || typeof session !== 'object') {
     return { ok: false, actionId: null, reason: 'Invalid service session.', session: null };
   }
@@ -270,34 +270,6 @@ export function executeServiceAction(session, action, state = {}) {
     ok: false,
     actionId,
     reason: `Unhandled service action "${String(actionId)}".`,
-    session,
-  };
-}
-
-/**
- * Legacy compatibility helper for UI callers not yet migrated to executeServiceAction.
- */
-export function executeServiceStubAction(session, actionId) {
-  if (!session || typeof session !== 'object') {
-    return { ok: false, pending: false, actionId: actionId ?? null, message: 'Invalid service session.', session: null };
-  }
-  const catalog = SERVICE_ACTIONS[session.roleId];
-  const action = catalog && actionId ? catalog[actionId] : null;
-  if (!action) {
-    return {
-      ok: false,
-      pending: false,
-      actionId: actionId ?? null,
-      message: `Action "${String(actionId)}" is not available for role "${String(session.roleId)}".`,
-      session,
-    };
-  }
-  return {
-    ok: true,
-    pending: false,
-    actionId: action.id,
-    label: action.label,
-    message: `${action.label}: ${action.description}`,
     session,
   };
 }

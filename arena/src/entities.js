@@ -144,7 +144,7 @@ function buildLineageStageDef(lineage, stage) {
  * Generates zone enemy definitions wired directly to LINEAGE_DB stages
  * (including all 7-map creatures and boss variants, capped at MAX_LINEAGE_STAGES).
  */
-export function createZoneEnemies() {
+function createZoneEnemies() {
   const list = [];
   for (const lineage of Object.values(LINEAGE_DB)) {
     const stages = lineage.stages.slice(0, MAX_LINEAGE_STAGES);
@@ -175,7 +175,7 @@ const LEGACY_ENEMY_ALIASES = {
   'enemy-bone-horror': 'enemy-pit_brute',
 };
 
-export const ENEMY_CATALOG = Object.fromEntries(
+const ENEMY_CATALOG = Object.fromEntries(
   createAllEnemies().map((def) => [def.id, def])
 );
 

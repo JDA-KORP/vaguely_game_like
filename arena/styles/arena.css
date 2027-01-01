@@ -663,14 +663,14 @@ kbd {
   transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: 10px;
-  max-width: calc(100% - 24px);
-  overflow-x: auto;
-  font-size: 11px;
+  gap: 8px;
+  max-width: calc(100% - 176px);
+  overflow: hidden;
+  font-size: 10.5px;
   color: var(--text-dim);
   background: rgba(9, 11, 16, 0.86);
   border: 1px solid var(--border);
-  padding: 3px 10px;
+  padding: 3px 8px;
   border-radius: 4px;
   white-space: nowrap;
   pointer-events: none;
@@ -2735,8 +2735,8 @@ kbd {
   }
 
   .controls-legend {
-    max-width: calc(100% - 16px);
-    overflow-x: auto;
+    max-width: calc(100% - 164px);
+    overflow: hidden;
     font-size: 10px;
     gap: 8px;
   }

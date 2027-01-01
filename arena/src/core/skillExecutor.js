@@ -16,28 +16,6 @@ export function executeSkillPrimitive(prim, dir, eff, slotIndex = -1) {
     const aimAngle = Math.atan2(dir.y, dir.x);
     p.slashFlip = !p.slashFlip;
     const slashStyle = prim.slashStyle || null;
-    const slashLife =
-      slashStyle === 'whirlwind'
-        ? 0.30
-        : slashStyle === 'savage_execute'
-        ? 0.28
-        : slashStyle === 'earthshatter' || slashStyle === 'solar_hammer'
-        ? 0.26
-        : 0.21;
-    this.slashes.push({
-      x: p.x + (prim.angleSpan >= Math.PI * 1.9 ? 0 : dir.x * 0.55),
-      y: p.y + (prim.angleSpan >= Math.PI * 1.9 ? 0 : dir.y * 0.55),
-      angle: aimAngle,
-      span: prim.angleSpan,
-      radius: prim.radius,
-      spinBurst: Boolean(prim.spinBurst),
-      slashStyle,
-      flip: p.slashFlip,
-      color: this.classId === 'assassin' && p.slashFlip ? prim.colorEnd : prim.colorStart,
-      colorEnd: this.classId === 'assassin' && p.slashFlip ? prim.colorStart : prim.colorEnd,
-      life: slashLife,
-      maxLife: slashLife,
-    });
 
     // Style-specific cast sparks for Warrior melee weight & Cleric radiant arcs
     if (slashStyle === 'steel_cleave') {
@@ -543,20 +521,22 @@ export function executeSkillPrimitive(prim, dir, eff, slotIndex = -1) {
       }
     }
     const iconName = isGoldRifle ? 'bullet_gold' : (prim.icon || 'bolt');
+    const isThrown =
+      iconName === 'axe' || iconName === 'axe_rending' || iconName === 'dagger' || iconName === 'dagger_venom' || iconName === 'avenging_shield';
     const launchLead = isGoldRifle
       ? 0.78
       : isArrow
         ? 0.64
-        : (iconName === 'axe' || iconName === 'axe_rending' || iconName === 'dagger' || iconName === 'dagger_venom' || iconName === 'avenging_shield')
+        : isThrown
           ? 0.54
-          : 0.58;
+          : 0.88;
     const launchZPx = isGoldRifle
       ? 48
       : isArrow
         ? 50
-        : (iconName === 'axe' || iconName === 'axe_rending' || iconName === 'dagger' || iconName === 'dagger_venom' || iconName === 'avenging_shield')
+        : isThrown
           ? 48
-          : 50;
+          : (dir.x + dir.y) < 0 ? 68 : 62;
     const projSpeed = isGoldRifle
       ? Math.max(25.0, (prim.speed || 13.4) * 1.75)
       : prim.speed;
